@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -358,3 +359,78 @@ def capture_frames(project: str | os.PathLike, out_dir: str | os.PathLike, frame
         raise RuntimeError(f"frame capture produced {len(pngs)} frames (exit {r.returncode}); "
                            "it needs a display and a GPU.\n" + "\n".join(log.splitlines()[-20:]))
     return pngs
+
+
+def screenshot(project: str | os.PathLike, at_seconds: float | list[float], out_dir: str | os.PathLike, *,
+               scene: str | None = None, fps: int = 30, resolution: str = "960x540",
+               user_args: tuple[str, ...] = (), prefix: str = "shot", overwrite: bool = False,
+               godot: str | None = None, timeout: float = 180.0) -> list[Path]:
+    """Screenshots of the running game at the given game times, one PNG per time.
+
+    Runs the stock binary with Movie Maker at a fixed frame rate, so a time always maps to
+    the same frame (frame round(t * fps)) and the shots are repeatable. Frames that are not
+    wanted are deleted while the game runs, so only the requested shots stay on disk.
+    Files are named <prefix>_<t>s.png (shot_2.5s.png) in out_dir; existing files are not
+    replaced unless overwrite=True. user_args reach the game as OS.get_cmdline_user_args().
+
+    Like capture_frames, it opens a real window: it needs a display and a GPU."""
+    times = sorted({float(t) for t in ([at_seconds] if isinstance(at_seconds, (int, float)) else at_seconds)})
+    if not times or times[0] < 0:
+        raise ValueError("at_seconds needs one or more times >= 0")
+    want = {round(t * fps): t for t in times}
+    if len(want) < len(times):
+        raise ValueError(f"at {fps} fps some of {times} fall on the same frame; pass a higher fps")
+    out = Path(out_dir).resolve()
+    names = {k: out / f"{prefix}_{t:g}s.png" for k, t in want.items()}
+    if not overwrite:
+        clash = [p.name for p in names.values() if p.exists()]
+        if clash:
+            raise FileExistsError(f"{', '.join(clash)} already exist in {out}; pass overwrite=True to replace them")
+    binary = find_godot(godot)
+    check_engine(binary)
+    work = Path(tempfile.mkdtemp(prefix="shots-", dir=cache_dir()))
+    last = max(want)
+    cmd = [binary, "--path", str(Path(project).resolve()), "--resolution", resolution,
+           "--write-movie", str(work / "frame.png"), "--fixed-fps", str(int(fps)),
+           "--quit-after", str(last + 1)]
+    if scene:
+        cmd.insert(3, scene)
+    if user_args:
+        cmd += ["--", *user_args]
+
+    def prune(final: bool = False) -> None:
+        # Movie Maker writes frames in order: everything but the newest file is complete.
+        files = sorted(work.glob("frame*.png"))
+        for f in files if final else files[:-1]:
+            k = int(f.stem[len("frame"):])
+            if k not in want:
+                f.unlink(missing_ok=True)
+
+    try:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+        log: list[str] = []
+        reader = threading.Thread(target=lambda: log.extend(proc.stdout or []), daemon=True)
+        reader.start()
+        deadline = time.monotonic() + timeout
+        while proc.poll() is None:
+            if time.monotonic() > deadline:
+                proc.kill()
+                proc.wait()
+                raise TimeoutError(f"screenshot run did not finish within {timeout}s")
+            prune()
+            time.sleep(0.1)
+        reader.join(5)
+        prune(final=True)
+        got = {k: work / f"frame{k:08d}.png" for k in want}
+        missing = [want[k] for k, f in got.items() if not f.exists()]
+        if proc.returncode != 0 or missing:
+            raise RuntimeError(f"screenshot run (exit {proc.returncode}) produced no frame for t={missing}; "
+                               "it needs a display and a GPU.\n" + "".join(log[-20:]))
+        out.mkdir(parents=True, exist_ok=True)
+        result = []
+        for k in sorted(want):
+            shutil.copyfile(got[k], names[k])
+            result.append(names[k])
+        return result
+    finally:
+        shutil.rmtree(work, ignore_errors=True)

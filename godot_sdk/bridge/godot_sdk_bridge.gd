@@ -547,6 +547,12 @@ func _run_op(op: Dictionary, results: Array) -> Array:
 			if prop == "script" or unchanged or typeof(actual) != typeof(a[1]) and not _both_numeric(actual, a[1]) and not _both_text(actual, a[1]):
 				return _fail("%s.%s did not accept the value: requested %s, got %s" % [
 					t[1].get_class(), prop, _show(a[1]), _show(actual)])
+			if prop == "layout_mode" and t[1] is Control and typeof(a[1]) == TYPE_INT:
+				var note = _layout_mode_note(t[1], a[1])
+				if note is String and note == "":
+					return _ok(null)
+				if note is String:
+					return _ok(null, [{"kind": "adjusted", "message": note, "requested": _enc(a[1]), "actual": _enc(actual)}])
 			return _ok(null, [{"kind": "adjusted", "message": "%s.%s adjusted by the engine: requested %s, got %s" % [
 				t[1].get_class(), prop, _show(a[1]), _show(actual)],
 				"requested": _enc(a[1]), "actual": _enc(actual)}])
@@ -916,8 +922,22 @@ func _compare_props(a: Object, b: Object, p: String, diffs: Array) -> void:
 				diffs.append("%s:%s would be saved as an embedded copy of %s (instance the scene with " % [
 					p, name, av.resource_path] + "PackedScene.GEN_EDIT_STATE_INSTANCE so only overrides are saved)")
 				continue
+		if name == "anchors_preset" and a is Control and _same_anchors(a, b):
+			# The preset is a label for the four anchors, which are compared on their own. A
+			# Control subclass with no parent Control (a scene root, a child of a CanvasLayer) has
+			# its layout_mode equal to the class default, so it is not written, and outside the
+			# editor it reads back as preset 0 after loading. The editor writes, loads and keeps
+			# the same file.
+			continue
 		if not _same(a.get(name), b.get(name), 2):
 			diffs.append("%s:%s is %s, saved as %s" % [p, name, _show(a.get(name)), _show(b.get(name))])
+
+
+func _same_anchors(a: Control, b: Control) -> bool:
+	for s in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		if a.get_anchor(s) != b.get_anchor(s):
+			return false
+	return true
 
 
 func _both_numeric(a, b) -> bool:
@@ -927,6 +947,25 @@ func _both_numeric(a, b) -> bool:
 func _both_text(a, b) -> bool:
 	const T := [TYPE_STRING, TYPE_STRING_NAME, TYPE_NODE_PATH]
 	return typeof(a) in T and typeof(b) in T
+
+
+# Control.layout_mode reads back from the parent, not from what was set (Control::_get_layout_mode):
+# 3 (uncontrolled) with no parent Control, 2 (container) under a Container, otherwise the stored
+# mode. Godot still stores the requested 0/1 when there is no parent Control and uses it once the
+# node is under one, so that read-back is not an adjustment. Returns "" (no warning), a specific
+# warning, or null (use the generic warning).
+func _layout_mode_note(c: Control, requested: int):
+	var pc := c.get_parent_control()
+	if pc == null:
+		if requested == 0 or requested == 1:
+			return ""
+		return ("%s.layout_mode: %d (Container) only applies under a Container; %s has no parent Control, " +
+			"so Godot reports 3 (uncontrolled)") % [c.get_class(), requested, c.name]
+	if pc is Container:
+		return ("%s.layout_mode: %s is inside the %s %s, which positions its children, so layout_mode is " +
+			"always 2 there and %d is ignored, as are anchors and offsets set on it") % [
+			c.get_class(), c.name, pc.get_class(), pc.name, requested]
+	return null
 
 
 func _same(a, b, depth: int = 0) -> bool:

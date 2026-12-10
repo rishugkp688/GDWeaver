@@ -164,14 +164,17 @@ the victory screen, and a scripted session (movement, a headshot kill, damage, t
 | Classes | `gd.Node3D(name=..., position=...)`: all 944 runtime classes, generated from `extension_api.json`, with `.pyi` stubs for IDEs and mypy |
 | Scenes | `project.new_scene(path, root)`, `project.open_scene(path, read_only=False)`, `scene.save()`, `node.add(child, name, **props)`, `node.find(path, cls)`, `node.find_all(cls)` |
 | Resources | `project.load(path, cls)`, `project.save(res, path)`, `PackedScene.instantiate()` (edit-state instance by default) |
-| Scripts | `project.scripts.create(path, source)` (compiled first; nothing is written on error), `node.script = script`, `node.vars.speed = 3` |
+| Scripts | `project.scripts.create(path, source)` (compiled first; nothing is written on error), `node.script = script`, `node.vars.speed = 3`, script methods called directly: `player.take_damage(10, source="zombie")` (arguments checked against the script; `_private` methods through `node.call`) |
+| Build order | `with project.scripts.deferred():` scripts may preload scenes and resources saved later in the block; at the end every such preload must have been saved |
 | Settings | `project.settings[key] = value` / `update({...})`: only the edited lines change, which is verified after every write |
 | Signals | `node.body_entered.connect(gd.Callable(target, "_method"))` (persistent, saved in the scene), `node.signal("custom")` |
 | Values | `Vector2/3/4(i)`, `Color`, `Transform2D/3D`, `Basis`, `Quaternion`, `Rect2`, `AABB`, `Plane`, `Projection`, packed arrays, `NodePath`, `StringName`, `RID`, `Callable` |
 | Batching | `with project.batch(): ...` runs all calls in one round trip; reads return refs that are filled in at commit |
 | Play-testing | `with project.play(scene) as game:` then `advance`, `seconds`, `press`, `release`, `wait_for(obj, signal)`, `find`, `scene` |
 | Stock run | `project.run(frames=300)` / `gd.run_project(path)`: the stock binary with no bridge |
+| Screenshots | `project.screenshot(scene, at_seconds=[0.5, 3], out_dir="shots", user_args=(...))`: PNGs at fixed game times from the stock binary (Movie Maker, fixed fps; needs a display and a GPU) |
 | Materials | `mesh_instance.make_material_unique(surface)` |
+| UI layout | `control.set_anchors_preset(gd.Control.PRESET_FULL_RECT)` before or after parenting, under any parent; children of Containers need no `layout_mode` (Godot saves 2) |
 
 ### Value semantics (read this)
 

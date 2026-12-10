@@ -14,7 +14,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from . import errors, variant
-from .engine import RunResult, run_project
+from .engine import RunResult, run_project, screenshot
 from .errors import *  # noqa: F401,F403
 from .objects import BoundSignal, GodotObject, Vars, get_class
 from .project import Game, Project, Scene, create_project, open_project

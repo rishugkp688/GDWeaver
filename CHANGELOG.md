@@ -1,5 +1,47 @@
 # Changelog
 
+## Unreleased: day-to-day API (from the HOLLOW CREEK review)
+
+### Added
+- **Script methods on proxies.** `player.take_damage(10, source="zombie")` calls the attached
+  script's method. Arguments are checked against the script's signature: count, keyword names
+  mapped onto GDScript's positional parameters, and defaults taken from the script. Inherited
+  script methods resolve; calls inside `project.batch()` are deferred. Names starting with `_`
+  still go through `node.call("_name")`. The method list is cached per object and dropped when
+  the object's script is replaced or any script is recompiled.
+- **`project.scripts.deferred()`.** Inside the block, a script that preloads a `res://` scene or
+  resource that does not exist yet still compiles: an empty in-memory stand-in takes the path in
+  Godot's cache, and nothing is written for it. Saving the real file (`scene.save()`,
+  `project.save()`) drops the stand-in and recompiles the scripts waiting on it. At the end of the
+  block, ScriptError names any preload that was never saved. `project.load()` of a stand-in path
+  raises FileNotFoundError. Outside the block, a missing-preload ScriptError now points to it.
+- **`project.screenshot()` / `gd.screenshot()`.** PNGs at given game times
+  (`shot_2.5s.png`), from the stock binary with Movie Maker at a fixed frame rate, so they can be
+  repeated. Unwanted frames are deleted while the game runs. Existing files are kept unless
+  `overwrite=True`. `user_args` are passed to the game.
+- `tests/test_dx.py` covers all three; the HOLLOW CREEK play-test now calls `player.take_damage(...)`.
+- `tests/test_layout.py`: Control layout modes in every parent context (scene root, CanvasLayer,
+  Node2D/3D, SubViewport, Control, nested Containers, instanced UI scenes, presets before and after
+  parenting, reparenting, editing an opened scene), checked in the saved text, by an editor re-save
+  and in the running game.
+
+### Fixed
+- **False `layout_mode adjusted 1→3` warning.** `set_anchors_preset()` (and `layout_mode = 0/1`)
+  on a Control with no parent Control no longer warns. Godot reports 3 there but keeps the
+  stored Anchors mode, which is saved (mode 1) as soon as the node is under a Control.
+  `layout_mode` warnings that remain point at real mistakes: a preset or mode other than 2 on a
+  Container child, which the Container ignores, or 2 on a node with no parent Control.
+- **Save check refused Control subclasses with a preset and no parent Control** (a `ColorRect` or
+  `PanelContainer` scene root, a `MarginContainer` under a CanvasLayer): "anchors_preset is 15,
+  saved as 0". The file was correct (the editor writes, loads and keeps the same text); outside
+  the editor Godot reads the preset back as 0 because `layout_mode` 3 equals the subclass default
+  and is not written. The check now accepts the preset when all four anchors match.
+
+### Verified, no change needed
+- **Container children need no `layout_mode`.** Godot saves `layout_mode = 2` for every child of a
+  Container whatever the order of building. The HOLLOW CREEK build no longer sets it by hand, and
+  all 107 generated files are identical to the previous build (117 nodes get `layout_mode = 2`).
+
 ## 0.2.0.dev0: M0.5 hardening and M1
 
 ### Added

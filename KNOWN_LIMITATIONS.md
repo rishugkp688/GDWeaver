@@ -78,5 +78,24 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
   - Movie Maker also reports success but writes nothing when the output folder is missing.
     The helper creates the folder and checks the result.
   - The test is skipped unless `GODOT_SDK_VISUAL_TESTS=1` is set.
+  - `project.screenshot()` uses the same windowed Movie Maker run and keeps only the requested
+    frames. Its pixel check (`tests/test_dx.py::test_screenshot_at_times`) has the same opt-in.
+- **Partial: `project.scripts.deferred()`.** Only preloads of scenes (`.tscn`/`.scn`) and
+  other resources are stood in. A preload of a `.gd` script that is not created yet still fails:
+  create that script first. Each stand-in is an empty PackedScene or plain Resource, so a script
+  that uses its preload with a specific type (for example, `const M: StandardMaterial3D =
+  preload(...)`) still fails until the file exists. Until the real file is saved, script code
+  that uses the constant sees the empty stand-in. A preload that is never saved is reported at
+  the end of the block, after the script files were written.
+- **Engine fact: Control layout modes.** `layout_mode` reads back from the parent: 3 with no
+  parent Control, 2 under a Container, otherwise the stored mode. Control's default is 0 but every
+  subclass's default is 3, so a subclass with no parent Control has no `layout_mode` line in the
+  saved file and, outside the editor, reads back as anchors preset 0 (its anchors are kept, and the
+  editor keeps the preset). The SDK's save check compares the four anchors instead of the preset
+  in that case.
+- **Script methods on proxies:** names starting with `_` are not resolved (use `node.call`).
+  The first lookup on each object costs one round trip. Inside `project.batch()` the lookup
+  itself is immediate; only the call is deferred, and objects created in the same uncommitted
+  batch have no script methods yet.
 - **Not built: export pipelines.** Export presets are not authored. AT-15 checks only that an
   SDK project exports cleanly with a preset the test writes.

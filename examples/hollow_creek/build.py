@@ -120,21 +120,20 @@ def col_cyl(body, r, h, pos=(0, 0, 0)):
 
 # --- UI helpers -----------------------------------------------------------------------------
 
-def ui(parent, node, unique=False, in_container=False, **props):
+def ui(parent, node, unique=False, **props):
+    """Add a Control. Children of Containers need no layout_mode: Godot saves 2 for them."""
     n = parent.add(node)
     if unique:
         n.unique_name_in_owner = True
-    if in_container:
-        n.layout_mode = 2
     for k, v in props.items():
         setattr(n, k, v)
     return n
 
 
 def label(parent, text, size=20, color=None, unique_name=None, align=0, outline=0, font=None,
-          in_container=True, **props):
+          **props):
     lb = gd.Label(name=unique_name or "Label", text=text, horizontal_alignment=align)
-    n = ui(parent, lb, unique=unique_name is not None, in_container=in_container, **props)
+    n = ui(parent, lb, unique=unique_name is not None, **props)
     n.add_theme_font_size_override("font_size", size)
     if color is not None:
         n.add_theme_color_override("font_color", color)
@@ -147,7 +146,7 @@ def label(parent, text, size=20, color=None, unique_name=None, align=0, outline=
 
 
 def button(parent, text, unique_name, width=340, height=56, align=0):
-    b = ui(parent, gd.Button(name=unique_name, text=text, alignment=align), unique=True, in_container=True)
+    b = ui(parent, gd.Button(name=unique_name, text=text, alignment=align), unique=True)
     b.custom_minimum_size = (width, height)
     return b
 
@@ -157,14 +156,14 @@ def full(node):
     return node
 
 
-def vbox(parent, name, sep=10, unique=False, in_container=True, align=0):
-    v = ui(parent, gd.VBoxContainer(name=name, alignment=align), unique=unique, in_container=in_container)
+def vbox(parent, name, sep=10, unique=False, align=0):
+    v = ui(parent, gd.VBoxContainer(name=name, alignment=align), unique=unique)
     v.add_theme_constant_override("separation", sep)
     return v
 
 
-def hbox(parent, name, sep=10, unique=False, in_container=True, align=0):
-    h = ui(parent, gd.HBoxContainer(name=name, alignment=align), unique=unique, in_container=in_container)
+def hbox(parent, name, sep=10, unique=False, align=0):
+    h = ui(parent, gd.HBoxContainer(name=name, alignment=align), unique=unique)
     h.add_theme_constant_override("separation", sep)
     return h
 
@@ -1072,19 +1071,19 @@ def _settings_panel(project, fonts):
     root.custom_minimum_size = (600, 0)
     v = vbox(root, "VBox", 14)
     label(v, "SETTINGS", 36, font=fonts["title"])
-    ui(v, gd.HSeparator(name="Sep"), in_container=True)
-    grid = ui(v, gd.GridContainer(name="Grid", columns=3), in_container=True)
+    ui(v, gd.HSeparator(name="Sep"))
+    grid = ui(v, gd.GridContainer(name="Grid", columns=3))
     grid.add_theme_constant_override("h_separation", 22)
     grid.add_theme_constant_override("v_separation", 16)
 
     def row(text, control, value_name=None, value_text=""):
         label(grid, text, 18, C(TEXT, 0.75), custom_minimum_size=(220, 0))
-        c = ui(grid, control, unique=True, in_container=True)
+        c = ui(grid, control, unique=True)
         c.size_flags_vertical = gd.Control.SIZE_SHRINK_CENTER
         if value_name:
             label(grid, value_text, 18, C(GOLD), unique_name=value_name, custom_minimum_size=(60, 0))
         else:
-            ui(grid, gd.Control(name=f"Pad{text.replace(' ', '')}"), in_container=True)
+            ui(grid, gd.Control(name=f"Pad{text.replace(' ', '')}"))
         return c
 
     row("Mouse sensitivity", gd.HSlider(name="Sensitivity", min_value=0.05, max_value=1.5, step=0.01, value=0.35,
@@ -1129,7 +1128,7 @@ def _hud(project, fonts):
     feed = vbox(tr, "Feed", 2, unique=True)
     feed.custom_minimum_size = (260, 0)
 
-    fps = label(root, "", 14, C(TEXT, 0.6), "FPS", outline=4, in_container=False)
+    fps = label(root, "", 14, C(TEXT, 0.6), "FPS", outline=4)
     fps.position = (16, 12)
 
     bl = ui(root, gd.PanelContainer(name="BottomLeft", theme_type_variation="HudPanel"))
@@ -1139,10 +1138,10 @@ def _hud(project, fonts):
     row = hbox(blv, "Row", 8)
     label(row, "HEALTH", 14, C(TEXT, 0.6), size_flags_horizontal=gd.Control.SIZE_EXPAND_FILL)
     label(row, "100", 26, C(TEXT), "HealthText", align=2, font=fonts["title"])
-    hb = ui(blv, gd.ProgressBar(name="HealthBar", show_percentage=False, value=100), unique=True, in_container=True)
+    hb = ui(blv, gd.ProgressBar(name="HealthBar", show_percentage=False, value=100), unique=True)
     hb.custom_minimum_size = (300, 14)
     hb.add_theme_stylebox_override("fill", sbf(C("#58c46a"), 2, (0, 0, 0, 0)))
-    sb = ui(blv, gd.ProgressBar(name="StaminaBar", show_percentage=False, value=100), unique=True, in_container=True)
+    sb = ui(blv, gd.ProgressBar(name="StaminaBar", show_percentage=False, value=100), unique=True)
     sb.custom_minimum_size = (300, 5)
     sb.add_theme_stylebox_override("fill", sbf(C("#8fd3ff"), 2, (0, 0, 0, 0)))
 
@@ -1162,7 +1161,7 @@ def _hud(project, fonts):
     mid = ui(root, gd.VBoxContainer(name="CenterInfo", alignment=1, mouse_filter=gd.Control.MOUSE_FILTER_IGNORE))
     mid.set_anchors_and_offsets_preset(gd.Control.PRESET_CENTER)
     mid.offset_left, mid.offset_right, mid.offset_top, mid.offset_bottom = -160, 160, 48, 110
-    rb = ui(mid, gd.ProgressBar(name="ReloadBar", show_percentage=False), unique=True, in_container=True)
+    rb = ui(mid, gd.ProgressBar(name="ReloadBar", show_percentage=False), unique=True)
     rb.custom_minimum_size = (140, 4)
     rb.size_flags_horizontal = gd.Control.SIZE_SHRINK_CENTER
     rb.add_theme_stylebox_override("fill", sbf(C(GOLD), 2, (0, 0, 0, 0)))
@@ -1207,15 +1206,15 @@ def _game_over(project, fonts):
     root = full(layer.add(gd.Control(name="Root")))
     _blur_rect(root)
     center = full(ui(root, gd.CenterContainer(name="Center")))
-    panel = ui(center, gd.PanelContainer(name="Panel"), unique=True, in_container=True)
+    panel = ui(center, gd.PanelContainer(name="Panel"), unique=True)
     panel.custom_minimum_size = (620, 0)
     v = vbox(panel, "VBox", 10)
     label(v, "YOU DIED", 72, C(ACCENT), "Title", align=1, font=fonts["title"])
     label(v, "", 18, C(TEXT, 0.7), "Subtitle", align=1)
-    ui(v, gd.HSeparator(name="Sep"), in_container=True)
+    ui(v, gd.HSeparator(name="Sep"))
     label(v, "SCORE", 14, C(TEXT, 0.55), align=1)
     label(v, "0", 60, C(GOLD), "Score", align=1, font=fonts["title"])
-    grid = ui(v, gd.GridContainer(name="Stats", columns=2), in_container=True)
+    grid = ui(v, gd.GridContainer(name="Stats", columns=2))
     grid.size_flags_horizontal = gd.Control.SIZE_SHRINK_CENTER
     grid.add_theme_constant_override("h_separation", 80)
     grid.add_theme_constant_override("v_separation", 8)
@@ -1223,7 +1222,7 @@ def _game_over(project, fonts):
                           ("ACCURACY", "Accuracy"), ("TIME", "Time")):
         label(grid, caption, 17, C(TEXT, 0.6), custom_minimum_size=(200, 0))
         label(grid, "0", 20, C(TEXT), name, align=2, custom_minimum_size=(120, 0))
-    ui(v, gd.HSeparator(name="Sep2"), in_container=True)
+    ui(v, gd.HSeparator(name="Sep2"))
     label(v, "", 18, C(GOLD), "Best", align=1)
     row = hbox(v, "Buttons", 14, align=1)
     button(row, "RETRY", "Retry", 220, 54, align=1)
@@ -1291,14 +1290,14 @@ def _menu(project, fonts) -> None:
     title = label(col, "HOLLOW\nCREEK", 92, C(TEXT), font=fonts["title"], name="Title")
     title.add_theme_constant_override("line_spacing", -18)
     label(col, "Hold the crossroads. Survive six waves until dawn.", 18, C(TEXT, 0.6))
-    ui(col, gd.Control(name="Spacer", custom_minimum_size=(0, 36)), in_container=True)
+    ui(col, gd.Control(name="Spacer", custom_minimum_size=(0, 36)))
     buttons = vbox(col, "Buttons", 10)
     for text, name in (("PLAY", "Play"), ("HOW TO PLAY", "HowTo"), ("SETTINGS", "SettingsButton"), ("QUIT", "Quit")):
         button(buttons, text, name, 360, 58)
 
-    ui(col, gd.Control(name="Spacer2", custom_minimum_size=(0, 22)), in_container=True)
+    ui(col, gd.Control(name="Spacer2", custom_minimum_size=(0, 22)))
     label(col, "", 15, C(TEXT, 0.5), "Best")
-    ver = label(root, "v1.0  ·  Godot 4.6  ·  built with GDWeaver", 13, C(TEXT, 0.35), in_container=False, align=2)
+    ver = label(root, "v1.0  ·  Godot 4.6  ·  built with GDWeaver", 13, C(TEXT, 0.35), align=2)
     ver.set_anchors_and_offsets_preset(gd.Control.PRESET_BOTTOM_RIGHT)
     ver.offset_left, ver.offset_top, ver.offset_right, ver.offset_bottom = -420, -56, -36, -36
 
@@ -1307,12 +1306,12 @@ def _menu(project, fonts) -> None:
     host.anchor_left = 0.42
     host.offset_left, host.offset_right = 0, -40
 
-    how = ui(host, gd.PanelContainer(name="HowToPanel"), unique=True, in_container=True)
+    how = ui(host, gd.PanelContainer(name="HowToPanel"), unique=True)
     how.custom_minimum_size = (620, 0)
     hv = vbox(how, "VBox", 12)
     label(hv, "HOW TO PLAY", 36, font=fonts["title"])
-    ui(hv, gd.HSeparator(name="Sep"), in_container=True)
-    grid = ui(hv, gd.GridContainer(name="Keys", columns=2), in_container=True)
+    ui(hv, gd.HSeparator(name="Sep"))
+    grid = ui(hv, gd.GridContainer(name="Keys", columns=2))
     grid.add_theme_constant_override("h_separation", 20)
     grid.add_theme_constant_override("v_separation", 8)
     for keys, what in (("W A S D", "Move"), ("MOUSE", "Look around"), ("LEFT CLICK", "Shoot"),
@@ -1322,7 +1321,7 @@ def _menu(project, fonts) -> None:
         k = label(grid, keys, 16, None, theme_type_variation="KeyLabel", align=1)
         k.custom_minimum_size = (190, 0)
         label(grid, what, 18, C(TEXT, 0.85))
-    ui(hv, gd.HSeparator(name="Sep2"), in_container=True)
+    ui(hv, gd.HSeparator(name="Sep2"))
     label(hv, "Zombies attack in six waves from the roads, the woods and the graveyard. Headshots do more than "
               "double damage. Runners are fast and fragile; brutes are slow and soak up bullets. The supply crate "
               "in the plaza refills all your ammo once per wave, and the dead sometimes drop ammo and medkits. "
@@ -1331,7 +1330,7 @@ def _menu(project, fonts) -> None:
     back = button(hv, "BACK", "HowToBack", 160, 48)
     back.size_flags_horizontal = gd.Control.SIZE_SHRINK_END
     settings = project.load("res://scenes/ui/settings_panel.tscn", gd.PackedScene).instantiate()
-    ui(host, settings, unique=True, in_container=True)
+    ui(host, settings, unique=True)
     settings.name = "Settings"
 
     fade = ui(root, gd.ColorRect(name="Fade", color=rgba(0, 0, 0, 1), mouse_filter=gd.Control.MOUSE_FILTER_IGNORE),

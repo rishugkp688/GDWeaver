@@ -36,6 +36,7 @@ _current: contextvars.ContextVar["ProxySession | None"] = contextvars.ContextVar
 
 CONNECT_PERSIST = 2
 PROPERTY_USAGE_SCRIPT_VARIABLE = 4096
+METHOD_FLAG_VARARG = 16
 
 
 def current_session() -> "ProxySession":
@@ -118,11 +119,18 @@ class GodotObject:
                              f"node.vars.{k}; other properties through node.set('{k}', value).")
 
     def __getattr__(self, k: str) -> Any:
-        if k.startswith("__"):
+        if k.startswith("_"):
+            # Private names (and unset slots) never reach the engine; script methods with a
+            # leading underscore are called with node.call("_name", ...).
             raise AttributeError(k)
         cls = type(self)
+        methods: dict[str, dict] = {}
+        if self._id is not None and not self._freed and not self._s.closed and not self._s.dead:
+            methods = self._s._script_methods(self)
+            if k in methods:
+                return ScriptMethod(self, k, methods[k])
         raise AttributeError(f"{cls._godot_class} has no property or method '{k}'."
-                             f"{_suggest(k, list(cls._prop_types) + [n for n in dir(cls) if not n.startswith('_')])}"
+                             f"{_suggest(k, list(cls._prop_types) + list(methods) + [n for n in dir(cls) if not n.startswith('_')])}"
                              f" Script variables: node.vars.{k}; anything else: node.get('{k}') / node.call('{k}', ...).")
 
     def is_valid(self) -> bool:
@@ -147,7 +155,7 @@ class GodotObject:
         if value is not None and not isinstance(value, GodotObject):
             raise UnsupportedValue("script must be a Script (project.load(...) or project.scripts.create(...)) or None")
         self._s._op("set", self, "script", value)
-        self._s._script_props.pop(self._id, None)
+        self._s._forget_script(self)
 
     @property
     def vars(self) -> "Vars":
@@ -304,6 +312,50 @@ class BoundSignal:
 
     def __repr__(self) -> str:
         return f"<signal {self.name} of {self.obj!r}>"
+
+
+class ScriptMethod:
+    """A method of the attached script, bound to one object: player.take_damage(10).
+
+    Arguments are checked against the script's signature (count, and keyword names, which
+    map onto GDScript's positional parameters); defaults come from the script. Inside a
+    batch the call is deferred like any other. The call goes through Object.call."""
+    __slots__ = ("obj", "name", "params", "defaults", "vararg")
+
+    def __init__(self, obj: GodotObject, name: str, info: dict):
+        self.obj = obj
+        self.name = name
+        self.params = [str(a.get("name", f"arg{i}")) for i, a in enumerate(info.get("args", []))]
+        self.defaults = list(info.get("default_args", []))
+        self.vararg = bool(int(info.get("flags", 0)) & METHOD_FLAG_VARARG)
+
+    def _bind(self, a: tuple, kw: dict) -> list:
+        n, p = len(self.params), self.params
+        sig = f"{self.name}({', '.join(p)}{', ...' if self.vararg else ''})"
+        if len(a) > n and not self.vararg:
+            raise TypeError(f"{sig} takes {n} argument{'s' * (n != 1)}, got {len(a)}")
+        for name in kw:
+            if name not in p:
+                raise TypeError(f"{sig} has no parameter '{name}'.{_suggest(name, p)}")
+            if name in p[:len(a)]:
+                raise TypeError(f"{sig} got two values for '{name}'")
+        out = list(a)
+        first_default = n - len(self.defaults)
+        for i in range(len(a), n):
+            name = p[i]
+            if name in kw:
+                out.append(kw.pop(name))
+            elif i >= first_default:
+                out.append(self.defaults[i - first_default])
+            else:
+                raise TypeError(f"{sig} is missing the argument '{name}'")
+        return out
+
+    def __call__(self, *a: Any, **kw: Any) -> Any:
+        return self.obj._s._op("call", self.obj, self.name, *self._bind(a, dict(kw)))
+
+    def __repr__(self) -> str:
+        return f"<script method {self.name}({', '.join(self.params)}) of {self.obj!r}>"
 
 
 class Vars:
@@ -647,6 +699,7 @@ class ProxySession(Session):
         self._proxies: "weakref.WeakValueDictionary[int, GodotObject]" = weakref.WeakValueDictionary()
         self._batch: Batch | None = None
         self._script_props: dict[int, dict[str, int]] = {}
+        self._script_meths: dict[int, dict[str, dict]] = {}
         self._decode_hook = self._proxy_for
 
     # handle <-> proxy ---------------------------------------------------------------------
@@ -774,6 +827,28 @@ class ProxySession(Session):
                if int(d.get("usage", 0)) & PROPERTY_USAGE_SCRIPT_VARIABLE}
         self._script_props[obj._id] = out
         return out
+
+    def _script_methods(self, obj: GodotObject) -> dict[str, dict]:
+        """Methods of the script attached to obj (inherited script methods included); empty
+        without a script. Cached per object until its script is replaced."""
+        if obj._id in self._script_meths:
+            return self._script_meths[obj._id]
+        script = self.get(obj, "script")
+        out: dict[str, dict] = {}
+        if script is not None:
+            for d in self.call(script, "get_script_method_list"):
+                out.setdefault(str(d["name"]), d)
+        self._script_meths[obj._id] = out   # type: ignore[index]
+        return out
+
+    def _forget_script(self, obj: GodotObject) -> None:
+        self._script_props.pop(obj._id, None)   # type: ignore[arg-type]
+        self._script_meths.pop(obj._id, None)   # type: ignore[arg-type]
+
+    def _forget_all_scripts(self) -> None:
+        """A script was recompiled: its variables and methods may have changed."""
+        self._script_props.clear()
+        self._script_meths.clear()
 
     def batch(self) -> Batch:
         return Batch(self)

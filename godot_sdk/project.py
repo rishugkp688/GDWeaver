@@ -120,6 +120,9 @@ class Project:
         """Close and reopen the engine (runs the import step if needed). Needed after
         changing autoloads or adding class_name scripts, which Godot reads at startup.
         Proxies from before the restart belong to the closed session."""
+        if self.scripts._deferred is not None:
+            raise GodotSDKError("cannot restart inside `with project.scripts.deferred():` "
+                                "(its stand-ins live in this session); restart before or after the block")
         self.close()
         self._s = None
         self._singletons.clear()
@@ -169,6 +172,7 @@ class Project:
 
     def load(self, path: str, cls: type | None = None, *, cache: str = "") -> Any:
         """ResourceLoader.load. cls checks the type: project.load("res://x.tscn", gd.PackedScene)."""
+        self.scripts._refuse_standin(path)
         r = self.session._one("load", path, "", False, cache)
         if cls is not None and not isinstance(r, cls):
             raise TypeError(f"{path} is a {type(r).__name__}, not a {cls.__name__}")
@@ -184,8 +188,10 @@ class Project:
         if target.exists() and own != path and not overwrite:
             raise FileConflict(f"{path} already exists; pass overwrite=True to replace it")
         target.parent.mkdir(parents=True, exist_ok=True)
+        self.scripts._before_save(path)
         r = self.session._one("save", resource, path)
         object.__setattr__(resource, "_path", path)
+        self.scripts._after_save(path)
         return r
 
     # scenes -------------------------------------------------------------------------------
@@ -240,6 +246,14 @@ class Project:
     def run(self, scene: str | None = None, frames: int = 300, timeout: float = 120.0) -> engine.RunResult:
         """Run the project with the stock Godot binary: no bridge and no SDK code involved."""
         return engine.run_project(self.path, scene, frames, godot=self._godot, timeout=timeout)
+
+    def screenshot(self, scene: str | None = None, *, at_seconds: float | list[float],
+                   out_dir: str | os.PathLike, **kw: Any) -> list[Path]:
+        """PNG screenshots of the saved game at the given game times, from the stock binary
+        (see engine.screenshot: fixed frame rate, repeatable, needs a display and a GPU).
+
+            project.screenshot("res://main.tscn", at_seconds=[0.5, 3], out_dir="shots")"""
+        return engine.screenshot(self.path, at_seconds, out_dir, scene=scene, godot=self._godot, **kw)
 
     def orphans(self) -> dict:
         return self.session._one("orphans")
@@ -297,8 +311,10 @@ class Scene:
             self.backup = d / f.name
             shutil.copy2(f, self.backup)
         f.parent.mkdir(parents=True, exist_ok=True)
+        self.project.scripts._before_save(self.path)
         r = self.project.session._one("save_scene", self.root, self.path, editable_instances)
         self._opened = True
+        self.project.scripts._after_save(self.path)
         return r
 
     def free(self) -> None:
@@ -309,11 +325,65 @@ class Scene:
         return f"<Scene {self.path}{' read-only' if self.read_only else ''}>"
 
 
+_MISSING_PRELOAD = re.compile(r'Preload file "(res://[^"]+)" does not exist')
+
+
+def _missing_preloads(errors: list[dict]) -> list[str]:
+    out = []
+    for e in errors:
+        m = _MISSING_PRELOAD.search(str(e.get("message", "")))
+        if m and m.group(1) not in out:
+            out.append(m.group(1))
+    return out
+
+
 class Scripts:
     """project.scripts.create(path, source): compile in this project first, then write."""
 
     def __init__(self, project: Project):
         self.p = project
+        self._deferred: "DeferredScripts | None" = None
+
+    def deferred(self) -> "DeferredScripts":
+        """`with project.scripts.deferred():` lets scripts preload scenes and resources that
+        are saved later in the same block, so a build need not be ordered by hand.
+
+        Inside the block, a script whose only problem is a preload of a res:// file that does
+        not exist yet still compiles: an empty in-memory stand-in (a PackedScene for
+        .tscn/.scn, a plain Resource otherwise) takes the missing path in Godot's cache.
+        Nothing is written for it. When the real file is saved (scene.save() or
+        project.save()) the stand-in is dropped and the waiting scripts recompile against the
+        real file. When the block ends, every stand-in must have been replaced by a saved
+        file; otherwise ScriptError names the missing files and the scripts that preload them.
+
+        Until its preloads are saved, such a script's constant holds the empty stand-in: do
+        not call script code that uses the constant before then. A preload of another .gd
+        script is not stood in: create that script first."""
+        return DeferredScripts(self)
+
+    def _refuse_standin(self, path: str) -> None:
+        d = self._deferred
+        if d is not None and path in d.standins:
+            raise FileNotFoundError(
+                f"{path} is not saved yet: deferred scripts preload it ({', '.join(d.waiting[path])}). "
+                "Save it first; until then it is only an empty stand-in.")
+
+    def _before_save(self, path: str) -> None:
+        d = self._deferred
+        if d is not None and path in d.standins:
+            # Drop the stand-in from Godot's cache so the saved file is what loads from now on.
+            self.p.session.set(d.standins.pop(path), "resource_path", "")
+            d.saving.add(path)
+
+    def _after_save(self, path: str) -> None:
+        d = self._deferred
+        if d is None or path not in d.saving:
+            return
+        d.saving.discard(path)
+        for spath in d.waiting.pop(path, []):
+            if any(spath in w for w in d.waiting.values()):
+                continue   # still waits on another stand-in; recompiled when that is saved
+            self._recompile(spath, d.scripts[spath])
 
     def validate(self, source: str) -> dict:
         return self.p.session._one("validate_script", source)
@@ -325,8 +395,19 @@ class Scripts:
         if target.exists() and target.read_text() != source and not overwrite:
             raise FileConflict(f"{path} exists with different content; pass overwrite=True to replace it")
         v = self.validate(source)
+        d = self._deferred
+        stood_in: list[str] = []
+        if not v["ok"] and d is not None:
+            missing = [m for m in _missing_preloads(v["errors"])
+                       if not m.endswith(".gd") and not self.p.abspath(m).exists()]
+            if missing:
+                for m in missing:
+                    d.stand_in(m)
+                stood_in = missing
+                v = self.validate(source)
         if not v["ok"]:
-            raise ScriptError(path, v["errors"] or [{"line": 0, "message": v["error"]}])
+            raise ScriptError(path, v["errors"] or [{"line": 0, "message": v["error"]}],
+                              deferred=d is not None)
         target.parent.mkdir(parents=True, exist_ok=True)
         tmp = target.with_name(target.name + ".sdk-tmp")
         tmp.write_text(source)
@@ -335,10 +416,68 @@ class Scripts:
         # A script already in Godot's cache keeps its old source and compiled state:
         # give it the new source and recompile it.
         self.p.session.set(script, "source_code", source)
-        err = self.p.session.call(script, "reload", True)
+        self._recompile(path, script)
+        if d is not None:
+            d.scripts[path] = script
+            for m in stood_in:
+                if path not in d.waiting.setdefault(m, []):
+                    d.waiting[m].append(path)
+        return script
+
+    def _recompile(self, path: str, script: GodotObject) -> None:
+        s = self.p.session
+        try:
+            err = s.call(script, "reload", True)
+        except GodotSDKError as e:
+            raise ScriptError(path, [{"line": 0, "message": str(e)}]) from e
+        finally:
+            s._forget_all_scripts()
         if err != 0:
             raise ScriptError(path, [{"line": 0, "message": f"reload failed with error {err}"}])
-        return script
+
+
+class DeferredScripts:
+    """The `with project.scripts.deferred():` block (see Scripts.deferred)."""
+
+    def __init__(self, scripts: Scripts):
+        self.s = scripts
+        self.standins: dict[str, GodotObject] = {}     # missing path -> in-memory stand-in
+        self.waiting: dict[str, list[str]] = {}        # missing path -> scripts preloading it
+        self.scripts: dict[str, GodotObject] = {}      # script path -> Script, made in the block
+        self.saving: set[str] = set()
+
+    def __enter__(self) -> "DeferredScripts":
+        if self.s._deferred is not None:
+            raise GodotSDKError("project.scripts.deferred() blocks do not nest")
+        self.s._deferred = self
+        return self
+
+    def stand_in(self, path: str) -> None:
+        if path in self.standins:
+            return
+        cls = get_class("PackedScene" if path.endswith((".tscn", ".scn")) else "Resource")
+        s = self.s.p.session
+        with ProxyBatch(s):
+            obj = cls()
+            s._op("call", obj, "take_over_path", path)
+        self.standins[path] = obj
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        self.s._deferred = None
+        p = self.s.p
+        s = p._s
+        unsaved = dict(self.waiting)
+        if s is not None and not s.closed and not s.dead:
+            for obj in self.standins.values():
+                s.set(obj, "resource_path", "")
+        self.standins.clear()
+        if exc_type is not None or not unsaved:
+            return
+        lines = [{"line": 0, "message": f'{", ".join(us)} preload{"s" * (len(us) == 1)} "{m}", '
+                                        "which was not saved before the deferred block ended"}
+                 for m, us in unsaved.items()]
+        users = sorted({u for us in unsaved.values() for u in us})
+        raise ScriptError(", ".join(users), lines, written=True)
 
 
 class Settings:
@@ -592,7 +731,14 @@ class _ControlHelpers:
         """Control.set_anchors_preset as the editor applies a preset: layout_mode becomes
         Anchors (1), then the anchors and the preset's grow directions are set. Without
         this, a Control created in code stays in Position mode and the saved scene does
-        not round-trip through the editor."""
+        not round-trip through the editor.
+
+        Works before or after the node is parented. With no parent Control (scene root,
+        CanvasLayer, Node2D/3D, not added yet) Godot reports layout_mode 3 but keeps the
+        Anchors mode for when the node is put under a Control; that is not warned about.
+        On a child of a Container the preset does nothing (the Container lays it out) and
+        a GodotWarning says so. Container children never need layout_mode set: Godot
+        saves 2 for them."""
         s = self._s
         s.set(self, "layout_mode", 1)
         s.call(self, "set_anchors_preset", int(preset), bool(keep_offsets))

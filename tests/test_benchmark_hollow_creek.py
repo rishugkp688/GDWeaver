@@ -42,10 +42,24 @@ B = _load_build()
 @pytest.fixture(scope="module")
 def game_dir(tmp_path_factory):
     d = tmp_path_factory.mktemp("hollow_creek") / "game"
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
         B.build(d, godot=GODOT)
+    BUILD_WARNINGS[:] = [str(w.message) for w in caught if issubclass(w.category, gd.GodotWarning)]
     return d
+
+
+BUILD_WARNINGS: list[str] = []
+
+
+def test_build_warnings(game_dir):
+    """The only GodotWarning is the autoload notice. In particular no layout_mode warnings:
+    anchor presets on Controls under CanvasLayers are not adjusted, and Container children
+    are not given a layout_mode by hand (Godot saves 2 for them, checked below)."""
+    assert BUILD_WARNINGS == ["autoload changes take effect after project.restart() "
+                              "(Godot creates autoloads at startup)"], BUILD_WARNINGS
+    hud = (game_dir / "scenes/ui/hud.tscn").read_text()
+    assert hud.count("layout_mode = 2") >= 10
 
 
 def _errors(log: str) -> list[str]:
@@ -169,10 +183,10 @@ def test_gameplay(project):
         assert mag.text == "11"
 
         # Damage, then death and the end screen.
-        player.call("take_damage", 30.0, gd.Vector3(0, 0, -5))
+        player.take_damage(30.0, gd.Vector3(0, 0, -5))
         game.advance(2, physics=True)
         assert player.vars.health == 70.0
-        player.call("take_damage", 500.0, gd.Vector3(0, 0, -5))
+        player.take_damage(500.0, gd.Vector3(0, 0, -5))
         game.advance(240, physics=True)
         assert player.vars.dead
         assert level.find("GameOver/Root").visible

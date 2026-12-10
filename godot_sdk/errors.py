@@ -147,9 +147,10 @@ class ImmutableValue(AttributeError, GodotSDKError):
 
 
 class ScriptError(GodotSDKError):
-    """A GDScript failed to compile. Nothing was written."""
+    """A GDScript failed to compile. Nothing was written (unless `written`: the end of a
+    project.scripts.deferred() block found preloads that were never saved)."""
 
-    def __init__(self, path: str, errors: list[dict]):
+    def __init__(self, path: str, errors: list[dict], *, deferred: bool = False, written: bool = False):
         lines = "\n".join(f"  {path} line {e.get('line')}: {e.get('message')}" for e in errors)
         import re
         hint = ""
@@ -161,7 +162,12 @@ class ScriptError(GodotSDKError):
                         f"a restart: register it (project.settings['autoload/{name}'] = "
                         "'*res://path/to/script.gd'), call project.restart(), then create this script.")
                 break
-        super().__init__(f"GDScript {path} does not compile. Nothing was written.\n{lines}{hint}")
+        if not hint and not deferred and any('Preload file "res://' in str(e.get("message", "")) for e in errors):
+            hint = ("\nTo preload a scene or resource that is saved later in the build, create the "
+                    "scripts inside `with project.scripts.deferred():` (or save the file first).")
+        done = ("The scripts were written; save the missing files, or fix the preloads."
+                if written else "Nothing was written.")
+        super().__init__(f"GDScript {path} does not compile. {done}\n{lines}{hint}")
         self.path = path
         self.errors = errors
 
