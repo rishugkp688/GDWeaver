@@ -23,7 +23,8 @@
 - **M1d value semantics:** property-bound value views. Component writes use `set_indexed`, so
   stale snapshots never overwrite other components. Covered by VB-01…VB-07 and the extra scenarios.
 - `RID` and standard `Callable` round-trip.
-- Examples: `examples/quickstart.py` and `examples/platformer/build.py` (the 2D platformer benchmark).
+- Examples: `examples/quickstart.py`, `examples/platformer/build.py` (the 2D platformer benchmark) and
+  `examples/dungeon/build.py` (the 3D dungeon benchmark, `tests/test_benchmark_dungeon.py`).
 - Experimental `engine.capture_frames()` (Movie Maker, windowed).
 - Docs: README, AGENTS, KNOWN_LIMITATIONS, TEST_RESULTS, BINDING_COVERAGE.
 

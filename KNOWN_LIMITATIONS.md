@@ -65,8 +65,6 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
 
 ## Not built
 
-- **Design-only: a 3D dungeon game.** It was optional in the spec and was not built. The 3D
-  authoring path is covered by the quickstart, the PoC and the material and glTF tests.
 - **Partial, experimental: visual capture.** `godot_sdk.engine.capture_frames()` uses Godot's
   Movie Maker in a real window and needs a display and a GPU.
   - Verified once on this machine: 150 frames were captured and checked visually; see `docs/evidence/`.

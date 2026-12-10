@@ -10,7 +10,7 @@
 
     GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64 .venv/bin/python -m pytest -v -rs
 
-**179 passed, 1 skipped, 0 failed** in 107 s. The full log is in `docs/evidence/pytest-full.txt`.
+**186 passed, 1 skipped, 0 failed** in 150 s. The full log is in `docs/evidence/pytest-full.txt`.
 
 | File | Tests | Result | What it covers |
 | --- | ---: | --- | --- |
@@ -21,6 +21,7 @@
 | test_bindings.py | 23 | passed | Generated metadata, lazy import, class factory, defaults, coercion, stubs, BG-04 mypy |
 | test_authoring.py | 12 | passed | Scripts, settings, scene open/edit/save, signals in stock Godot, play-testing, embedded-copy and group refusal, imported-material guard (M-01/M-02/M-09/M-10) |
 | test_benchmark_platformer.py | 6 | passed | Platformer generated, imported, re-saved unchanged by the editor, won by autopilot in stock Godot, play-tested |
+| test_benchmark_dungeon.py | 7 | passed | 3D dungeon generated, autopilot route checked, imported, 7 scenes re-saved unchanged by the editor, cleared by autopilot in stock Godot (5 gems, key, door, 2 slimes, exit), play-tested |
 | test_examples.py | 1 + 1 skipped | passed / **skipped** | Quickstart passed. The capture test was skipped because it needs `GODOT_SDK_VISUAL_TESTS=1`. |
 
 The skipped test is **not** counted as passed. It was run once by hand on this machine with

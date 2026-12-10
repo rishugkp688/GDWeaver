@@ -67,6 +67,23 @@ from Python:
 
 Frames captured from the stock game are in `docs/evidence/`.
 
+## The 3D dungeon benchmark
+
+`python examples/dungeon/build.py <new_folder>` generates a top-down 3D dungeon crawler from
+an ASCII map in the script:
+- Gameplay: movement with a facing pivot, a sword swing, 5 gems, a key, a locked door that
+  sinks open, two slimes that chase on line of sight and bite, health, and an exit.
+- Game flow: lose at 0 HP, win at the exit, an end screen with restart, seven scenes plus an autoload.
+- Engine features: shared `.tres` materials, wall runs merged into single bodies, lights,
+  an environment, instance overrides (the autopilot route) and persistent signal connections.
+- Autopilot: the build script computes a route with BFS (gems, then key, door and exit) and
+  stores it on the player; `-- --autopilot` follows it and fights anything nearby.
+
+`tests/test_benchmark_dungeon.py` checks the result the same way as the platformer: clean
+import, unchanged editor re-save of every scene, an autopilot clear in the stock binary, and a
+scripted play session covering movement, walls, combat, pickups, the locked and opened door,
+losing, restarting and winning.
+
 ## API overview
 
 | Area | API |
