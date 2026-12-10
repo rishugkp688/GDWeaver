@@ -49,11 +49,46 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
 - **Callables:** only standard object-plus-method Callables with no bound arguments
   round-trip. Lambdas, bound and custom Callables, and `Signal` values cross as opaque values
   and are refused when sent back.
-
-- **Unsupported: baking navmeshes while authoring (verified engine behaviour).** Authored
-  nodes are not inside a SceneTree, so `NavigationRegion3D.bake_navigation_mesh()` fails with
-  "The root node needs to be inside the SceneTree." Author the region and its `NavigationMesh`
-  settings, then bake when the scene loads (HOLLOW CREEK does this in `world.gd`).
+- **Verified: baking navigation while authoring.** Godot can only bake a region inside a
+  SceneTree, and authored nodes are not in one. `region.bake_navigation_mesh()` /
+  `bake_navigation_polygon()` therefore bake through a copy of the authored scene made with
+  `Node.duplicate(DUPLICATE_GROUPS)`: no scripts, no signals, no re-instancing. The copy is added
+  under the tree root for two frames, so CSG can build its meshes, then baked synchronously and
+  freed. The copy shares the region's NavigationMesh/NavigationPolygon, so the result is stored
+  in the authored scene. Tests compare it with Godot's own bake of the saved scene in a running
+  game, for 3D (colliders, CSG, groups, instanced sub-scenes) and 2D, and with HOLLOW CREEK's
+  world. Limits:
+  - Source geometry found through groups also includes nodes of a scene running in the same
+    session (bake before `project.play()`, not during it).
+  - For the two frames the copy is in the tree, built-in nodes in it process normally. Game
+    scripts do not run because the copy has none.
+  - A NavigationMesh saved as its own `.tres` is baked in memory. Save it again with
+    `project.save(..., overwrite=True)`; a GodotWarning says so.
+  - Godot warns that parsing visual meshes (MESH_INSTANCES) "at runtime" is slow. That warning
+    is about runtime rebakes and is passed on as a GodotWarning.
+- **User arguments need an engine start.** Godot fixes `OS.get_cmdline_user_args()` when the
+  process starts, and autoloads usually read them then. `project.play(user_args=...)` with
+  arguments different from the running engine's therefore restarts it, as `project.restart()`
+  does. Proxies from before belong to the closed session, and authored trees that were never
+  saved as a scene are lost (a GodotWarning gives the count). Changes made after a scene was
+  saved are also lost and are not counted.
+- **Partial: `project.scripts.deferred()`.** Only preloads of scenes (`.tscn`/`.scn`) and
+  other resources are stood in. A preload of a `.gd` script that is not created yet still fails:
+  create that script first. Each stand-in is an empty PackedScene or plain Resource, so a script
+  that uses its preload with a specific type (for example, `const M: StandardMaterial3D =
+  preload(...)`) still fails until the file exists. Until the real file is saved, script code
+  that uses the constant sees the empty stand-in. A preload that is never saved is reported at
+  the end of the block, after the script files were written.
+- **Control layout modes (verified engine behaviour).** `layout_mode` reads back from the parent: 3 with no
+  parent Control, 2 under a Container, otherwise the stored mode. Control's default is 0 but every
+  subclass's default is 3, so a subclass with no parent Control has no `layout_mode` line in the
+  saved file and, outside the editor, reads back as anchors preset 0 (its anchors are kept, and the
+  editor keeps the preset). The SDK's save check compares the four anchors instead of the preset
+  in that case.
+- **Partial: script methods on proxies.** Names starting with `_` are not resolved (use `node.call`).
+  The first lookup on each object costs one round trip. Inside `project.batch()` the lookup
+  itself is immediate; only the call is deferred, and objects created in the same uncommitted
+  batch have no script methods yet.
 
 ## Generated bindings
 
@@ -63,12 +98,12 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
   BINDING_COVERAGE.md for the 16 classes that fail and why; all of these are expected by the engine.
 - **3 methods are unsupported** because they take native pointers.
 - **Typing:** the `.pyi` stubs type-check cleanly with mypy, and a deliberately wrong user
-  script gets the expected errors. The package internals still have about 175 loose-typing
+  script gets the expected errors. The package internals still have about 184 loose-typing
   mypy errors, which do not affect users.
 - **Bound value views are unhashable.** Use `.copy()` to get a hashable value. Outside
   `project.batch()`, each component write is one round trip.
 
-## Not built
+## Capture and export
 
 - **Partial, experimental: visual capture.** `godot_sdk.engine.capture_frames()` uses Godot's
   Movie Maker in a real window and needs a display and a GPU.
@@ -80,22 +115,5 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
   - The test is skipped unless `GODOT_SDK_VISUAL_TESTS=1` is set.
   - `project.screenshot()` uses the same windowed Movie Maker run and keeps only the requested
     frames. Its pixel check (`tests/test_dx.py::test_screenshot_at_times`) has the same opt-in.
-- **Partial: `project.scripts.deferred()`.** Only preloads of scenes (`.tscn`/`.scn`) and
-  other resources are stood in. A preload of a `.gd` script that is not created yet still fails:
-  create that script first. Each stand-in is an empty PackedScene or plain Resource, so a script
-  that uses its preload with a specific type (for example, `const M: StandardMaterial3D =
-  preload(...)`) still fails until the file exists. Until the real file is saved, script code
-  that uses the constant sees the empty stand-in. A preload that is never saved is reported at
-  the end of the block, after the script files were written.
-- **Engine fact: Control layout modes.** `layout_mode` reads back from the parent: 3 with no
-  parent Control, 2 under a Container, otherwise the stored mode. Control's default is 0 but every
-  subclass's default is 3, so a subclass with no parent Control has no `layout_mode` line in the
-  saved file and, outside the editor, reads back as anchors preset 0 (its anchors are kept, and the
-  editor keeps the preset). The SDK's save check compares the four anchors instead of the preset
-  in that case.
-- **Script methods on proxies:** names starting with `_` are not resolved (use `node.call`).
-  The first lookup on each object costs one round trip. Inside `project.batch()` the lookup
-  itself is immediate; only the call is deferred, and objects created in the same uncommitted
-  batch have no script methods yet.
 - **Not built: export pipelines.** Export presets are not authored. AT-15 checks only that an
   SDK project exports cleanly with a preset the test writes.

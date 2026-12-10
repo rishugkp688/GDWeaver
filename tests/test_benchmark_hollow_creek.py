@@ -9,6 +9,7 @@ and scripted play checks movement, shooting, a headshot kill, damage and the dea
 from __future__ import annotations
 
 import importlib.util
+import math
 import os
 import shutil
 import subprocess
@@ -100,7 +101,8 @@ def test_stock_game_autopilot_wins_without_sdk(game_dir):
                         "--", "--autopilot", "--god", "--wave=5"], capture_output=True, text=True, timeout=600)
     log = r.stdout + r.stderr
     assert r.returncode == 0 and not _errors(log), log
-    for line in ["MAIN_MENU", "NAVMESH_BAKED", "GAME_STARTED", "WAVE_STARTED 5", "WAVE_CLEARED 5",
+    assert "NAVMESH_BAKED" not in log                             # the navmesh ships pre-baked
+    for line in ["MAIN_MENU", "NAVMESH_READY", "GAME_STARTED", "WAVE_STARTED 5", "WAVE_CLEARED 5",
                  "WAVE_STARTED 6", "WAVE_CLEARED 6", "GAME_OVER won=true", "END_SCREEN won=true"]:
         assert line in log, (line, log)
     assert log.index("WAVE_CLEARED 5") < log.index("WAVE_STARTED 6")
@@ -168,12 +170,20 @@ def test_gameplay(project):
                 break
         assert not zombie.vars.rising
 
-        # Put it 6 m in front of the player and aim at its head: one pistol headshot kills.
+        # Put it 6 m in front of the player and aim at its head hitbox: one pistol headshot kills.
+        # The hitbox sits forward on the zombie's body, so where it is depends on which way the
+        # zombie turned; aim at where it is (as the game's autopilot does), not at a fixed pitch,
+        # which missed about one run in twenty.
         p = player.position.copy()
         zombie.position = (p.x, 0.05, p.z - 6.0)
         player.rotation = (0, 0, 0)
         head.rotation = (0.017, 0, 0)
         game.advance(1, physics=True)
+        s = project.session
+        target = s.get(zombie.find("HeadShape"), "global_position")
+        to = target - s.get(s.call(s.call(player, "get_viewport"), "get_camera_3d"), "global_position")
+        player.rotation = (0, math.atan2(-to.x, -to.z), 0)
+        head.rotation = (math.atan2(to.y, math.hypot(to.x, to.z)), 0, 0)
         game.press("fire")
         game.wait_for(zombie, "died", timeout_frames=20)
         game.release("fire")
@@ -191,3 +201,36 @@ def test_gameplay(project):
         assert player.vars.dead
         assert level.find("GameOver/Root").visible
         assert level.find("GameOver/Root/Center/Panel/VBox/Title", gd.Label).text == "YOU DIED"
+
+
+def test_prebaked_navmesh_matches_runtime_bake(project):
+    """The build bakes the zombies' navmesh while authoring; Godot's own bake of the saved
+    world, in a running game, gives exactly the same mesh."""
+    s = project.session
+    text = (project.path / "scenes/world.tscn").read_text()
+    assert "polygons = [" in text
+    with project.play("res://scenes/world.tscn") as game:
+        region = game.scene.find("Navigation", gd.NavigationRegion3D)
+        mesh = region.navigation_mesh
+        def data():
+            return (list(s.call(mesh, "get_vertices")),
+                    [list(s.call(mesh, "get_polygon", i)) for i in range(s.call(mesh, "get_polygon_count"))])
+        saved = data()
+        assert len(saved[1]) > 100
+        info = region.bake_navigation_mesh(on_thread=False)
+        assert info["in_tree"] is True
+        assert data() == saved
+
+
+def test_gameplay_with_user_args(project):
+    """project.play(user_args=...) reaches the Game autoload (read at startup) and the director."""
+    with project.play("res://scenes/game.tscn", user_args=["--god", "--wave=4"]) as game:
+        state = game.root.find("Game")
+        assert state.vars.god_mode is True and state.vars.autopilot is False
+        level = game.scene
+        assert level.vars.wave == 3                               # --wave=4 starts at the 4th wave
+        player = level.find("Player", gd.CharacterBody3D)
+        game.advance(10, physics=True)
+        player.take_damage(500.0, gd.Vector3(0, 0, -5))
+        game.advance(5, physics=True)
+        assert player.vars.health == 100.0 and not player.vars.dead

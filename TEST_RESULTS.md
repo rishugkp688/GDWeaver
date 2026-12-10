@@ -10,14 +10,21 @@
 
     GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64 .venv/bin/python -m pytest -v -rs
 
-**212 passed, 0 skipped, 0 failed** in 202 s, run with `GODOT_SDK_VISUAL_TESTS=1` on a machine with a
-display (Wayland). Without that variable the two window tests are skipped: 210 passed, 2 skipped.
+**229 passed, 0 skipped, 0 failed** in 215 s, run with `GODOT_SDK_VISUAL_TESTS=1` on a machine with a
+display (Wayland). Without that variable the two window tests are skipped: 227 passed, 2 skipped.
 
 One earlier full run on the same code had 1 failure: `test_stock_game_autopilot_wins_without_sdk`
 (HOLLOW CREEK in the stock binary). Its output was not kept. It did not happen again in the next
 full run, two runs of that test file, or four runs of the same command by hand, all of which won
 waves 5-6 with no errors. It is treated as an intermittent game-side failure that has not been
 explained yet.
+
+`test_gameplay` (HOLLOW CREEK) also failed once in a full run: the pistol headshot missed. Measured
+over 50 repeats of its scenario, the old fixed aim missed about one shot in twenty on both the
+previous build and the current one (2/25 and 1/25). The game's random spread, camera shake and
+the zombie's facing move the head hitbox, so the miss rate did not come from the navmesh change.
+The test now aims at the hitbox's actual position, as the game's autopilot does: 50/50 kills.
+Its assertions (one kill, one headshot, score 150, 11 rounds left) are unchanged.
 The older full log, from before tests/test_dx.py was added, is in `docs/evidence/pytest-full.txt`.
 
 | File | Tests | Result | What it covers |
@@ -30,9 +37,11 @@ The older full log, from before tests/test_dx.py was added, is in `docs/evidence
 | test_authoring.py | 12 | passed | Scripts, settings, scene open/edit/save, signals in stock Godot, play-testing, embedded-copy and group refusal, imported-material guard (M-01/M-02/M-09/M-10) |
 | test_benchmark_platformer.py | 6 | passed | Platformer generated, imported, re-saved unchanged by the editor, won by autopilot in stock Godot, play-tested |
 | test_benchmark_dungeon.py | 7 | passed | 3D dungeon generated, autopilot route checked, imported, 7 scenes re-saved unchanged by the editor, cleared by autopilot in stock Godot (5 gems, key, door, 2 slimes, exit), play-tested |
-| test_benchmark_hollow_creek.py | 6 | passed | 3D zombie shooter generated, imported, 18 scenes re-saved unchanged by the editor, autopilot wins waves 5-6 in stock Godot, play-tested (movement, headshot kill, damage, death screen) |
+| test_benchmark_hollow_creek.py | 8 | passed | 3D zombie shooter generated with a pre-baked navmesh (identical to a runtime bake), no unexpected build warnings, play-tested with `user_args`, imported, 18 scenes re-saved unchanged by the editor, autopilot wins waves 5-6 in stock Godot, play-tested (movement, headshot kill, damage, death screen) |
 | test_dx.py | 11 | passed | Script methods on proxies (arguments, defaults, keywords, inherited, batch, play), `scripts.deferred()` (out-of-order preloads, unsaved-preload report, real errors kept), screenshot refusal and pixel-checked screenshots at game times (window test, opt-in) |
 | test_layout.py | 8 | passed | Control layout modes in every parent context: no false warnings, saved `layout_mode` values, editor re-save unchanged, stock run, runtime layout, reparenting, opened-scene edits, warnings that remain for real mistakes |
+| test_navigation.py | 9 | passed | Baking navigation while authoring: no game code runs, nothing left behind, same mesh as Godot's own bake of the saved scene in a running game (colliders, instanced sub-scenes, CSG, groups, region as root, 2D), path around a wall in the stock game, an unbaked control, errors and warnings |
+| test_user_args.py | 6 | passed | `user_args` for play sessions (autoload sees them at startup, spaces and `=` kept, same args do not restart, new args restart with an accurate warning, empty list clears), `open_project`/`restart`, stock runs, type checks |
 | test_examples.py | 2 | passed | Quickstart, and the Movie Maker capture test (window test, opt-in with `GODOT_SDK_VISUAL_TESTS=1`) |
 
 The two window tests (`test_capture_frames_experimental`, `test_screenshot_at_times`) ran and

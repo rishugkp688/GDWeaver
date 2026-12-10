@@ -25,6 +25,19 @@
   parenting, reparenting, editing an opened scene), checked in the saved text, by an editor re-save
   and in the running game.
 
+- **Baking navigation while authoring.** `NavigationRegion3D.bake_navigation_mesh()` and
+  `NavigationRegion2D.bake_navigation_polygon()` work on authored regions, through a script-free
+  copy of the scene that is in the tree for two frames (new bridge op `bake_navigation`,
+  capability `navigation.bake`). They return `{"polygons", "vertices", "in_tree"}` and warn on
+  an empty result or a navigation resource that is its own file. In a running scene,
+  `on_thread=True` is still Godot's threaded bake. HOLLOW CREEK now ships its navmesh pre-baked
+  (`world.gd` bakes only if a scene comes without one). `tests/test_navigation.py` has 9 tests.
+- **User arguments.** `project.play(user_args=[...])`, `gd.open_project(user_args=...)`,
+  `project.restart(user_args=...)`, `project.run(user_args=..., extra_args=...)` and
+  `gd.run_project(user_args=...)`. New arguments restart the engine, and a GodotWarning counts
+  authored trees that were never saved. The bridge's `orphans` op reports `unsaved_roots`.
+  `tests/test_user_args.py` has 6 tests, and HOLLOW CREEK is play-tested with `--god --wave=4`.
+
 ### Fixed
 - **False `layout_mode adjusted 1→3` warning.** `set_anchors_preset()` (and `layout_mode = 0/1`)
   on a Control with no parent Control no longer warns. Godot reports 3 there but keeps the

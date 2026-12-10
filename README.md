@@ -8,7 +8,7 @@ play-tests of the result. What ends up on disk is an ordinary Godot project (`.t
 `.gd`, `project.godot`) that the stock editor opens and the stock binary runs, with no
 dependency on this package.
 
-> Status: **0.2 (M1)**: Godot 4.6, Linux, 191 tests passing against the real engine.
+> Status: **0.2 (M1)**: Godot 4.6, Linux, 229 tests passing against the real engine.
 > See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) before relying on it.
 
 ## Why this exists
@@ -170,8 +170,9 @@ the victory screen, and a scripted session (movement, a headshot kill, damage, t
 | Signals | `node.body_entered.connect(gd.Callable(target, "_method"))` (persistent, saved in the scene), `node.signal("custom")` |
 | Values | `Vector2/3/4(i)`, `Color`, `Transform2D/3D`, `Basis`, `Quaternion`, `Rect2`, `AABB`, `Plane`, `Projection`, packed arrays, `NodePath`, `StringName`, `RID`, `Callable` |
 | Batching | `with project.batch(): ...` runs all calls in one round trip; reads return refs that are filled in at commit |
-| Play-testing | `with project.play(scene) as game:` then `advance`, `seconds`, `press`, `release`, `wait_for(obj, signal)`, `find`, `scene` |
-| Stock run | `project.run(frames=300)` / `gd.run_project(path)`: the stock binary with no bridge |
+| Play-testing | `with project.play(scene, user_args=["--wave=5"]) as game:` then `advance`, `seconds`, `press`, `release`, `wait_for(obj, signal)`, `find`, `scene`. `user_args` are what game code reads from `OS.get_cmdline_user_args()`; new arguments restart the engine. Also `gd.open_project(..., user_args=...)` and `project.restart(user_args=...)` |
+| Navigation | `region.bake_navigation_mesh()` / `bake_navigation_polygon()` while authoring: baked through a script-free copy, saved with the scene, identical to Godot's own bake |
+| Stock run | `project.run(frames=300, user_args=[...])` / `gd.run_project(path)`: the stock binary with no bridge |
 | Screenshots | `project.screenshot(scene, at_seconds=[0.5, 3], out_dir="shots", user_args=(...))`: PNGs at fixed game times from the stock binary (Movie Maker, fixed fps; needs a display and a GPU) |
 | Materials | `mesh_instance.make_material_unique(surface)` |
 | UI layout | `control.set_anchors_preset(gd.Control.PRESET_FULL_RECT)` before or after parenting, under any parent; children of Containers need no `layout_mode` (Godot saves 2) |

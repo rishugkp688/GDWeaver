@@ -172,6 +172,10 @@ class Batch:
     def release(self, *objs: Any) -> Ref:
         return self._add({"op": "release", "targets": [self._enc(o) for o in objs]})
 
+    def bake_navigation(self, region: Any) -> Ref:
+        """Bake a NavigationRegion3D/2D; an authored region is baked through a script-free copy."""
+        return self._add({"op": "bake_navigation", "target": self._enc(region)})
+
     def wait_frames(self, n: int, physics: bool = False, fail_on_error: bool = False) -> Ref:
         return self._add({"op": "wait_frames", "n": int(n), "physics": physics,
                           "fail_on_error": fail_on_error})
@@ -263,6 +267,7 @@ class Session:
         self.dead = False
         self.diagnostics: deque[dict] = deque(maxlen=10000)
         self.import_report: engine.ImportReport | None = None
+        self.user_args: tuple[str, ...] = ()
         self.exit_code: int | None = None
         self._lock = threading.RLock()
         self._releases: list[int] = []
@@ -471,13 +476,17 @@ def _bridge_source() -> str:
 def launch(project: str | os.PathLike, godot: str | None = None, timeout: float = 60.0,
            extra_args: tuple[str, ...] = (), import_assets: str = "auto",
            strict_import: bool = False, import_timeout: float = 300.0,
-           startup_timeout: float = 30.0, session_class: type[Session] = Session) -> Session:
+           startup_timeout: float = 30.0, session_class: type[Session] = Session,
+           user_args: tuple[str, ...] = ()) -> Session:
     """Start a headless Godot process on `project` with the runtime bridge and connect.
+
+    user_args reach game code as OS.get_cmdline_user_args() (they follow "--").
 
     import_assets: "auto" runs Godot's import step when the import cache is missing or
     stale, "always" forces it, "never" skips it."""
     proc, port, token, log, project, run_dir, lock, report = start_bridge(
-        project, godot, startup_timeout, extra_args, import_assets, strict_import, import_timeout)
+        project, godot, startup_timeout, extra_args, import_assets, strict_import, import_timeout,
+        user_args)
     conn = None
     try:
         conn = Connection("127.0.0.1", port, timeout=timeout,
@@ -492,6 +501,7 @@ def launch(project: str | os.PathLike, godot: str | None = None, timeout: float 
         raise
     s = session_class(conn, info, proc, project, log, run_dir, lock)
     s.import_report = report
+    s.user_args = tuple(user_args)
     return s
 
 
@@ -519,7 +529,8 @@ def _abort(proc: subprocess.Popen | None, run_dir: Path | None, lock: engine.Pro
 
 def start_bridge(project: str | os.PathLike, godot: str | None = None, timeout: float = 30.0,
                  extra_args: tuple[str, ...] = (), import_assets: str = "auto",
-                 strict_import: bool = False, import_timeout: float = 300.0):
+                 strict_import: bool = False, import_timeout: float = 300.0,
+                 user_args: tuple[str, ...] = ()):
     """Start the bridge process without connecting.
 
     Returns (process, port, token, log, project, run_dir, lock, import_report)."""
@@ -546,6 +557,8 @@ def start_bridge(project: str | os.PathLike, godot: str | None = None, timeout: 
         env = dict(os.environ, GODOT_SDK_TOKEN=token, GODOT_SDK_PORT_FILE=str(port_file),
                    GODOT_SDK_STARTUP_TIMEOUT=str(int(max(timeout, 5))))
         cmd = [binary, "--headless", "--path", str(project), *extra_args, "--script", str(bridge)]
+        if user_args:
+            cmd += ["--", *(str(a) for a in user_args)]
         proc = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 stdin=subprocess.DEVNULL, text=True, errors="replace")
         log: list[str] = []

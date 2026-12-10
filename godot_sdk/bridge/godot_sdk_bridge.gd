@@ -7,7 +7,7 @@ extends SceneTree
 
 const PROTOCOL := 2
 const CAPABILITIES := ["object", "resource.save", "scene.save", "script.attach",
-	"script.validate", "play", "input", "logger"]
+	"script.validate", "play", "input", "logger", "navigation.bake"]
 const MAX_FRAME := 64 * 1024 * 1024          # bytes per incoming or outgoing frame
 const BURST_USEC := 12000                    # most time per frame spent serving requests
 const IDLE_WAIT_USEC := 3000                 # how long to wait for a follow-up request
@@ -27,7 +27,7 @@ const OP_CAPABILITY := {
 	"tree": "object", "load": "object", "release": "object", "free": "object",
 	"save": "resource.save", "save_scene": "scene.save", "validate_script": "script.validate",
 	"wait_frames": "play", "flush": "play", "await_signal": "play", "node_info": "object",
-	"orphans": "object",
+	"orphans": "object", "bake_navigation": "navigation.bake",
 }
 
 
@@ -70,6 +70,7 @@ var _authed := false
 var _handles := {}          # instance id -> Object (strong ref keeps RefCounted alive)
 var _known := {}            # instance id -> class name, for stale-handle messages
 var _created := {}          # instance id -> true, for non-RefCounted objects the SDK created
+var _saved_roots := {}      # instance id -> true, for nodes saved as a scene root
 var _queue: Array = []
 var _busy := false
 var _quit := false
@@ -635,11 +636,14 @@ func _run_op(op: Dictionary, results: Array) -> Array:
 			return _ok(null)
 		"orphans":
 			var cnt := 0
+			var unsaved := 0
 			for id in _created.keys():
 				var o = instance_from_id(id)
 				if o is Node and o.get_parent() == null:
 					cnt += 1
-			return _ok({"created_unparented": cnt, "handles": _handles.size(),
+					if not _saved_roots.has(id):
+						unsaved += 1
+			return _ok({"created_unparented": cnt, "unsaved_roots": unsaved, "handles": _handles.size(),
 				"orphan_nodes": int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))})
 		"wait_frames":
 			var physics := bool(op.get("physics", false))
@@ -677,6 +681,11 @@ func _run_op(op: Dictionary, results: Array) -> Array:
 			if got.is_empty():
 				return _fail("signal %s not emitted within %d frames" % [sig, frames])
 			return _ok(got[0])
+		"bake_navigation":
+			var t := _target(op, results)
+			if not t[0]:
+				return t
+			return await _bake_navigation(t[1])
 		"node_info":
 			var t := _target(op, results)
 			if not t[0]:
@@ -752,6 +761,7 @@ func _save_scene(op: Dictionary, results: Array) -> Array:
 		_restore(path, had_file, previous)
 		return _fail("saved scene %s differs from the authored tree (the file was left as before): %s" % [
 			path, "; ".join(diffs.slice(0, 10))])
+	_saved_roots[t[1].get_instance_id()] = true
 	return _ok(path, warnings)
 
 
@@ -947,6 +957,54 @@ func _both_numeric(a, b) -> bool:
 func _both_text(a, b) -> bool:
 	const T := [TYPE_STRING, TYPE_STRING_NAME, TYPE_NODE_PATH]
 	return typeof(a) in T and typeof(b) in T
+
+
+# Baking a navigation region that is only being authored. Godot parses source geometry
+# with global transforms, so the region must be inside a SceneTree. The authored tree is not
+# put there (its scripts would run): a copy without scripts (Node.DUPLICATE_GROUPS only: no
+# scripts, no signals, no re-instancing of sub-scenes) of the whole authored tree is added
+# under the root for two frames (so CSG and other deferred geometry is built), the copy of
+# the region is baked synchronously, and the copy is freed. The copy shares the region's
+# NavigationMesh / NavigationPolygon resource, so the result lands in the authored scene.
+func _bake_navigation(region: Object) -> Array:
+	var is3d := region is NavigationRegion3D
+	if not is3d and not (region is NavigationRegion2D):
+		return _fail("%s is not a NavigationRegion3D or NavigationRegion2D" % region.get_class())
+	var res: Resource = region.navigation_mesh if is3d else region.navigation_polygon
+	if res == null:
+		return _fail("%s has no %s to bake into" % [region.name, "navigation_mesh" if is3d else "navigation_polygon"])
+	var target: Node = region
+	var copy: Node = null
+	if not region.is_inside_tree():
+		var top: Node = region
+		while top.get_parent() != null:
+			top = top.get_parent()
+		var rel := top.get_path_to(region)
+		copy = top.duplicate(Node.DUPLICATE_GROUPS)
+		get_root().add_child(copy)
+		target = copy.get_node(rel)
+		var copied: Resource = target.navigation_mesh if is3d else target.navigation_polygon
+		if copied != res:
+			_release_copy(copy)
+			return _fail("the copy of %s does not share its navigation resource" % region.name)
+		# Two frames, as the flush op: CSG queues its mesh rebuild as a deferred call on entering
+		# the tree, which runs after the first process_frame signal.
+		await process_frame
+		await process_frame
+	if is3d:
+		target.bake_navigation_mesh(false)
+	else:
+		target.bake_navigation_polygon(false)
+	var via_copy := copy != null
+	if via_copy:
+		_release_copy(copy)   # a freed Object compares equal to null: use via_copy from here
+	return _ok({"polygons": res.get_polygon_count(), "vertices": res.get_vertices().size(), "in_tree": not via_copy})
+
+
+func _release_copy(copy: Node) -> void:
+	if copy.get_parent() != null:
+		copy.get_parent().remove_child(copy)
+	copy.free()
 
 
 # Control.layout_mode reads back from the parent, not from what was set (Control::_get_layout_mode):

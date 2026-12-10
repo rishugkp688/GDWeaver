@@ -1,12 +1,14 @@
 extends Node3D
-## The level's static scenery. Bakes the zombies' navmesh from the static colliders under
-## Navigation when it loads (Godot can only bake a region that is inside the scene tree).
+## The level's static scenery. The zombies' navmesh under Navigation is baked by the build
+## and saved with the scene; it is only baked here if the scene comes without one.
 
 @export var bake_navigation := true
 
 
 func _ready() -> void:
-	if bake_navigation:
-		var region: NavigationRegion3D = $Navigation
+	var region: NavigationRegion3D = $Navigation
+	if region.navigation_mesh.get_polygon_count() > 0:
+		print("NAVMESH_READY polygons=", region.navigation_mesh.get_polygon_count())
+	elif bake_navigation:
 		region.bake_navigation_mesh(false)
 		print("NAVMESH_BAKED polygons=", region.navigation_mesh.get_polygon_count())

@@ -61,23 +61,26 @@ def create_project(path: str | os.PathLike, name: str | None = None, minor: str 
 
 
 def open_project(path: str | os.PathLike, *, create: bool = False, name: str | None = None,
-                 godot: str | None = None, import_assets: str = "auto", timeout: float = 60.0) -> "Project":
+                 godot: str | None = None, import_assets: str = "auto", timeout: float = 60.0,
+                 user_args: tuple[str, ...] | list[str] = ()) -> "Project":
     """A Godot project for authoring. The engine starts when the `with` block is entered
     and stops when it ends, even after an exception.
 
-    create=True makes a new project when the folder is missing or empty."""
+    create=True makes a new project when the folder is missing or empty. user_args are the
+    engine's command-line user arguments (OS.get_cmdline_user_args() in game code)."""
     p = Path(path).expanduser().resolve()
     if not (p / "project.godot").exists():
         if not create:
             raise FileNotFoundError(f"no project.godot in {p}; pass create=True to make a new project")
         create_project(p, name)
-    return Project(p, godot=godot, import_assets=import_assets, timeout=timeout)
+    return Project(p, godot=godot, import_assets=import_assets, timeout=timeout, user_args=user_args)
 
 
 class Project:
     def __init__(self, path: Path, godot: str | None = None, import_assets: str = "auto",
-                 timeout: float = 60.0):
+                 timeout: float = 60.0, user_args: tuple[str, ...] | list[str] = ()):
         self.path = path
+        self.user_args = _user_args(user_args)
         self._godot = godot
         self._import = import_assets
         self._timeout = timeout
@@ -100,7 +103,8 @@ class Project:
             raise GodotSDKError("this project is already open")
         self._singletons.clear()
         self._s = launch(self.path, godot=self._godot, timeout=self._timeout,
-                         import_assets=self._import, session_class=ProxySession)  # type: ignore[assignment]
+                         import_assets=self._import, session_class=ProxySession,
+                         user_args=self.user_args)  # type: ignore[assignment]
         self._token = objects._current.set(self._s)
         return self
 
@@ -116,13 +120,16 @@ class Project:
         code = self._s.close()
         return code
 
-    def restart(self) -> "Project":
+    def restart(self, *, user_args: tuple[str, ...] | list[str] | None = None) -> "Project":
         """Close and reopen the engine (runs the import step if needed). Needed after
         changing autoloads or adding class_name scripts, which Godot reads at startup.
-        Proxies from before the restart belong to the closed session."""
+        Proxies from before the restart belong to the closed session. user_args replaces
+        the command-line user arguments (None keeps the current ones)."""
         if self.scripts._deferred is not None:
             raise GodotSDKError("cannot restart inside `with project.scripts.deferred():` "
                                 "(its stand-ins live in this session); restart before or after the block")
+        if user_args is not None:
+            self.user_args = _user_args(user_args)
         self.close()
         self._s = None
         self._singletons.clear()
@@ -235,17 +242,38 @@ class Project:
         return Scene(self, path, root, opened=True, read_only=read_only)
 
     # play-testing -------------------------------------------------------------------------
-    def play(self, scene: str | None = None) -> "Game":
-        """Run a scene inside this session (scripts execute) for gameplay checks."""
+    def play(self, scene: str | None = None, *, user_args: tuple[str, ...] | list[str] | None = None) -> "Game":
+        """Run a scene inside this session (scripts execute) for gameplay checks.
+
+        user_args are the command-line user arguments game code sees through
+        OS.get_cmdline_user_args() (for example ["--autopilot", "--wave=5"]). Godot fixes
+        them when the engine starts, and autoloads usually read them in _ready, so arguments
+        different from the running engine's restart it first, as project.restart() does:
+        objects from before belong to the closed session, and authored node trees that were
+        never saved with scene.save() are lost (a GodotWarning says how many; changes made
+        after a save are lost too). None keeps the current arguments."""
+        if user_args is not None and _user_args(user_args) != self.session.user_args:
+            lost = int(self.orphans().get("unsaved_roots", 0))
+            if lost:
+                import warnings
+                from .runtime import GodotWarning
+                warnings.warn(GodotWarning(
+                    f"play(user_args=...) restarts the engine: {lost} authored node tree(s) that were "
+                    "never saved as a scene are discarded"), stacklevel=2)
+            self.restart(user_args=user_args)
         if scene is None:
             scene = str(self.settings.get("application/run/main_scene", ""))
             if not scene:
                 raise SceneError("no scene given and application/run/main_scene is not set")
         return Game(self, scene)
 
-    def run(self, scene: str | None = None, frames: int = 300, timeout: float = 120.0) -> engine.RunResult:
-        """Run the project with the stock Godot binary: no bridge and no SDK code involved."""
-        return engine.run_project(self.path, scene, frames, godot=self._godot, timeout=timeout)
+    def run(self, scene: str | None = None, frames: int = 300, timeout: float = 120.0, *,
+            user_args: tuple[str, ...] | list[str] = (), extra_args: tuple[str, ...] = ()) -> engine.RunResult:
+        """Run the project with the stock Godot binary: no bridge and no SDK code involved.
+        user_args reach the game as OS.get_cmdline_user_args(); extra_args are engine
+        options such as ("--fixed-fps", "60")."""
+        return engine.run_project(self.path, scene, frames, godot=self._godot, timeout=timeout,
+                                  extra_args=tuple(extra_args), user_args=user_args)
 
     def screenshot(self, scene: str | None = None, *, at_seconds: float | list[float],
                    out_dir: str | os.PathLike, **kw: Any) -> list[Path]:
@@ -257,6 +285,12 @@ class Project:
 
     def orphans(self) -> dict:
         return self.session._one("orphans")
+
+
+def _user_args(args: Any) -> tuple[str, ...]:
+    if isinstance(args, str):
+        raise TypeError("user_args is a list of arguments, e.g. ['--autopilot', '--wave=5'], not one string")
+    return tuple(str(a) for a in args)
 
 
 _ID_RE = re.compile(r'\b(ExtResource|SubResource)\("([^"]+)"\)')
@@ -750,6 +784,55 @@ class _ControlHelpers:
         s.set(self, "layout_mode", 1)
         s.call(self, "set_anchors_and_offsets_preset", int(preset), int(resize_mode), int(margin))
         _grow_preset(self, int(preset))
+
+
+def _bake_region(region: Any, kind: str, on_thread: bool) -> Any:
+    s = region._s
+    res = s.get(region, kind)
+    if on_thread and s.call(region, "is_inside_tree"):
+        # A running scene: Godot's own threaded bake (bake_finished is emitted when done).
+        return s._call(region, "bake_navigation_mesh" if kind == "navigation_mesh" else "bake_navigation_polygon",
+                       [True])
+    if res is not None:
+        s._guard_shared(res, "its baked data")
+    info = s._one("bake_navigation", region)
+    if res is not None and res._path and "::" not in res._path:
+        import warnings
+        from .runtime import GodotWarning
+        warnings.warn(GodotWarning(f"the {kind} of {region!r} is its own file {res._path}: saving the scene "
+                                   f"does not save it; project.save({kind}, {res._path!r}, overwrite=True)"),
+                      stacklevel=3)
+    if int(info.get("polygons", 0)) == 0:
+        import warnings
+        from .runtime import GodotWarning
+        warnings.warn(GodotWarning(f"baking {region!r} produced no polygons: check the {kind}'s parsed geometry "
+                                   "type, collision mask, source geometry mode and the agent size, and that "
+                                   "the geometry is where the region looks for it"), stacklevel=3)
+    return info
+
+
+@helper("NavigationRegion3D")
+class _NavRegion3DHelpers:
+    def bake_navigation_mesh(self, on_thread: bool = True) -> Any:
+        """Bake the region's NavigationMesh, also while authoring.
+
+        A region that is only being authored (not in a running scene) is baked through a
+        copy of its scene without scripts, added to the tree for one frame: game code never
+        runs, and the result is stored in the region's NavigationMesh, so it is saved with
+        the scene and the game ships with the mesh already baked. That bake, and any bake
+        with on_thread=False, finishes before this returns and gives
+        {"polygons": n, "vertices": n, "in_tree": bool}. In a running scene on_thread=True
+        is Godot's threaded bake (wait for bake_finished). Source geometry found through
+        groups also includes nodes of a scene running in this session."""
+        return _bake_region(self, "navigation_mesh", on_thread)
+
+
+@helper("NavigationRegion2D")
+class _NavRegion2DHelpers:
+    def bake_navigation_polygon(self, on_thread: bool = True) -> Any:
+        """Bake the region's NavigationPolygon, also while authoring (see
+        NavigationRegion3D.bake_navigation_mesh)."""
+        return _bake_region(self, "navigation_polygon", on_thread)
 
 
 @helper("MeshInstance3D")

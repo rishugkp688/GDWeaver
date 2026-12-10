@@ -937,6 +937,8 @@ def _world(project, rng) -> None:
         m = spawns.add(gd.Marker3D(name=f"Spawn{i}", position=(x, 0, z)))
         m.add_to_group("spawn_points", True)
 
+    # Bake the zombies' navmesh now, so the game ships with it and loads without baking.
+    nav.bake_navigation_mesh()
     project.new_scene("res://scenes/world.tscn", root=world).save()
 
 

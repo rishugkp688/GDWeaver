@@ -314,14 +314,20 @@ class RunResult:
 
 
 def run_project(project: str | os.PathLike, scene: str | None = None, frames: int = 300,
-                godot: str | None = None, timeout: float = 120.0, extra_args: tuple[str, ...] = ()) -> RunResult:
-    """Run the project with the stock Godot binary, no bridge and no SDK code in the game."""
+                godot: str | None = None, timeout: float = 120.0, extra_args: tuple[str, ...] = (),
+                user_args: tuple[str, ...] | list[str] = ()) -> RunResult:
+    """Run the project with the stock Godot binary, no bridge and no SDK code in the game.
+    user_args reach the game as OS.get_cmdline_user_args()."""
     binary = find_godot(godot)
     check_engine(binary)
     cmd = [binary, "--headless", "--path", str(Path(project).resolve()), *extra_args]
     if scene:
         cmd.append(scene)
     cmd += ["--quit-after", str(int(frames))]
+    if isinstance(user_args, str):
+        raise TypeError("user_args is a list of arguments, not one string")
+    if user_args:
+        cmd += ["--", *(str(a) for a in user_args)]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, errors="replace")
     out = (r.stdout or "") + (r.stderr or "")
     return RunResult(r.returncode, out, [l for l in out.splitlines() if _ERR.match(l.strip())])
