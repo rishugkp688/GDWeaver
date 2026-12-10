@@ -50,6 +50,11 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
   round-trip. Lambdas, bound and custom Callables, and `Signal` values cross as opaque values
   and are refused when sent back.
 
+- **Unsupported: baking navmeshes while authoring (verified engine behaviour).** Authored
+  nodes are not inside a SceneTree, so `NavigationRegion3D.bake_navigation_mesh()` fails with
+  "The root node needs to be inside the SceneTree." Author the region and its `NavigationMesh`
+  settings, then bake when the scene loads (HOLLOW CREEK does this in `world.gd`).
+
 ## Generated bindings
 
 - **Partial verification.** All 944 runtime classes are name-checked against ClassDB, and

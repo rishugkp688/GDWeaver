@@ -10,7 +10,7 @@
 
     GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64 .venv/bin/python -m pytest -v -rs
 
-**186 passed, 1 skipped, 0 failed** in 150 s. The full log is in `docs/evidence/pytest-full.txt`.
+**191 passed, 1 skipped, 0 failed** in 181 s. The full log is in `docs/evidence/pytest-full.txt`.
 
 | File | Tests | Result | What it covers |
 | --- | ---: | --- | --- |
@@ -22,6 +22,7 @@
 | test_authoring.py | 12 | passed | Scripts, settings, scene open/edit/save, signals in stock Godot, play-testing, embedded-copy and group refusal, imported-material guard (M-01/M-02/M-09/M-10) |
 | test_benchmark_platformer.py | 6 | passed | Platformer generated, imported, re-saved unchanged by the editor, won by autopilot in stock Godot, play-tested |
 | test_benchmark_dungeon.py | 7 | passed | 3D dungeon generated, autopilot route checked, imported, 7 scenes re-saved unchanged by the editor, cleared by autopilot in stock Godot (5 gems, key, door, 2 slimes, exit), play-tested |
+| test_benchmark_hollow_creek.py | 5 | passed | 3D zombie shooter generated, imported, 18 scenes re-saved unchanged by the editor, autopilot wins waves 5-6 in stock Godot, play-tested (movement, headshot kill, damage, death screen) |
 | test_examples.py | 1 + 1 skipped | passed / **skipped** | Quickstart passed. The capture test was skipped because it needs `GODOT_SDK_VISUAL_TESTS=1`. |
 
 The skipped test is **not** counted as passed. It was run once by hand on this machine with
@@ -37,6 +38,7 @@ The skipped test is **not** counted as passed. It was run once by hand on this m
 | Wheel contents | `pip wheel . && unzip -l` | bridge, `v4_6.json.gz`, `v4_6.pyi`, report, `py.typed` included |
 | Legacy low-level example | `python examples/poc.py <copy of fixture>` | saved `res://main.tscn`, 59 ops, 0 orphans after free |
 | Platformer in a stock window | Movie Maker, 150 frames | frames 29 and 129 inspected: HUD 0/5 then 1/5, player, platforms and coins drawn (`docs/evidence/`) |
+| HOLLOW CREEK in a stock window | `godot --path <game> -- --autopilot --capture=<dir>` | menu, settings, how-to, pause, HUD and win screens inspected (`docs/evidence/hollow_creek_*.png`) |
 | Movie Maker headless | `godot --headless --write-movie ...` | **crash (segfault) in Godot 4.6**; recorded as an engine limitation |
 
 ## Engine assumptions

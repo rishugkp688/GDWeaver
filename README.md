@@ -8,7 +8,7 @@ play-tests of the result. What ends up on disk is an ordinary Godot project (`.t
 `.gd`, `project.godot`) that the stock editor opens and the stock binary runs, with no
 dependency on this package.
 
-> Status: **0.2 (M1)**: Godot 4.6, Linux, 186 tests passing against the real engine.
+> Status: **0.2 (M1)**: Godot 4.6, Linux, 191 tests passing against the real engine.
 > See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) before relying on it.
 
 ## Why this exists
@@ -25,7 +25,7 @@ review, and hard to regenerate. GDWeaver lets you treat a Godot project as **bui
   safely, without hand-writing `.tscn` text.
 
 The goal is a simple contract: *Python creates a playable Godot game, and that game opens
-and runs in an unmodified Godot editor without this library.* The two benchmark games below
+and runs in an unmodified Godot editor without this library.* The three benchmark games below
 are built and checked that way in the test suite.
 
 ## What it is not
@@ -133,6 +133,28 @@ an ASCII map in the script:
 import, unchanged editor re-save of every scene, an autopilot clear in the stock binary, and a
 scripted play session covering movement, walls, combat, pickups, the locked and opened door,
 losing, restarting and winning.
+
+## HOLLOW CREEK: a 3D zombie shooter
+
+`python examples/hollow_creek/build.py <new_folder>` generates a complete low-poly
+first-person zombie survival shooter with one level, a crossroads at sundown:
+- Gameplay: six waves of walkers, runners and brutes that rise from the ground and chase the
+  player along a navmesh. Three hitscan weapons (sidearm, carbine, and a shotgun earned after
+  wave 2) with spread, recoil, aim-down-sights and reloads. Headshots, sprint and stamina,
+  health regeneration, ammo and medkit drops, and a supply crate that can be used once per wave.
+- UI: a main menu over the live level (how to play, settings), a HUD (health, stamina, ammo,
+  weapon slots, wave, score feed, dynamic crosshair, hit markers, damage arcs and vignette),
+  a pause menu and a win/lose screen with stats. Settings and the best score are saved.
+- Engine features: a flat-shading shader shared by ~70 saved materials, a global UI theme, MultiMesh
+  forest and grass, CPU particles, a procedural sky with fog and glow, instance shader parameters,
+  physics layers and 18 scenes. The gameplay is GDScript in `examples/hollow_creek/gd/`.
+
+`tests/test_benchmark_hollow_creek.py` checks it: a clean import, an unchanged editor re-save
+of all 18 scenes, an autopilot run in the stock binary from the menu through waves 5 and 6 to
+the victory screen, and a scripted session (movement, a headshot kill, damage, the death screen).
+
+![menu](docs/evidence/hollow_creek_menu.png)
+![gameplay](docs/evidence/hollow_creek_play.png)
 
 ## API overview
 
