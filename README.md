@@ -1,0 +1,121 @@
+# godot_sdk 0.2 (M1)
+
+Python authoring and automation for **native Godot 4.6 projects**. You write Python; what
+lands on disk is ordinary `.tscn`, `.tres`, `.gd` and `project.godot` that the stock editor
+opens and the stock binary runs. Generated games have no dependency on the SDK, and
+Godot remains the source of truth.
+
+**This is a trusted local development tool.** The bridge listens on 127.0.0.1 only and uses
+a fresh token per session, passed through the environment. Godot runs with your user
+privileges, and anything the client sends runs with full engine access.
+
+Other documents:
+- [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md): what is partial, unsupported or design-only.
+- [TEST_RESULTS.md](TEST_RESULTS.md): exact commands and results.
+- [BINDING_COVERAGE.md](BINDING_COVERAGE.md): what the generated bindings cover.
+- [AGENTS.md](AGENTS.md): rules for anyone, human or agent, changing this code.
+- [CHANGELOG.md](CHANGELOG.md): what changed.
+- [HANDOFF.md](HANDOFF.md): the M0 handoff, kept for its setup and check commands.
+
+## Install
+
+    python -m venv .venv && .venv/bin/pip install -e '.[dev]'
+    export GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64     # 4.6+ editor binary
+
+## Quickstart (`examples/quickstart.py`, run by the test suite)
+
+```python
+import godot_sdk as gd
+
+with gd.open_project("my_game", create=True) as project:
+    scene = project.new_scene("res://main.tscn", root=gd.Node3D(name="Main"))
+
+    floor = scene.root.add(gd.StaticBody3D(name="Floor"))
+    floor.add(gd.CollisionShape3D(shape=gd.BoxShape3D(size=(20, 0.2, 20))))
+    floor.add(gd.MeshInstance3D(mesh=gd.BoxMesh(size=(20, 0.2, 20))))
+
+    wood = gd.StandardMaterial3D(albedo_color=gd.Color("#a0703c"), roughness=0.8)
+    box = scene.root.add(gd.RigidBody3D(name="Box", position=(0, 3, 0)))
+    box.add(gd.CollisionShape3D(shape=gd.BoxShape3D()))
+    box.add(gd.MeshInstance3D(mesh=gd.BoxMesh(material=wood)))
+
+    box.position.y += 1          # bound value: writes position:y on the node, like GDScript
+    scene.save()                 # owners set, packed, saved, reloaded and compared
+    project.settings["application/run/main_scene"] = "res://main.tscn"
+
+    with project.play() as game: # play-test inside the session
+        game.advance(120, physics=True)
+        assert game.find("Box").position.y < 1.0
+```
+
+Then run `godot --path my_game`. The game needs nothing from this package.
+
+## The 2D platformer benchmark
+
+`python examples/platformer/build.py <new_folder>` generates a complete platformer entirely
+from Python:
+- Gameplay: player movement, jump and gravity, platforms, collectibles, score HUD and a following camera.
+- Game flow: a pit (lose), a goal (win), an end screen with restart, and four scenes plus an autoload.
+- Engine features: input actions, groups, and persistent signal connections.
+- Logic: all native GDScript.
+
+`tests/test_benchmark_platformer.py` checks the result:
+- The stock editor imports it without errors.
+- The stock editor opens and re-saves every scene unchanged.
+- The stock binary plays it to the win screen with `-- --autopilot`.
+- A scripted play session asserts movement, jump, coin pickup, score UI, camera follow, losing, restarting and winning.
+
+Frames captured from the stock game are in `docs/evidence/`.
+
+## API overview
+
+| Area | API |
+| --- | --- |
+| Projects | `gd.open_project(path, create=False, godot=None)`, `project.close()`, `project.restart()` |
+| Classes | `gd.Node3D(name=..., position=...)`: all 944 runtime classes, generated from `extension_api.json`, with `.pyi` stubs for IDEs and mypy |
+| Scenes | `project.new_scene(path, root)`, `project.open_scene(path, read_only=False)`, `scene.save()`, `node.add(child, name, **props)`, `node.find(path, cls)`, `node.find_all(cls)` |
+| Resources | `project.load(path, cls)`, `project.save(res, path)`, `PackedScene.instantiate()` (edit-state instance by default) |
+| Scripts | `project.scripts.create(path, source)` (compiled first; nothing is written on error), `node.script = script`, `node.vars.speed = 3` |
+| Settings | `project.settings[key] = value` / `update({...})`: only the edited lines change, which is verified after every write |
+| Signals | `node.body_entered.connect(gd.Callable(target, "_method"))` (persistent, saved in the scene), `node.signal("custom")` |
+| Values | `Vector2/3/4(i)`, `Color`, `Transform2D/3D`, `Basis`, `Quaternion`, `Rect2`, `AABB`, `Plane`, `Projection`, packed arrays, `NodePath`, `StringName`, `RID`, `Callable` |
+| Batching | `with project.batch(): ...` runs all calls in one round trip; reads return refs that are filled in at commit |
+| Play-testing | `with project.play(scene) as game:` then `advance`, `seconds`, `press`, `release`, `wait_for(obj, signal)`, `find`, `scene` |
+| Stock run | `project.run(frames=300)` / `gd.run_project(path)`: the stock binary with no bridge |
+| Materials | `mesh_instance.make_material_unique(surface)` |
+
+### Value semantics (read this)
+
+`node.position` returns a **view bound to the property**, not a copy:
+
+- `node.position.y += 1` and `p = node.position; p.y = 2` both move the node. Each component write is sent as `set_indexed("position:y")`, so a stored view never writes back stale components.
+- `a.position = b.position` copies the value.
+- Use `node.position.copy()` for a detached value.
+- Views are unhashable. Equality compares current values.
+
+These cases are covered by VB-01…VB-07 and the extra scenarios in `tests/test_objects.py`.
+
+### Safety rules the SDK enforces
+
+- **Saving.** A scene is reloaded after saving and compared with the authored tree: properties, nodes, owners, groups and connections. On any difference the previous file is restored and `BatchError` is raised.
+- **Embedded copies.** Saving refuses to embed a copy of a sub-resource that belongs to another file, such as an imported mesh. Godot would otherwise silently write a duplicate.
+- **Opening scenes.** `open_scene` re-saves the scene to a temporary file first. If Godot would not reproduce it exactly, the scene is refused with `SceneNotSafeToEdit`, and `read_only=True` still allows inspection.
+- **Overwriting.** New scenes, scripts and resources never overwrite a different existing file unless `overwrite=True`. Opened scenes are backed up before saving.
+- **Imported materials.** Editing a resource that comes from an imported asset raises `SharedResourceEdit`. Call `make_material_unique()` instead.
+- **Engine errors.** Godot errors during an operation fail that operation with the engine's message. Nothing is swallowed.
+
+## Layout
+
+- `godot_sdk/project.py`: authoring API (Project, Scene, Scripts, Settings, Game, node helpers).
+- `godot_sdk/objects.py`: object proxies, generated classes, bound value views, signals, batches.
+- `godot_sdk/bindings/`: generated metadata (`v4_6.json.gz`), stubs (`v4_6.pyi`), report and verification results.
+- `godot_sdk/generate.py`: `python -m godot_sdk.generate --godot $GODOT_BIN` regenerates the bindings.
+- `godot_sdk/verify.py`: `python -m godot_sdk.verify` checks the bindings against the engine and writes BINDING_COVERAGE.md.
+- `godot_sdk/runtime.py`, `transport.py`, `variant.py`, `engine.py`: the low-level session, wire protocol, codec and launcher. These are still usable directly; see `examples/poc.py`.
+- `godot_sdk/bridge/godot_sdk_bridge.gd`: the bridge GDScript, run with `--script` and copied into `<project>/.godot_sdk/` only while a session is open.
+
+## Tests
+
+    GODOT_BIN=... .venv/bin/python -m pytest -q
+
+Every engine test runs the real Godot binary. See TEST_RESULTS.md.

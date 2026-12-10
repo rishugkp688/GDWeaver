@@ -1,0 +1,63 @@
+# Test results (0.2.0.dev0)
+
+## Environment
+
+- Engine: Godot v4.6.stable.official.89cea1439, the Linux x86_64 editor binary run headless.
+  A windowed run was used only for the capture experiment.
+- OS: Linux (CachyOS, kernel 7.3), Python 3.14.7, pytest 9.2.0, mypy 2.4.1.
+
+## Full suite
+
+    GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64 .venv/bin/python -m pytest -v -rs
+
+**179 passed, 1 skipped, 0 failed** in 107 s. The full log is in `docs/evidence/pytest-full.txt`.
+
+| File | Tests | Result | What it covers |
+| --- | ---: | --- | --- |
+| test_unit.py | 49 | passed | Codec and transport against a fake bridge (no engine) |
+| test_acceptance.py | 16 | passed | AT-01…AT-15, including AT-02 capability gating, AT-13 editor re-save stability and AT-15 export |
+| test_hardening.py | 42 | passed | B-01…B-09 and scene ownership |
+| test_objects.py | 30 | passed | OL-01…OL-07, VB-01…VB-07 and the extra value-semantics scenarios, batches, NotInSceneTree |
+| test_bindings.py | 23 | passed | Generated metadata, lazy import, class factory, defaults, coercion, stubs, BG-04 mypy |
+| test_authoring.py | 12 | passed | Scripts, settings, scene open/edit/save, signals in stock Godot, play-testing, embedded-copy and group refusal, imported-material guard (M-01/M-02/M-09/M-10) |
+| test_benchmark_platformer.py | 6 | passed | Platformer generated, imported, re-saved unchanged by the editor, won by autopilot in stock Godot, play-tested |
+| test_examples.py | 1 + 1 skipped | passed / **skipped** | Quickstart passed. The capture test was skipped because it needs `GODOT_SDK_VISUAL_TESTS=1`. |
+
+The skipped test is **not** counted as passed. It was run once by hand on this machine with
+`GODOT_SDK_VISUAL_TESTS=1` and passed (1 passed in 5.6 s).
+
+## Other checks run
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Bridge compiles (check-only) | `godot --headless --path <proj> --check-only --script res://.godot_sdk/bridge.gd` | exit 0, no errors |
+| Bindings vs engine | `python -m godot_sdk.verify` | 944/944 classes name-verified; 791/807 instantiable classes created with all 17,887 property reads. The 16 failures are engine-expected (BINDING_COVERAGE.md). |
+| Stub typing | part of test_bindings (BG-04) | stubs: 0 errors; good script passes; bad script gets the expected errors |
+| Wheel contents | `pip wheel . && unzip -l` | bridge, `v4_6.json.gz`, `v4_6.pyi`, report, `py.typed` included |
+| Legacy low-level example | `python examples/poc.py <copy of fixture>` | saved `res://main.tscn`, 59 ops, 0 orphans after free |
+| Platformer in a stock window | Movie Maker, 150 frames | frames 29 and 129 inspected: HUD 0/5 then 1/5, player, platforms and coins drawn (`docs/evidence/`) |
+| Movie Maker headless | `godot --headless --write-movie ...` | **crash (segfault) in Godot 4.6**; recorded as an engine limitation |
+
+## Engine assumptions
+
+Verified (each by a test or an experiment named here):
+
+- `Object.set_indexed` writes nested components: `position:y`, `transform:origin:x`,
+  `transform:basis:x:y`, `modulate:g`, `size:x` (test_objects VB-*).
+- `CONNECT_PERSIST` connections are packed and run in stock Godot (test_signals_persist_and_run_in_stock_godot).
+- `PackedScene.instantiate(GEN_EDIT_STATE_INSTANCE)` makes `pack()` store only overrides.
+  With the old default, imported sub-resources are embedded silently (test_save_refuses_embedded_copy_and_keeps_old_file).
+- Imported `.gltf` loads as a PackedScene at runtime (M-02). Material provenance shows as
+  `res://x.gltf::...` (M-09). A surface override in an editable instance persists and runs (M-01/M-10).
+- `ProjectSettings.save` rewrites only the header comment and `config/features` besides the edited keys
+  (test_settings_only_edited_lines_change).
+- Re-packing an unchanged scene is byte-identical except for random ext_resource ids and `unique_id`.
+- `ClassDB.class_call_static` works for true static methods.
+
+Disproved or corrected:
+
+- Autoload names are **not** usable by newly compiled scripts in a running session; a restart is needed.
+- `Control.set_anchors_preset` from code does **not** match what the editor saves: the editor also
+  switches `layout_mode` and the grow directions. The SDK helper does both, and the editor re-save test passes.
+- Movie Maker does **not** work with `--headless` in 4.6 (crash).
+- Groups added without `persistent=true` are dropped on save. This is engine behaviour, now caught.

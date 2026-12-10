@@ -1,0 +1,48 @@
+# Rules for changing godot_sdk (humans and coding agents)
+
+## Non-negotiable
+
+1. **Generated projects must not depend on the SDK.** Nothing from `godot_sdk` may end up in
+   a user's project after a session closes. `test_at10_no_sdk_residue` and
+   `test_generated_files` check this. Godot stays the source of truth: never write `.tscn`
+   or `.tres` text by hand when the engine can save it.
+2. **Verify against the real binary.** Every engine-facing behaviour needs a test that runs
+   `GODOT_BIN`. Mocks (`tests/test_unit.py`) test only the codec and transport.
+3. **Never swallow errors.** Engine errors during an operation fail that operation. Do not
+   add filters that hide Godot output. Improve the error message instead.
+4. **Never weaken a test to make it pass.** Do not loosen assertions, swap a failing engine
+   test for a mock, or mark it skipped. A skipped test is not a pass. Report skips with their reason.
+5. **Never delete or overwrite user files.**
+   - Writes refuse different existing content unless the caller passes `overwrite=True`.
+   - Failed saves restore the previous bytes.
+   - Cleanup removes only what the SDK created: `.godot_sdk/`, its own temp files and freed objects.
+6. **Existing projects: refuse rather than risk.** If an edit cannot be verified to round-trip,
+   raise an actionable error. Do not widen coverage with unverified modifications.
+7. **Shared imported resources are never edited silently.** Do not claim an instance override
+   persists unless a test reopens it and runs it in stock Godot.
+8. **No MCP dependency.** The transport is our own loopback JSON-RPC.
+
+## Workflow
+
+- Run `GODOT_BIN=... .venv/bin/python -m pytest -q` before and after a change. Update
+  TEST_RESULTS.md with the real numbers.
+- If you change `generate.py`:
+  1. Run `python -m godot_sdk.generate --godot $GODOT_BIN`.
+  2. Run `python -m godot_sdk.verify` to rewrite BINDING_COVERAGE.md.
+  3. Run `pytest tests/test_bindings.py`, which includes the mypy stub check.
+- If you change the bridge, check that it compiles:
+  `godot --headless --path <proj> --check-only --script res://.godot_sdk/bridge.gd` (see HANDOFF.md).
+- Engine assumptions belong in tests, not comments. When an experiment disproves one, write
+  it down in KNOWN_LIMITATIONS.md and CHANGELOG.md.
+- Use status words precisely: implemented, verified, partial, unsupported, blocked, design-only.
+
+## Where things are
+
+| Layer | File |
+| --- | --- |
+| Authoring API | `godot_sdk/project.py` |
+| Proxies, classes, bound views, batches | `godot_sdk/objects.py` |
+| Session, batch state machine, error mapping | `godot_sdk/runtime.py` |
+| Wire codec / transport / launcher | `variant.py`, `transport.py`, `engine.py` |
+| Bridge (GDScript, runs inside Godot) | `godot_sdk/bridge/godot_sdk_bridge.gd` |
+| Bindings generator and verifier | `generate.py`, `verify.py`, `bindings/` |

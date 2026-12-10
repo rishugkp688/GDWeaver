@@ -1,0 +1,8 @@
+Metadata-Version: 2.4
+Name: godot-sdk
+Version: 0.2.0.dev0
+Summary: Python authoring and automation for native Godot 4.6 projects (trusted local development tool)
+Requires-Python: >=3.10
+Provides-Extra: dev
+Requires-Dist: pytest; extra == "dev"
+Requires-Dist: mypy; extra == "dev"

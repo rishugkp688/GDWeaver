@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "godot-sdk"
+version = "0.2.0.dev0"
+description = "Python authoring and automation for native Godot 4.6 projects (trusted local development tool)"
+requires-python = ">=3.10"
+
+[project.optional-dependencies]
+dev = ["pytest", "mypy"]
+
+[tool.setuptools.packages.find]
+include = ["godot_sdk*"]
+
+[tool.setuptools.package-data]
+godot_sdk = ["bridge/*.gd", "bindings/*.json.gz", "bindings/*.pyi", "bindings/*.json", "py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,632 @@
+"""Pythonic authoring API (M1c): projects, scenes, scripts, settings and play-testing.
+
+    import godot_sdk as gd
+
+    with gd.open_project("my_game", create=True) as project:
+        scene = project.new_scene("res://main.tscn", root=gd.Node3D(name="Main"))
+        scene.root.add(gd.MeshInstance3D(name="Box", mesh=gd.BoxMesh(), position=(0, 1, 0)))
+        scene.save()
+
+Nothing here hides Godot: classes, properties and methods are Godot's own (generated
+from extension_api.json). What this module adds is the session lifecycle, scene
+ownership and saving with verification, safe file writes, and play-testing helpers.
+"""
+from __future__ import annotations
+
+import difflib
+import os
+import re
+import shutil
+import time
+from pathlib import Path
+from typing import Any, Iterator
+
+from . import engine, objects, variant
+from .errors import (FileConflict, GodotSDKError, NodeNotFound, SceneError, SceneNotSafeToEdit,
+                     ScriptError, SettingsError)
+from .objects import GodotObject, ProxyBatch, ProxySession, get_class, helper
+from .runtime import launch
+
+PROJECT_TEMPLATE = """; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name={name}
+config/features=PackedStringArray("{minor}")
+"""
+
+
+def _q(s: str) -> str:
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def create_project(path: str | os.PathLike, name: str | None = None, minor: str = "4.6") -> Path:
+    """Create a new, empty Godot project folder (refuses a non-empty folder)."""
+    p = Path(path).resolve()
+    if (p / "project.godot").exists():
+        raise FileConflict(f"{p} already contains a Godot project")
+    if p.exists() and any(p.iterdir()):
+        raise FileConflict(f"refusing to create a project in the non-empty folder {p}")
+    p.mkdir(parents=True, exist_ok=True)
+    (p / "project.godot").write_text(PROJECT_TEMPLATE.format(name=_q(name or p.name), minor=minor))
+    return p
+
+
+def open_project(path: str | os.PathLike, *, create: bool = False, name: str | None = None,
+                 godot: str | None = None, import_assets: str = "auto", timeout: float = 60.0) -> "Project":
+    """A Godot project for authoring. The engine starts when the `with` block is entered
+    and stops when it ends, even after an exception.
+
+    create=True makes a new project when the folder is missing or empty."""
+    p = Path(path).expanduser().resolve()
+    if not (p / "project.godot").exists():
+        if not create:
+            raise FileNotFoundError(f"no project.godot in {p}; pass create=True to make a new project")
+        create_project(p, name)
+    return Project(p, godot=godot, import_assets=import_assets, timeout=timeout)
+
+
+class Project:
+    def __init__(self, path: Path, godot: str | None = None, import_assets: str = "auto",
+                 timeout: float = 60.0):
+        self.path = path
+        self._godot = godot
+        self._import = import_assets
+        self._timeout = timeout
+        self._s: ProxySession | None = None
+        self._token = None
+        self._singletons: dict[str, GodotObject] = {}
+        self.scripts = Scripts(self)
+        self.settings = Settings(self)
+
+    # lifecycle ------------------------------------------------------------------------
+    def __enter__(self) -> "Project":
+        self.start()
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        self.close()
+
+    def start(self) -> "Project":
+        if self._s is not None and not self._s.closed:
+            raise GodotSDKError("this project is already open")
+        self._singletons.clear()
+        self._s = launch(self.path, godot=self._godot, timeout=self._timeout,
+                         import_assets=self._import, session_class=ProxySession)  # type: ignore[assignment]
+        self._token = objects._current.set(self._s)
+        return self
+
+    def close(self) -> int | None:
+        if self._s is None:
+            return None
+        if self._token is not None:
+            try:
+                objects._current.reset(self._token)
+            except ValueError:   # closed from another context
+                objects._current.set(None)
+            self._token = None
+        code = self._s.close()
+        return code
+
+    def restart(self) -> "Project":
+        """Close and reopen the engine (runs the import step if needed). Needed after
+        changing autoloads or adding class_name scripts, which Godot reads at startup.
+        Proxies from before the restart belong to the closed session."""
+        self.close()
+        self._s = None
+        self._singletons.clear()
+        return self.start()
+
+    @property
+    def session(self) -> ProxySession:
+        if self._s is None:
+            raise GodotSDKError("the project is not open; use `with gd.open_project(...) as project:`")
+        self._s._check_open()
+        return self._s
+
+    @property
+    def diagnostics(self) -> list[dict]:
+        """Engine errors and warnings not attributed to any operation (background noise)."""
+        return list(self.session.diagnostics)
+
+    # paths ----------------------------------------------------------------------------------
+    def abspath(self, res_path: str) -> Path:
+        if not res_path.startswith("res://"):
+            raise ValueError(f"expected a res:// path, got {res_path!r}")
+        p = (self.path / res_path[len("res://"):]).resolve()
+        if p != self.path and self.path not in p.parents:
+            raise ValueError(f"{res_path} is outside the project")
+        return p
+
+    # objects ------------------------------------------------------------------------------
+    def __getattr__(self, name: str) -> Any:
+        """Engine singletons: project.Input, project.ProjectSettings, project.OS, ..."""
+        if name.startswith("_"):
+            raise AttributeError(name)
+        from . import bindings
+        if name in bindings.metadata()["singletons"]:
+            if name not in self._singletons:
+                self._singletons[name] = self.session.singleton(name)
+            return self._singletons[name]
+        raise AttributeError(f"Project has no attribute '{name}'")
+
+    @property
+    def tree(self) -> GodotObject:
+        """The running SceneTree (the bridge runs as the MainLoop)."""
+        return self.session._one("tree")
+
+    def batch(self) -> ProxyBatch:
+        """`with project.batch():` one round trip for the whole block (see objects.ProxyBatch)."""
+        return ProxyBatch(self.session)
+
+    def load(self, path: str, cls: type | None = None, *, cache: str = "") -> Any:
+        """ResourceLoader.load. cls checks the type: project.load("res://x.tscn", gd.PackedScene)."""
+        r = self.session._one("load", path, "", False, cache)
+        if cls is not None and not isinstance(r, cls):
+            raise TypeError(f"{path} is a {type(r).__name__}, not a {cls.__name__}")
+        return r
+
+    def exists(self, path: str) -> bool:
+        return bool(self.session.call(self.ResourceLoader, "exists", path))
+
+    def save(self, resource: GodotObject, path: str, *, overwrite: bool = False) -> str:
+        """ResourceSaver.save, then reload from disk to check. Refuses to replace another file."""
+        target = self.abspath(path)
+        own = resource._path if isinstance(resource, GodotObject) else ""
+        if target.exists() and own != path and not overwrite:
+            raise FileConflict(f"{path} already exists; pass overwrite=True to replace it")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        r = self.session._one("save", resource, path)
+        object.__setattr__(resource, "_path", path)
+        return r
+
+    # scenes -------------------------------------------------------------------------------
+    def new_scene(self, path: str, root: GodotObject, *, overwrite: bool = False) -> "Scene":
+        if not path.endswith((".tscn", ".scn")):
+            raise SceneError(f"scene paths end in .tscn or .scn: {path}")
+        if self.abspath(path).exists() and not overwrite:
+            raise FileConflict(f"{path} already exists; open it with project.open_scene() or pass overwrite=True")
+        if not isinstance(root, get_class("Node")):
+            raise SceneError("a scene root must be a Node")
+        return Scene(self, path, root)
+
+    def open_scene(self, path: str, *, read_only: bool = False) -> "Scene":
+        """Instantiate a saved scene for editing. First checks that re-saving it with no edits
+        reproduces the file (ignoring UIDs and resource ids); otherwise editing it here could
+        lose data and SceneNotSafeToEdit is raised (open with read_only=True to inspect)."""
+        f = self.abspath(path)
+        if not f.exists():
+            raise FileNotFoundError(path)
+        s = self.session
+        ps = self.load(path, get_class("PackedScene"), cache="ignore")
+        root = ps.instantiate()
+        if not read_only:
+            tmp = s.run_dir / f"fidelity_{int(time.time() * 1000)}.tscn"
+            b = s.batch()
+            b._add({"op": "save_scene", "target": b._enc(root), "path": str(tmp), "editable": "error",
+                    "allow_outside": True})
+            try:
+                b.commit()
+            except GodotSDKError as e:
+                root.free()
+                raise SceneNotSafeToEdit(f"{path} cannot be re-saved here without changes: {e}") from e
+            diff = scene_text_diff(f.read_text(), tmp.read_text())
+            tmp.unlink(missing_ok=True)
+            if diff:
+                root.free()
+                raise SceneNotSafeToEdit(
+                    f"{path} changes when re-saved with no edits ({len(diff)} differences, e.g. "
+                    f"{diff[0]!r}). Editing scenes like this needs the editor, which v1 does not drive. "
+                    f"Open it read-only to inspect: project.open_scene({path!r}, read_only=True)")
+        return Scene(self, path, root, opened=True, read_only=read_only)
+
+    # play-testing -------------------------------------------------------------------------
+    def play(self, scene: str | None = None) -> "Game":
+        """Run a scene inside this session (scripts execute) for gameplay checks."""
+        if scene is None:
+            scene = str(self.settings.get("application/run/main_scene", ""))
+            if not scene:
+                raise SceneError("no scene given and application/run/main_scene is not set")
+        return Game(self, scene)
+
+    def run(self, scene: str | None = None, frames: int = 300, timeout: float = 120.0) -> engine.RunResult:
+        """Run the project with the stock Godot binary: no bridge and no SDK code involved."""
+        return engine.run_project(self.path, scene, frames, godot=self._godot, timeout=timeout)
+
+    def orphans(self) -> dict:
+        return self.session._one("orphans")
+
+
+_ID_RE = re.compile(r'\b(ExtResource|SubResource)\("([^"]+)"\)')
+
+
+def normalize_scene_text(text: str) -> list[str]:
+    """Scene text without what Godot regenerates on every save: UIDs, resource ids, unique
+    node ids and load_steps."""
+    ids: dict[str, str] = {}
+    out = []
+    for line in text.splitlines():
+        line = re.sub(r' uid="uid://[a-z0-9]+"', "", line)
+        line = re.sub(r" load_steps=\d+", "", line)
+        line = re.sub(r" unique_id=\d+", "", line)
+        m = re.match(r'^\[(ext_resource|sub_resource) (.*)id="([^"]+)"\]$', line)
+        if m:
+            ids.setdefault(m.group(3), f"{m.group(1)}#{len(ids)}")
+            line = f'[{m.group(1)} {m.group(2)}id="{ids[m.group(3)]}"]'
+        line = _ID_RE.sub(lambda mm: f'{mm.group(1)}("{ids.get(mm.group(2), mm.group(2))}")', line)
+        if line.strip():
+            out.append(line.rstrip())
+    return out
+
+
+def scene_text_diff(a: str, b: str) -> list[str]:
+    return [l for l in difflib.unified_diff(normalize_scene_text(a), normalize_scene_text(b), lineterm="", n=0)
+            if l[:1] in "+-" and not l.startswith(("+++", "---"))]
+
+
+class Scene:
+    def __init__(self, project: Project, path: str, root: GodotObject, opened: bool = False,
+                 read_only: bool = False):
+        self.project = project
+        self.path = path
+        self.root = root
+        self.read_only = read_only
+        self._opened = opened
+        self.backup: Path | None = None
+
+    def save(self, *, editable_instances: str = "auto") -> str:
+        """Set owners, pack, save and reload to verify the file matches the tree.
+
+        editable_instances: "auto" turns on Editable Children for an instanced sub-scene
+        whose original nodes were changed (with a GodotWarning), "error" refuses instead.
+        Removing original nodes of an instance is always refused."""
+        if self.read_only:
+            raise SceneError(f"{self.path} was opened read-only")
+        f = self.project.abspath(self.path)
+        if self._opened and f.exists() and self.backup is None:
+            d = engine.cache_dir() / "backups" / f"{int(time.time())}-{os.getpid()}"
+            d.mkdir(parents=True, exist_ok=True)
+            self.backup = d / f.name
+            shutil.copy2(f, self.backup)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        r = self.project.session._one("save_scene", self.root, self.path, editable_instances)
+        self._opened = True
+        return r
+
+    def free(self) -> None:
+        """Free the authored tree (the file on disk is not touched)."""
+        self.root.free()
+
+    def __repr__(self) -> str:
+        return f"<Scene {self.path}{' read-only' if self.read_only else ''}>"
+
+
+class Scripts:
+    """project.scripts.create(path, source): compile in this project first, then write."""
+
+    def __init__(self, project: Project):
+        self.p = project
+
+    def validate(self, source: str) -> dict:
+        return self.p.session._one("validate_script", source)
+
+    def create(self, path: str, source: str, *, overwrite: bool = False) -> GodotObject:
+        if not path.endswith(".gd"):
+            raise ValueError(f"GDScript paths end in .gd: {path}")
+        target = self.p.abspath(path)
+        if target.exists() and target.read_text() != source and not overwrite:
+            raise FileConflict(f"{path} exists with different content; pass overwrite=True to replace it")
+        v = self.validate(source)
+        if not v["ok"]:
+            raise ScriptError(path, v["errors"] or [{"line": 0, "message": v["error"]}])
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_name(target.name + ".sdk-tmp")
+        tmp.write_text(source)
+        os.replace(tmp, target)
+        script = self.p.load(path, cache="replace")
+        # A script already in Godot's cache keeps its old source and compiled state:
+        # give it the new source and recompile it.
+        self.p.session.set(script, "source_code", source)
+        err = self.p.session.call(script, "reload", True)
+        if err != 0:
+            raise ScriptError(path, [{"line": 0, "message": f"reload failed with error {err}"}])
+        return script
+
+
+class Settings:
+    """project.settings["application/run/main_scene"] = "res://main.tscn"
+
+    Each assignment sets the value, saves project.godot and checks that only the edited
+    setting changed (plus the header comment and config/features, which Godot itself adds
+    on its first save). Anything else changing restores the file and raises SettingsError."""
+
+    def __init__(self, project: Project):
+        self.p = project
+
+    @property
+    def _ps(self) -> GodotObject:
+        return self.p.ProjectSettings
+
+    def __contains__(self, key: str) -> bool:
+        return bool(self.p.session.call(self._ps, "has_setting", key))
+
+    def __getitem__(self, key: str) -> Any:
+        if key not in self:
+            names = [str(d["name"]) for d in self.p.session.call(self._ps, "get_property_list")]
+            m = difflib.get_close_matches(key, names, n=1)
+            raise KeyError(f"no project setting {key!r}" + (f"; did you mean {m[0]!r}?" if m else ""))
+        return self.p.session.call(self._ps, "get_setting", key)
+
+    def get(self, key: str, default: Any = None) -> Any:
+        return self[key] if key in self else default
+
+    def __setitem__(self, key: str, value: Any) -> None:
+        self._write({key: value})
+
+    def update(self, values: dict[str, Any]) -> None:
+        """Set several settings with one save of project.godot."""
+        self._write(dict(values))
+
+    def __delitem__(self, key: str) -> None:
+        if key not in self:
+            raise KeyError(key)
+        self._write({key: None})
+
+    def _write(self, values: dict[str, Any]) -> None:
+        s = self.p.session
+        f = self.p.path / "project.godot"
+        before = f.read_text()
+        with self.p.batch():
+            for k, v in values.items():
+                s._op("call", self._ps, "set_setting", k, v)
+        err = s.call(self._ps, "save")
+        after = f.read_text()
+        bad = _unexpected_settings_changes(before, after, list(values))
+        if err != 0 or bad:
+            f.write_text(before)
+            raise SettingsError(f"saving project.godot {'failed (error %d)' % err if err else 'changed more than the edited settings'}"
+                                f"; it was restored. Unexpected changes: {bad[:5]}")
+        if any(k.startswith("autoload/") for k in values):
+            import warnings
+            from .runtime import GodotWarning
+            warnings.warn(GodotWarning("autoload changes take effect after project.restart() "
+                                       "(Godot creates autoloads at startup)"), stacklevel=3)
+        if any(k.startswith("input/") for k in values):
+            # InputMap reads actions at startup; reload so play-tests see new actions now.
+            s.call(self.p.InputMap, "load_from_project_settings")
+
+
+_KEY_LINE = re.compile(r"^([A-Za-z0-9_./\-]+)=")
+
+
+def _cfg_owner(lines: list[str]) -> list[tuple[str, str]]:
+    """(section, key) owning each line of a project.godot text."""
+    sec, key = "", ""
+    out = []
+    for line in lines:
+        m = re.match(r"^\[([^\]]+)\]\s*$", line)
+        if m:
+            sec, key = m.group(1), ""
+            out.append((sec, "[section]"))
+            continue
+        m = _KEY_LINE.match(line)
+        if m:
+            key = m.group(1)
+        elif not line.strip() or line.startswith(";"):
+            out.append((sec, "[blank]"))
+            continue
+        out.append((sec, key))
+    return out
+
+
+def _unexpected_settings_changes(before: str, after: str, keys: list[str]) -> list[str]:
+    allowed = {("application", "config/features")}
+    for k in keys:
+        sec, _, rest = k.partition("/")
+        allowed.add((sec, rest))
+    bl, al = before.splitlines(), after.splitlines()
+    bo, ao = _cfg_owner(bl), _cfg_owner(al)
+    bad = []
+    sm = difflib.SequenceMatcher(a=bl, b=al, autojunk=False)
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal":
+            continue
+        for i in range(i1, i2):
+            if bo[i][1] not in ("[blank]", "[section]") and bo[i] not in allowed:
+                bad.append("-" + bl[i])
+        for j in range(j1, j2):
+            if ao[j][1] not in ("[blank]", "[section]") and ao[j] not in allowed:
+                bad.append("+" + al[j])
+    return bad
+
+
+class Game:
+    """`with project.play("res://main.tscn") as game:` runs the scene in this session.
+
+    Engine errors logged while frames advance (script errors, failed physics calls) raise
+    EngineError instead of passing silently."""
+
+    def __init__(self, project: Project, scene: str):
+        self.p = project
+        self.scene_path = scene
+        self._pressed: set[str] = set()
+
+    def __enter__(self) -> "Game":
+        s = self.p.session
+        tree = self.p.tree
+        err = s.call(tree, "change_scene_to_file", scene_path := self.scene_path)
+        if err != 0:
+            raise SceneError(f"change_scene_to_file({scene_path!r}) failed with error {err}")
+        for _ in range(10):
+            s._one("wait_frames", 1, False, True)
+            if s.get(tree, "current_scene") is not None:
+                break
+        else:
+            raise SceneError(f"{scene_path} did not become the current scene")
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        s = self.p.session
+        if s.closed or s.dead:
+            return
+        for a in list(self._pressed):
+            self.release(a)
+        s.call(self.p.tree, "unload_current_scene")
+        s._one("wait_frames", 2)
+
+    @property
+    def tree(self) -> GodotObject:
+        return self.p.tree
+
+    @property
+    def root(self) -> GodotObject:
+        return self.p.session.get(self.p.tree, "root")
+
+    @property
+    def scene(self) -> GodotObject:
+        """The current scene (changes when game code switches scenes)."""
+        return self.p.session.get(self.p.tree, "current_scene")
+
+    def advance(self, frames: int = 1, *, physics: bool = False) -> None:
+        self.p.session._one("wait_frames", frames, physics, True)
+
+    def seconds(self, t: float) -> None:
+        """Advance roughly t seconds of game time (at the physics tick rate)."""
+        ticks = int(self.p.session.get(self.p.Engine, "physics_ticks_per_second"))
+        self.advance(max(1, int(round(t * ticks))), physics=True)
+
+    def wait_for(self, obj: GodotObject, signal: str, timeout_frames: int = 600) -> list:
+        """Advance until `obj` emits `signal`; returns its arguments."""
+        return self.p.session._one("await_signal", obj, signal, timeout_frames, True)
+
+    def press(self, action: str, strength: float = 1.0) -> None:
+        self.p.session.call(self.p.Input, "action_press", variant.StringName(action), float(strength))
+        self._pressed.add(action)
+
+    def release(self, action: str) -> None:
+        self.p.session.call(self.p.Input, "action_release", variant.StringName(action))
+        self._pressed.discard(action)
+
+    def find(self, path: str, cls: type | None = None) -> Any:
+        return self.scene.find(path, cls)
+
+
+# --- hand-written conveniences mixed into generated classes ---------------------------------
+
+@helper("Node")
+class _NodeHelpers:
+    def add(self, child: Any, name: str | None = None, **props: Any) -> Any:
+        """add_child with a readable name (force_readable_name=True, as the editor does);
+        returns the child. Extra keywords set properties on the child first."""
+        if name is not None:
+            props = {"name": name, **props}
+        for k, v in props.items():
+            setattr(child, k, v)
+        self.add_child(child, True)
+        return child
+
+    def find(self, path: str, cls: type | None = None) -> Any:
+        """A node by path ("Body/Mesh", "%Unique") or, for a bare name, anywhere below.
+        Raises NodeNotFound (with a suggestion) or TypeError when cls does not match."""
+        s = self._s
+        if "/" in path or path.startswith(("%", ".")):
+            n = s.call(self, "get_node_or_null", variant.NodePath(path))
+        else:
+            n = s.call(self, "find_child", path, True, False)
+        if n is None:
+            names = []
+            try:
+                kids = s.call(self, "find_children", "*", "", True, False)
+                with objects.ProxyBatch(s) as b:
+                    refs = [b.get(k, "name") for k in kids]
+                names = [str(r.value) for r in refs]
+            except GodotSDKError:
+                pass
+            m = difflib.get_close_matches(path.split("/")[-1], names, n=1)
+            raise NodeNotFound(f"no node {path!r} under {s.get(self, 'name')}."
+                               + (f" Did you mean {m[0]!r}?" if m else ""))
+        if cls is not None and not isinstance(n, cls):
+            raise TypeError(f"{path!r} is a {type(n).__name__}, not a {cls.__name__}")
+        return n
+
+    def find_all(self, cls: type | None = None, pattern: str = "*") -> list:
+        """All descendants matching a name pattern and (optionally) a class."""
+        t = cls._godot_class if cls is not None else ""
+        return list(self._s.call(self, "find_children", pattern, t, True, False))
+
+
+@helper("PackedScene")
+class _PackedSceneHelpers:
+    def instantiate(self, edit_state: int = 1) -> Any:
+        """PackedScene.instantiate, defaulting to GEN_EDIT_STATE_INSTANCE (1) as the editor
+        does: the instance remembers it came from this scene, so saving the parent keeps
+        it a reference and stores only overrides (Godot's default, 0, would let pack()
+        embed copies of the sub-scene's resources). Pass 0 for game-style instancing."""
+        return self._s._call(self, "instantiate", [int(edit_state)])
+
+
+# Grow directions the editor applies with each anchors preset (control.cpp,
+# Control::set_grow_direction_preset): 0 = BEGIN, 1 = END, 2 = BOTH.
+_GROW_H = {0: 1, 2: 1, 4: 1, 9: 1, 1: 0, 3: 0, 6: 0, 11: 0}
+_GROW_V = {0: 1, 1: 1, 5: 1, 10: 1, 2: 0, 3: 0, 7: 0, 12: 0}
+
+
+def _grow_preset(control: Any, preset: int) -> None:
+    s = control._s
+    with ProxyBatch(s):
+        s._op("set", control, "grow_horizontal", _GROW_H.get(preset, 2))
+        s._op("set", control, "grow_vertical", _GROW_V.get(preset, 2))
+
+
+@helper("Control")
+class _ControlHelpers:
+    def set_anchors_preset(self, preset: int, keep_offsets: bool = False) -> None:
+        """Control.set_anchors_preset as the editor applies a preset: layout_mode becomes
+        Anchors (1), then the anchors and the preset's grow directions are set. Without
+        this, a Control created in code stays in Position mode and the saved scene does
+        not round-trip through the editor."""
+        s = self._s
+        s.set(self, "layout_mode", 1)
+        s.call(self, "set_anchors_preset", int(preset), bool(keep_offsets))
+        _grow_preset(self, int(preset))
+
+    def set_anchors_and_offsets_preset(self, preset: int, resize_mode: int = 0, margin: int = 0) -> None:
+        """Control.set_anchors_and_offsets_preset, in Anchors layout mode (see set_anchors_preset)."""
+        s = self._s
+        s.set(self, "layout_mode", 1)
+        s.call(self, "set_anchors_and_offsets_preset", int(preset), int(resize_mode), int(margin))
+        _grow_preset(self, int(preset))
+
+
+@helper("MeshInstance3D")
+class _MeshInstanceHelpers:
+    def make_material_unique(self, surface: int | None = None) -> Any:
+        """Copy the material so it can be changed for this node only.
+
+        surface=N: shallow-duplicates the surface's active material and sets it with
+        set_surface_override_material(N, copy). surface=None: the same through
+        material_override (every surface of this node). Textures inside stay shared
+        (a shallow duplicate does not copy nested resources). Inside an instanced
+        scene, saving turns on Editable Children for that instance so the override is
+        kept. Returns the copy."""
+        s = self._s
+        if surface is None:
+            mat = s.call(self, "get_active_material", 0)
+        else:
+            mat = s.call(self, "get_active_material", int(surface))
+        if mat is None:
+            raise GodotSDKError(f"{self!r} has no material on surface {surface or 0} to copy")
+        copy = s.call(mat, "duplicate", False)
+        if surface is None:
+            s.set(self, "material_override", copy)
+        else:
+            s.call(self, "set_surface_override_material", int(surface), copy)
+        return copy

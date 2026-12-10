@@ -1,0 +1,202 @@
+"""Typed exceptions. Every error names the Godot thing involved and, where possible, the fix."""
+from __future__ import annotations
+
+from typing import Any
+
+
+class GodotSDKError(Exception):
+    """Base class for every error raised by godot_sdk."""
+
+
+class BridgeError(GodotSDKError):
+    """The bridge answered a request with an error."""
+
+    def __init__(self, code: int, message: str, data: Any = None):
+        super().__init__(f"[{code}] {message}")
+        self.code = code
+        self.message = message
+        self.data = data
+
+
+class AuthenticationError(BridgeError):
+    """The bridge rejected the session token."""
+
+
+class ProtocolError(GodotSDKError):
+    """Malformed, oversized or out-of-order frame. The connection is closed, never reused."""
+
+
+class EngineLost(GodotSDKError):
+    """The connection to Godot dropped. Any request in flight has an UNKNOWN outcome and is
+    never resent automatically: start a new session and check the project state."""
+
+    def __init__(self, message: str, exit_code: int | None = None, log_tail: str = ""):
+        super().__init__(message + (f"\nexit code: {exit_code}" if exit_code is not None else "")
+                         + (f"\nGodot output (last lines):\n{log_tail}" if log_tail else ""))
+        self.exit_code = exit_code
+        self.log_tail = log_tail
+
+
+class EngineTimeout(EngineLost):
+    """No reply within the timeout. The outcome is unknown and the session is closed."""
+
+
+class BatchError(BridgeError):
+    """An operation in a batch failed. Batches are not transactions: operations before
+    `op_index` ran and their effects stay; operations after it never ran."""
+
+    @property
+    def _d(self) -> dict:
+        return self.data if isinstance(self.data, dict) else {}
+
+    @property
+    def op_index(self) -> int | None:
+        return self._d.get("op_index")
+
+    @property
+    def completed(self) -> list:
+        """Decoded results of the operations that completed before the failure."""
+        return self._d.get("results", [])
+
+    @property
+    def engine_errors(self) -> list[dict]:
+        """Errors Godot logged while the failing operation ran (message, file, line, backtrace)."""
+        return self._d.get("errors", [])
+
+    def __str__(self) -> str:
+        s = super().__str__()
+        if self.op_index is not None:
+            s += f" (operation {self.op_index})"
+        for e in self.engine_errors[:5]:
+            s += f"\n  Godot {e.get('kind', 'error')}: {e.get('message')}"
+            if e.get("function"):
+                s += f" [{e.get('function')} {e.get('file')}:{e.get('line')}]"
+            if e.get("backtrace"):
+                s += "\n    " + e["backtrace"].strip().replace("\n", "\n    ")
+        return s
+
+
+class EngineError(BatchError):
+    """The operation returned normally but Godot logged an error while it ran."""
+
+
+class StaleObjectError(BatchError):
+    """The Godot object was freed (by the SDK or by game code) or its handle was released."""
+
+
+class OperationNotExecuted(GodotSDKError):
+    """A deferred value whose operation never ran because an earlier operation failed."""
+
+
+class NotCommitted(GodotSDKError):
+    """A deferred value was read before its batch was committed."""
+
+
+class BatchStateError(GodotSDKError):
+    """A batch was committed twice after failing or with an unknown outcome. Batches are
+    never replayed: build a new batch after checking the state."""
+
+
+class SessionClosed(GodotSDKError):
+    """The session this object belongs to has been closed."""
+
+
+class WrongSession(GodotSDKError):
+    """An object from one session was used in another."""
+
+
+class NoActiveSession(GodotSDKError):
+    """A Godot object was created outside `with gd.open_project(...)`."""
+
+
+class RequiresCapability(GodotSDKError):
+    """The connected bridge does not offer a capability this call needs."""
+
+    def __init__(self, capability: str, what: str = ""):
+        super().__init__(f"{what or 'this call'} requires the '{capability}' capability, which "
+                         f"the runtime bridge does not provide (editor mode is not part of v1)")
+        self.capability = capability
+
+
+class UnsupportedEngine(GodotSDKError):
+    """The Godot binary is missing, not runnable or not a supported version."""
+
+
+class EngineStartError(GodotSDKError):
+    """Godot did not start the bridge."""
+
+
+class ProjectLocked(GodotSDKError):
+    """Another SDK session is writing to this project."""
+
+
+class ImportFailed(GodotSDKError):
+    """Godot's import step reported errors."""
+
+
+class ImportTimeout(ImportFailed):
+    """Godot's import step did not finish in time."""
+
+
+class UnsupportedValue(TypeError, GodotSDKError):
+    """A Python value that cannot be represented as the Godot type it is sent as."""
+
+
+class ImmutableValue(AttributeError, GodotSDKError):
+    """Godot value types (Vector3, Color, ...) are immutable in Python."""
+
+
+class ScriptError(GodotSDKError):
+    """A GDScript failed to compile. Nothing was written."""
+
+    def __init__(self, path: str, errors: list[dict]):
+        lines = "\n".join(f"  {path} line {e.get('line')}: {e.get('message')}" for e in errors)
+        import re
+        hint = ""
+        for e in errors:
+            m = re.search(r'Identifier (?:"(\w+)" not declared|not found: (\w+))', str(e.get("message", "")))
+            name = m and (m.group(1) or m.group(2))
+            if name and name[:1].isupper():
+                hint = (f"\nIf {name} is an autoload or a class_name script, Godot only knows it after "
+                        f"a restart: register it (project.settings['autoload/{name}'] = "
+                        "'*res://path/to/script.gd'), call project.restart(), then create this script.")
+                break
+        super().__init__(f"GDScript {path} does not compile. Nothing was written.\n{lines}{hint}")
+        self.path = path
+        self.errors = errors
+
+
+class NotInSceneTree(GodotSDKError):
+    """A method that needs a running scene tree (look_at, global_transform, ...) was called
+    on a node that is only being authored."""
+
+    def __init__(self, message: str, cause: "BatchError | None" = None):
+        detail = ""
+        if cause is not None:
+            detail = "".join(f"\n  Godot {e.get('kind', 'error')}: {e.get('message')}" for e in cause.engine_errors[:3])
+        super().__init__(message + detail)
+        self.engine_errors = cause.engine_errors if cause is not None else []
+
+
+class SceneError(GodotSDKError):
+    """A scene operation was refused (read-only scene, wrong root, existing file)."""
+
+
+class SettingsError(GodotSDKError):
+    """A project setting could not be changed safely; project.godot was left unchanged."""
+
+
+class NodeNotFound(LookupError, GodotSDKError):
+    """No node at the given path."""
+
+
+class SceneNotSafeToEdit(GodotSDKError):
+    """Re-saving this scene with no edits changes it; editing it here could lose data."""
+
+
+class SharedResourceEdit(GodotSDKError):
+    """Editing a resource that belongs to another file would change every user of it."""
+
+
+class FileConflict(GodotSDKError):
+    """Refusing to overwrite a file that already exists with different content."""

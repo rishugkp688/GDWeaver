@@ -1,0 +1,12 @@
+; Engine configuration file.
+
+config_version=5
+
+[application]
+
+config/name="SDK PoC"
+
+[autoload]
+
+GameState="*res://autoload/game_state.gd"
+Telemetry="*res://autoload/telemetry.gd"

@@ -1,0 +1,1266 @@
+extends SceneTree
+## godot_sdk runtime bridge (protocol 2). Run with:
+##   godot --headless --path <project> --script <absolute path outside the project>
+## Trusted local development tool: listens on 127.0.0.1 only and requires the
+## per-session token passed in the GODOT_SDK_TOKEN environment variable.
+## The bridge is generic: it knows no engine classes, only the operations in _run_op.
+
+const PROTOCOL := 2
+const CAPABILITIES := ["object", "resource.save", "scene.save", "script.attach",
+	"script.validate", "play", "input", "logger"]
+const MAX_FRAME := 64 * 1024 * 1024          # bytes per incoming or outgoing frame
+const BURST_USEC := 12000                    # most time per frame spent serving requests
+const IDLE_WAIT_USEC := 3000                 # how long to wait for a follow-up request
+const STRUCTS := {
+	TYPE_VECTOR2: true, TYPE_VECTOR2I: true, TYPE_RECT2: true, TYPE_RECT2I: true,
+	TYPE_VECTOR3: true, TYPE_VECTOR3I: true, TYPE_TRANSFORM2D: true, TYPE_VECTOR4: true,
+	TYPE_VECTOR4I: true, TYPE_PLANE: true, TYPE_QUATERNION: true, TYPE_AABB: true,
+	TYPE_BASIS: true, TYPE_TRANSFORM3D: true, TYPE_PROJECTION: true, TYPE_COLOR: true,
+}
+const PACKED_FLAT := {   # packed type -> components per element
+	TYPE_PACKED_VECTOR2_ARRAY: 2, TYPE_PACKED_VECTOR3_ARRAY: 3,
+	TYPE_PACKED_VECTOR4_ARRAY: 4, TYPE_PACKED_COLOR_ARRAY: 4,
+}
+const OP_CAPABILITY := {
+	"new": "object", "call": "object", "call_static": "object", "vcall": "object",
+	"get": "object", "set": "object", "props": "object", "singleton": "object",
+	"tree": "object", "load": "object", "release": "object", "free": "object",
+	"save": "resource.save", "save_scene": "scene.save", "validate_script": "script.validate",
+	"wait_frames": "play", "flush": "play", "await_signal": "play", "node_info": "object",
+	"orphans": "object",
+}
+
+
+class SdkLogger extends Logger:
+	## Collects engine errors and warnings. Called from any thread, so guarded.
+	var mutex := Mutex.new()
+	var entries: Array = []
+	const KINDS := ["error", "warning", "script", "shader"]
+
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String,
+			_editor_notify: bool, error_type: int, script_backtraces: Array[ScriptBacktrace]) -> void:
+		var bt := ""
+		for b in script_backtraces:
+			bt += b.format(0, 2)
+		var e := {
+			"thread": OS.get_thread_caller_id(), "function": function, "file": file,
+			"line": line, "code": code, "message": rationale if not rationale.is_empty() else code,
+			"kind": KINDS[error_type] if error_type < KINDS.size() else "error", "backtrace": bt,
+		}
+		mutex.lock()
+		if entries.size() < 10000:
+			entries.append(e)
+		mutex.unlock()
+
+	func take() -> Array:
+		mutex.lock()
+		var out := entries
+		entries = []
+		mutex.unlock()
+		return out
+
+
+var _server := TCPServer.new()
+var _peer: StreamPeerTCP = null
+var _in := PackedByteArray()
+var _out := PackedByteArray()
+var _out_pos := 0
+var _token := ""
+var _authed := false
+var _handles := {}          # instance id -> Object (strong ref keeps RefCounted alive)
+var _known := {}            # instance id -> class name, for stale-handle messages
+var _created := {}          # instance id -> true, for non-RefCounted objects the SDK created
+var _queue: Array = []
+var _busy := false
+var _quit := false
+var _quit_code := 0
+var _close_after_flush := false
+var _decode_error := ""
+var _waiters := {}          # waiter id -> Array of received argument lists
+var _next_waiter := 1
+var _logger := SdkLogger.new()
+var _diagnostics: Array = []
+var _main_thread := 0
+var _start_ms := 0
+var _startup_timeout_ms := 30000
+var OUT_CAP := 64 * 1024 * 1024   # unsent bytes before the client counts as dead
+
+
+func _initialize() -> void:
+	_main_thread = OS.get_main_thread_id()
+	OS.add_logger(_logger)
+	Engine.max_fps = 120
+	_start_ms = Time.get_ticks_msec()
+	var t := OS.get_environment("GODOT_SDK_STARTUP_TIMEOUT")
+	if t.is_valid_int():
+		_startup_timeout_ms = int(t) * 1000
+	var cap := OS.get_environment("GODOT_SDK_OUT_CAP")
+	if cap.is_valid_int():
+		OUT_CAP = int(cap)
+	_token = OS.get_environment("GODOT_SDK_TOKEN")
+	if _token.is_empty():
+		printerr("GODOT_SDK_ERROR no token in GODOT_SDK_TOKEN")
+		_stop(2)
+		return
+	var err := _server.listen(0, "127.0.0.1")
+	if err != OK:
+		printerr("GODOT_SDK_ERROR listen failed: ", error_string(err))
+		_stop(2)
+		return
+	var port := _server.get_local_port()
+	var port_file := OS.get_environment("GODOT_SDK_PORT_FILE")
+	if not port_file.is_empty():
+		var tmp := port_file + ".tmp"
+		var f := FileAccess.open(tmp, FileAccess.WRITE)
+		if f != null:
+			f.store_string(str(port))
+			f.close()
+			DirAccess.rename_absolute(tmp, port_file)
+	print("GODOT_SDK_READY ", port)
+
+
+func _stop(code: int) -> void:
+	_quit = true
+	_quit_code = code
+
+
+func _process(_delta: float) -> bool:
+	if _peer == null and _server.is_listening():
+		if _server.is_connection_available():
+			_peer = _server.take_connection()
+			_peer.set_no_delay(true)
+			_server.stop()  # one client per bridge process
+		elif Time.get_ticks_msec() - _start_ms > _startup_timeout_ms:
+			printerr("GODOT_SDK_ERROR no client connected within %d s" % (_startup_timeout_ms / 1000))
+			_stop(3)
+	var t0 := Time.get_ticks_usec()
+	var last := t0
+	while true:
+		if _peer != null:
+			_peer.poll()
+			var st := _peer.get_status()
+			if st == StreamPeerTCP.STATUS_CONNECTED:
+				_read()
+				_flush()
+			elif st == StreamPeerTCP.STATUS_NONE or st == StreamPeerTCP.STATUS_ERROR:
+				_stop(0)  # client went away: nothing to deliver to
+				break
+		var did := false
+		while not _busy and not _queue.is_empty() and not _close_after_flush:
+			_dispatch(_queue.pop_front())
+			did = true
+		var now := Time.get_ticks_usec()
+		if did:
+			last = now
+		# Conversation window: right after a reply, poll briefly for the client's next
+		# request so back-to-back calls do not wait a whole frame each. Bounded per frame.
+		if _busy or _quit or _close_after_flush or _peer == null or not _authed and not did:
+			break
+		if now - t0 > BURST_USEC or now - last > IDLE_WAIT_USEC:
+			break
+		OS.delay_usec(50)
+	if _close_after_flush and _out_pos >= _out.size():
+		_stop(_quit_code)
+	if _quit:
+		quit(_quit_code)
+	return _quit
+
+
+func _finalize() -> void:
+	OS.remove_logger(_logger)
+	_free_created()
+	_handles.clear()
+	print("GODOT_SDK_BYE freed=%d" % _freed_at_exit)
+
+
+var _freed_at_exit := 0
+
+
+func _free_created() -> int:
+	## Frees SDK-created objects that nothing else owns: unparented nodes and plain Objects.
+	var n := 0
+	for id in _created.keys():
+		var o = instance_from_id(id)
+		if o == null:
+			continue
+		if o is Node:
+			if o.get_parent() == null:
+				o.free()
+				n += 1
+		elif not (o is RefCounted):
+			o.free()
+			n += 1
+	_created.clear()
+	_freed_at_exit += n
+	return n
+
+
+# --- framing ---------------------------------------------------------------
+
+func _read() -> void:
+	var n := _peer.get_available_bytes()
+	if n > 0:
+		var r: Array = _peer.get_partial_data(n)
+		if r[0] == OK:
+			_in.append_array(r[1])
+	while _in.size() >= 4 and not _close_after_flush:
+		var size := (_in[0] << 24) | (_in[1] << 16) | (_in[2] << 8) | _in[3]
+		if size > MAX_FRAME:
+			_fatal(null, -32600, "frame of %d bytes exceeds the %d byte limit" % [size, MAX_FRAME])
+			return
+		if _in.size() < 4 + size:
+			return
+		var text := _in.slice(4, 4 + size).get_string_from_utf8()
+		_in = _in.slice(4 + size)
+		var json := JSON.new()
+		if json.parse(text) != OK or not (json.data is Dictionary):
+			_fatal(null, -32700, "malformed frame: not a JSON object")
+			return
+		var msg: Dictionary = json.data
+		var id = msg.get("id")
+		if msg.get("jsonrpc") != "2.0" or not (id is float) or not (msg.get("method") is String):
+			_fatal(id if (id is float) else null, -32600, "invalid request")
+			return
+		_queue.append(msg)
+
+
+func _fatal(id, code: int, message: String) -> void:
+	## Protocol violation: report once, then close. A desynchronised stream is never reused.
+	_logger.take()
+	printerr("GODOT_SDK_ERROR ", message)
+	_error(id, code, message)
+	_queue.clear()
+	_close_after_flush = true
+	_quit_code = 4
+
+
+func _send(obj: Dictionary) -> void:
+	if _peer == null:
+		return
+	var bytes := JSON.stringify(obj).to_utf8_buffer()
+	if bytes.size() > MAX_FRAME:
+		bytes = JSON.stringify({"jsonrpc": "2.0", "id": obj.get("id"), "error": {
+			"code": -32003, "message": "reply of %d bytes exceeds the frame limit" % bytes.size(),
+			"data": null}}).to_utf8_buffer()
+	if _out.size() - _out_pos + bytes.size() > OUT_CAP:
+		# A command response must never be dropped silently: give up on the client.
+		printerr("GODOT_SDK_ERROR client is not reading; outgoing buffer over %d bytes" % OUT_CAP)
+		_peer.disconnect_from_host()
+		_stop(5)
+		return
+	var hdr := PackedByteArray([(bytes.size() >> 24) & 255, (bytes.size() >> 16) & 255,
+		(bytes.size() >> 8) & 255, bytes.size() & 255])
+	_out.append_array(hdr)
+	_out.append_array(bytes)
+	_flush()
+
+
+func _flush() -> void:
+	## Non-blocking: write what the socket accepts now, keep the rest for later frames.
+	if _peer == null or _out_pos >= _out.size():
+		return
+	_peer.poll()
+	if _peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+		return
+	while _out_pos < _out.size():
+		var chunk := _out.slice(_out_pos, mini(_out.size(), _out_pos + 1048576))
+		var r: Array = _peer.put_partial_data(chunk)
+		if r[0] != OK:
+			_stop(0)
+			return
+		_out_pos += int(r[1])
+		if int(r[1]) < chunk.size():
+			break
+	if _out_pos >= _out.size():
+		_out = PackedByteArray()
+		_out_pos = 0
+	elif _out_pos > 16 * 1048576:
+		_out = _out.slice(_out_pos)
+		_out_pos = 0
+
+
+func _reply(id, result: Dictionary) -> void:
+	result["diagnostics"] = _take_diagnostics()
+	_send({"jsonrpc": "2.0", "id": id, "result": result})
+
+
+func _error(id, code: int, message: String, data = null) -> void:
+	if data is Dictionary:
+		data["diagnostics"] = _take_diagnostics()
+	_send({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message, "data": data}})
+
+
+func _take_diagnostics() -> Array:
+	for e in _logger.take():
+		_diagnostics.append(e)
+	var out := _diagnostics
+	_diagnostics = []
+	return out
+
+
+# --- dispatch ----------------------------------------------------------------
+
+func _dispatch(req: Dictionary) -> void:
+	_busy = true
+	var id = req.get("id")
+	var method: String = req.get("method")
+	var params = req.get("params", {})
+	if not (params is Dictionary):
+		params = {}
+	if not _authed:
+		if method != "hello" or str(params.get("token", "")) != _token:
+			_error(id, -32001, "authentication failed")
+			_queue.clear()
+			_close_after_flush = true
+			_quit_code = 0
+		elif int(params.get("protocol", 0)) != PROTOCOL:
+			_error(id, -32002, "protocol mismatch: client %s, bridge %d" % [params.get("protocol"), PROTOCOL],
+				{"bridge": PROTOCOL})
+			_queue.clear()
+			_close_after_flush = true
+		else:
+			_authed = true
+			_reply(id, {
+				"role": "runtime",
+				"protocol": PROTOCOL,
+				"engine": Engine.get_version_info(),
+				"precision": "double" if OS.has_feature("double") else "single",
+				"capabilities": CAPABILITIES,
+				"pid": OS.get_process_id(),
+			})
+		_busy = false
+		return
+	match method:
+		"batch":
+			var ops = params.get("ops", [])
+			for h in params.get("release", []):
+				if h is String:
+					_handles.erase(_dec_num(h))
+			if not (ops is Array):
+				_error(id, -32602, "ops must be a list")
+			else:
+				var out: Dictionary = await _run_batch(ops)
+				if out["ok"]:
+					_reply(id, {"results": out["results"], "warnings": out["warnings"]})
+				else:
+					_error(id, out["code"], out["message"], {"op_index": out["op_index"],
+						"results": out["results"], "errors": out["errors"], "warnings": out["warnings"],
+						"stale": out.get("stale")})
+		"shutdown":
+			_reply(id, {"ok": true, "freed": _free_created()})
+			_close_after_flush = true
+		"ping":
+			_reply(id, {"ok": true})
+		_:
+			_error(id, -32601, "unknown method " + method)
+	_busy = false
+
+
+func _run_batch(ops: Array) -> Dictionary:
+	var results: Array = []   # native values, for $r references
+	var encoded: Array = []
+	var warnings: Array = []
+	for i in ops.size():
+		var op = ops[i]
+		if not (op is Dictionary):
+			return _batch_fail(-32602, i, "operation must be an object", encoded, [], warnings)
+		var kind := str(op.get("op", ""))
+		if not OP_CAPABILITY.has(kind):
+			return _batch_fail(-32601, i, "unknown op " + kind, encoded, [], warnings)
+		if not CAPABILITIES.has(OP_CAPABILITY[kind]):
+			return _batch_fail(-32004, i, "op %s requires capability %s" % [kind, OP_CAPABILITY[kind]],
+				encoded, [], warnings)
+		for e in _logger.take():
+			_diagnostics.append(e)      # logged between ops: not caused by this op
+		_stale = null
+		var r: Array = await _run_op(op, results)
+		# Encode inside the op's error window, so encoding problems are attributed to it.
+		var enc_r = _enc(r[1]) if r[0] else null
+		var errors: Array = []
+		var waiting := kind in ["wait_frames", "await_signal"] and not bool(op.get("fail_on_error", false))
+		for e in _logger.take():
+			if e["thread"] != _main_thread:
+				_diagnostics.append(e)  # worker thread: cannot be attributed to this op
+			elif e["kind"] == "warning" or waiting:
+				e["op_index"] = i
+				if kind == "flush":
+					e["deferred"] = true
+				warnings.append(e)
+			else:
+				if kind == "flush":
+					e["deferred"] = true
+				errors.append(e)
+		for w in (r[2] if r.size() > 2 else []):
+			w["op_index"] = i
+			warnings.append(w)
+		if not r[0]:
+			var code := -32020 if _stale != null else -32010
+			return _batch_fail(code, i, r[1], encoded, errors, warnings)
+		if not errors.is_empty():
+			var msg: String = errors[0]["message"]
+			return _batch_fail(-32011, i, "engine error: " + msg, encoded, errors, warnings)
+		results.append(r[1])
+		encoded.append(enc_r)
+	return {"ok": true, "results": encoded, "warnings": warnings}
+
+
+var _stale = null
+
+
+func _batch_fail(code: int, i: int, msg: String, encoded: Array, errors: Array, warnings: Array) -> Dictionary:
+	return {"ok": false, "code": code, "op_index": i, "message": msg, "results": encoded,
+		"errors": errors, "warnings": warnings, "stale": _stale}
+
+
+func _ok(v, warnings: Array = []) -> Array:
+	return [true, v, warnings]
+
+
+func _fail(msg: String) -> Array:
+	return [false, msg]
+
+
+func _arg(op: Dictionary, key: String, results: Array) -> Array:
+	_decode_error = ""
+	var v = _dec(op.get(key), results)
+	if not _decode_error.is_empty():
+		return _fail(_decode_error)
+	return _ok(v)
+
+
+func _target(op: Dictionary, results: Array) -> Array:
+	var t := _arg(op, "target", results)
+	if not t[0]:
+		return t
+	if typeof(t[1]) != TYPE_OBJECT or t[1] == null or not is_instance_valid(t[1]):
+		return _fail("target is not a live object")
+	return t
+
+
+func _path_ok(op: Dictionary, path: String) -> bool:
+	return path.begins_with("res://") or bool(op.get("allow_outside", false))
+
+
+func _run_op(op: Dictionary, results: Array) -> Array:
+	var kind := str(op.get("op", ""))
+	match kind:
+		"new":
+			var cls := str(op.get("class", ""))
+			if not ClassDB.class_exists(cls):
+				return _fail("unknown class " + cls)
+			if not ClassDB.can_instantiate(cls):
+				return _fail("class cannot be instantiated: " + cls)
+			var o: Object = ClassDB.instantiate(cls)
+			if o == null:
+				return _fail("could not instantiate " + cls)
+			if not (o is RefCounted):
+				_created[o.get_instance_id()] = true
+			return _ok(o)
+		"call":
+			var t := _target(op, results)
+			if not t[0]:
+				return t
+			var method := str(op.get("method", ""))
+			if not t[1].has_method(method):
+				return _fail("%s has no method %s" % [t[1].get_class(), method])
+			var a := _arg(op, "args", results)
+			if not a[0]:
+				return a
+			var args: Array = a[1] if a[1] is Array else []
+			var res = t[1].callv(method, args)
+			if res is Object and res != null and not (res is RefCounted) and method in ["instantiate", "duplicate"]:
+				_created[res.get_instance_id()] = true
+			return _ok(res)
+		"call_static":
+			var cls := str(op.get("class", ""))
+			var method := str(op.get("method", ""))
+			if not ClassDB.class_has_method(cls, method):
+				return _fail("%s has no static method %s" % [cls, method])
+			var a := _arg(op, "args", results)
+			if not a[0]:
+				return a
+			return _ok(ClassDB.callv("class_call_static", [StringName(cls), StringName(method)] + (a[1] as Array)))
+		"vcall":
+			# Method or operator on a builtin value, through Expression (no per-type code).
+			var a := _arg(op, "args", results)
+			if not a[0]:
+				return a
+			var v := _arg(op, "value", results)
+			if not v[0]:
+				return v
+			var names := ["v"]
+			var inputs := [v[1]]
+			var expr := str(op.get("expr", ""))
+			if expr.is_empty():
+				var method := str(op.get("method", ""))
+				if not method.is_valid_identifier():
+					return _fail("bad method name")
+				var parts := []
+				for k in (a[1] as Array).size():
+					names.append("a%d" % k)
+					parts.append("a%d" % k)
+				expr = "v.%s(%s)" % [method, ", ".join(parts)]
+			else:
+				for k in (a[1] as Array).size():
+					names.append("a%d" % k)
+			inputs.append_array(a[1])
+			var e := Expression.new()
+			if e.parse(expr, names) != OK:
+				return _fail("expression error: " + e.get_error_text())
+			var res = e.execute(inputs, null, false)
+			if e.has_execute_failed():
+				return _fail("expression failed: " + e.get_error_text())
+			return _ok(res)
+		"get":
+			var t := _target(op, results)
+			if not t[0]:
+				return t
+			var prop := str(op.get("prop", ""))
+			if not _has_prop(t[1], prop):
+				return _fail("%s has no property %s" % [t[1].get_class(), prop])
+			return _ok(t[1].get_indexed(prop) if prop.contains(":") else t[1].get(prop))
+		"set":
+			var t := _target(op, results)
+			if not t[0]:
+				return t
+			var prop := str(op.get("prop", ""))
+			if not _has_prop(t[1], prop):
+				return _fail("%s has no property %s" % [t[1].get_class(), prop])
+			var a := _arg(op, "value", results)
+			if not a[0]:
+				return a
+			var check := bool(op.get("check", true))
+			var indexed := prop.contains(":")
+			var before = (t[1].get_indexed(prop) if indexed else t[1].get(prop)) if check else null
+			if indexed:
+				t[1].set_indexed(prop, a[1])
+			else:
+				t[1].set(prop, a[1])
+			if not check:
+				return _ok(null)
+			var actual = t[1].get_indexed(prop) if indexed else t[1].get(prop)
+			if _same(actual, a[1]):
+				return _ok(null)
+			# Unchanged after a set means rejected, except for numbers and vectors, which the
+			# engine may clamp to the value they already had.
+			var unchanged := _same(actual, before) and not _both_numeric(actual, a[1]) and not STRUCTS.has(typeof(actual))
+			if prop == "script" or unchanged or typeof(actual) != typeof(a[1]) and not _both_numeric(actual, a[1]) and not _both_text(actual, a[1]):
+				return _fail("%s.%s did not accept the value: requested %s, got %s" % [
+					t[1].get_class(), prop, _show(a[1]), _show(actual)])
+			return _ok(null, [{"kind": "adjusted", "message": "%s.%s adjusted by the engine: requested %s, got %s" % [
+				t[1].get_class(), prop, _show(a[1]), _show(actual)],
+				"requested": _enc(a[1]), "actual": _enc(actual)}])
+		"props":
+			var t := _target(op, results)
+			if not t[0]:
+				return t
+			var out := []
+			for d in t[1].get_property_list():
+				out.append({"name": d["name"], "type": d["type"], "class_name": str(d["class_name"]),
+					"usage": d["usage"], "hint": d["hint"], "hint_string": d["hint_string"]})
+			return _ok(out)
+		"singleton":
+			var sname := str(op.get("name", ""))
+			if not Engine.has_singleton(sname):
+				return _fail("no singleton " + sname)
+			return _ok(Engine.get_singleton(sname))
+		"tree":
+			return _ok(self)
+		"load":
+			var path := str(op.get("path", ""))
+			var mode := ResourceLoader.CACHE_MODE_IGNORE if bool(op.get("fresh", false)) else ResourceLoader.CACHE_MODE_REUSE
+			match str(op.get("cache", "")):
+				"replace": mode = ResourceLoader.CACHE_MODE_REPLACE
+				"ignore": mode = ResourceLoader.CACHE_MODE_IGNORE
+				"reuse": mode = ResourceLoader.CACHE_MODE_REUSE
+			if not ResourceLoader.exists(path):
+				return _fail("no resource at " + path)
+			var res := ResourceLoader.load(path, str(op.get("type_hint", "")), mode)
+			if res == null:
+				return _fail("could not load " + path)
+			return _ok(res)
+		"save":
+			var t := _target(op, results)
+			if not t[0]:
+				return t
+			if not (t[1] is Resource):
+				return _fail("target is not a Resource")
+			var path := str(op.get("path", ""))
+			if not _path_ok(op, path):
+				return _fail("refusing to save outside res://: " + path)
+			var e := ResourceSaver.save(t[1], path)
+			if e != OK:
+				return _fail("save %s failed: %s" % [path, error_string(e)])
+			var back := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+			if back == null or back.get_class() != t[1].get_class():
+				return _fail("save %s: the file does not load back as %s" % [path, t[1].get_class()])
+			return _ok(path)
+		"save_scene":
+			return _save_scene(op, results)
+		"validate_script":
+			var gs := GDScript.new()
+			gs.source_code = str(op.get("source", ""))
+			var e := gs.reload()
+			# Parse errors are expected results here, not op failures: take them from the logger.
+			var found := []
+			for entry in _logger.take():
+				if entry["thread"] == _main_thread and entry["kind"] != "warning":
+					found.append({"line": entry["line"], "message": entry["message"]})
+				else:
+					_diagnostics.append(entry)
+			return _ok({"ok": e == OK and found.is_empty(), "error": error_string(e), "errors": found,
+				"base": gs.get_instance_base_type() if e == OK else ""})
+		"free":
+			var t := _target(op, results)
+			if not t[0]:
+				return t
+			var o: Object = t[1]
+			var oid := o.get_instance_id()
+			_handles.erase(oid)
+			_created.erase(oid)
+			if o is RefCounted:
+				return _ok(null)  # dropped from the handle table; freed when unreferenced
+			o.free()
+			return _ok(null)
+		"release":
+			for h in op.get("targets", []):
+				if h is Dictionary and h.has("$h") and h["$h"] is String:
+					_handles.erase(_dec_num(h["$h"]))
+			return _ok(null)
+		"orphans":
+			var cnt := 0
+			for id in _created.keys():
+				var o = instance_from_id(id)
+				if o is Node and o.get_parent() == null:
+					cnt += 1
+			return _ok({"created_unparented": cnt, "handles": _handles.size(),
+				"orphan_nodes": int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))})
+		"wait_frames":
+			var physics := bool(op.get("physics", false))
+			for k in int(op.get("n", 1)):
+				if physics:
+					await physics_frame
+				else:
+					await process_frame
+			return _ok(null)
+		"flush":
+			await process_frame
+			await process_frame
+			return _ok(null)
+		"await_signal":
+			var t := _target(op, results)
+			if not t[0]:
+				return t
+			var sig := str(op.get("signal", ""))
+			if not t[1].has_signal(sig):
+				return _fail("%s has no signal %s" % [t[1].get_class(), sig])
+			var wid := _next_waiter
+			_next_waiter += 1
+			_waiters[wid] = []
+			var cb := Callable(self, "_on_signal").bind(wid)
+			t[1].connect(sig, cb)
+			var frames := int(op.get("max_frames", 600))
+			for k in frames:
+				if not _waiters[wid].is_empty():
+					break
+				await process_frame
+			if is_instance_valid(t[1]) and t[1].is_connected(sig, cb):
+				t[1].disconnect(sig, cb)
+			var got: Array = _waiters[wid]
+			_waiters.erase(wid)
+			if got.is_empty():
+				return _fail("signal %s not emitted within %d frames" % [sig, frames])
+			return _ok(got[0])
+		"node_info":
+			var t := _target(op, results)
+			if not t[0]:
+				return t
+			if not (t[1] is Node):
+				return _fail("target is not a Node")
+			var n: Node = t[1]
+			return _ok({"name": n.name, "class": n.get_class(), "in_tree": n.is_inside_tree(),
+				"path": str(n.get_path()) if n.is_inside_tree() else "",
+				"parent": n.get_parent(), "owner": n.owner, "scene_file_path": n.scene_file_path,
+				"children": n.get_children()})
+	return _fail("unknown op " + kind)
+
+
+func _on_signal(...args: Array) -> void:
+	# Variadic (GDScript 4.5+): any argument count, nulls kept. The waiter id is bound last.
+	var wid = args.pop_back()
+	if _waiters.has(wid):
+		_waiters[wid].append(args)
+
+
+# --- scenes --------------------------------------------------------------------
+
+func _save_scene(op: Dictionary, results: Array) -> Array:
+	var t := _target(op, results)
+	if not t[0]:
+		return t
+	if not (t[1] is Node):
+		return _fail("target is not a Node")
+	var root: Node = t[1]
+	var path := str(op.get("path", ""))
+	if not _path_ok(op, path):
+		return _fail("refusing to save outside res://: " + path)
+	var warnings := []
+	_own(root, root)
+	# Changes to the original children of an instanced scene are only saved when the
+	# instance has editable children. Detect them instead of losing them silently.
+	var problems := []
+	_check_instances(root, root, str(op.get("editable", "auto")), problems, warnings)
+	if not problems.is_empty():
+		return _fail("scene cannot be saved without losing content: " + "; ".join(problems))
+	var ps := PackedScene.new()
+	var e := ps.pack(root)
+	if e != OK:
+		return _fail("pack failed: " + error_string(e))
+	# Keep the previous file so a save that fails verification leaves the disk as it was.
+	var had_file := FileAccess.file_exists(path)
+	var previous := FileAccess.get_file_as_bytes(path) if had_file else PackedByteArray()
+	e = ResourceSaver.save(ps, path)
+	if e != OK:
+		_restore(path, had_file, previous)
+		return _fail("save %s failed: %s" % [path, error_string(e)])
+	# Post-condition: reload from disk, bypassing the cache, and compare with the live tree.
+	var back := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+	if not (back is PackedScene):
+		_restore(path, had_file, previous)
+		return _fail("save %s: the file does not load back as a PackedScene" % path)
+	var inst: Node = back.instantiate()
+	if inst == null:
+		_restore(path, had_file, previous)
+		return _fail("save %s: the saved scene does not instantiate" % path)
+	var diffs := []
+	_save_path = path
+	_save_scene_file = root.scene_file_path   # an opened scene's own sub-resources are fine
+	_state_cache.clear()
+	_compare_nodes(root, inst, root, ".", diffs)
+	inst.free()
+	var want := _persistent_connections(root, root)
+	var got: int = back.get_state().get_connection_count()
+	if want != got:
+		diffs.append("%d persistent signal connections in the tree, %d saved" % [want, got])
+	if not diffs.is_empty():
+		_restore(path, had_file, previous)
+		return _fail("saved scene %s differs from the authored tree (the file was left as before): %s" % [
+			path, "; ".join(diffs.slice(0, 10))])
+	return _ok(path, warnings)
+
+
+func _persistent_connections(n: Node, root: Node) -> int:
+	## Connections PackedScene saves for this scene: CONNECT_PERSIST, between nodes of the
+	## scene, minus those that already come from an instanced sub-scene's own file.
+	var c := 0
+	var inst := _instance_of(n, root)
+	for sig in n.get_signal_list():
+		for conn in n.get_signal_connection_list(sig["name"]):
+			var tgt = conn["callable"].get_object()
+			if not (conn["flags"] & CONNECT_PERSIST) or not (tgt is Node):
+				continue
+			if not (tgt == root or tgt.owner == root or _instance_of(tgt, root) != null):
+				continue
+			if not (n == root or n.owner == root or inst != null):
+				continue
+			if inst != null and _instance_of(tgt, root) == inst and _in_scene_state(inst, n, sig["name"], tgt, conn["callable"].get_method()):
+				continue
+			c += 1
+	for ch in n.get_children():
+		c += _persistent_connections(ch, root)
+	return c
+
+
+func _instance_of(n: Node, root: Node) -> Node:
+	## The instanced sub-scene root `n` belongs to (itself or its owner), or null.
+	if n != root and not n.scene_file_path.is_empty():
+		return n
+	if n.owner != null and n.owner != root and not n.owner.scene_file_path.is_empty():
+		return n.owner
+	return null
+
+
+var _state_cache := {}
+
+
+func _in_scene_state(inst: Node, src: Node, sig: String, tgt: Node, method: String) -> bool:
+	if not _state_cache.has(inst.scene_file_path):
+		var ps = ResourceLoader.load(inst.scene_file_path)
+		var found := {}
+		if ps is PackedScene:
+			var st: SceneState = ps.get_state()
+			for i in st.get_connection_count():
+				found["%s|%s|%s|%s" % [st.get_connection_source(i), st.get_connection_signal(i),
+					st.get_connection_target(i), st.get_connection_method(i)]] = true
+		_state_cache[inst.scene_file_path] = found
+	var key := "%s|%s|%s|%s" % [inst.get_path_to(src), sig, inst.get_path_to(tgt), method]
+	return _state_cache[inst.scene_file_path].has(key)
+
+
+func _is_internal(n: Node, root: Node) -> bool:
+	## True for the original nodes of an instanced sub-scene (owned by the instance).
+	var o := n.owner
+	return o != null and o != root and o.is_ancestor_of(n) and not o.scene_file_path.is_empty()
+
+
+func _own(n: Node, root: Node) -> void:
+	## Authored nodes are owned by the root; original nodes of instances keep their owner,
+	## so the instance is saved as a reference, not flattened. New children added under an
+	## instance are authored nodes and get the root as owner.
+	for c in n.get_children():
+		if not _is_internal(c, root):
+			c.owner = root
+		_own(c, root)
+
+
+func _check_instances(n: Node, root: Node, mode: String, problems: Array, warnings: Array) -> void:
+	for c in n.get_children():
+		var is_instance := not c.scene_file_path.is_empty() and not _is_internal(c, root)
+		if not is_instance or root.is_editable_instance(c):
+			_check_instances(c, root, mode, problems, warnings)
+			continue
+		var ps = ResourceLoader.load(c.scene_file_path)
+		if not (ps is PackedScene):
+			problems.append("instance %s: cannot load %s" % [root.get_path_to(c), c.scene_file_path])
+			continue
+		var fresh: Node = ps.instantiate()
+		var diffs := []
+		_compare_internal(c, fresh, c, fresh, diffs)
+		fresh.free()
+		var removed := diffs.filter(func(d): return d.begins_with("REMOVED "))
+		if not removed.is_empty():
+			problems.append("instance %s: %s (removing nodes of an instanced scene cannot be saved)" % [
+				root.get_path_to(c), "; ".join(removed.map(func(d): return d.substr(8)))])
+			_check_instances(c, root, mode, problems, warnings)
+			continue
+		if not diffs.is_empty():
+			if mode == "auto":
+				root.set_editable_instance(c, true)
+				warnings.append({"kind": "editable_instance", "message":
+					"instance %s now has editable children so changes to its original nodes are saved (%s)" % [
+						root.get_path_to(c), "; ".join(diffs.slice(0, 5))]})
+			else:
+				problems.append("instance %s has changed original nodes (%s)" % [
+					root.get_path_to(c), "; ".join(diffs.slice(0, 5))])
+		_check_instances(c, root, mode, problems, warnings)
+
+
+func _compare_internal(live: Node, fresh: Node, live_inst: Node, fresh_inst: Node, diffs: Array) -> void:
+	for fc in fresh.get_children():
+		if fc.owner != fresh_inst:
+			continue
+		var p := fresh_inst.get_path_to(fc)
+		var lc := live_inst.get_node_or_null(p)
+		if lc == null:
+			diffs.append("REMOVED original node %s was removed" % p)
+			continue
+		_compare_props(lc, fc, str(p), diffs)
+		_compare_internal(lc, fc, live_inst, fresh_inst, diffs)
+
+
+func _compare_nodes(live: Node, loaded: Node, root: Node, p: String, diffs: Array) -> void:
+	if live.get_class() != loaded.get_class():
+		diffs.append("%s is %s, saved as %s" % [p, live.get_class(), loaded.get_class()])
+		return
+	_compare_props(live, loaded, p, diffs)
+	var lg := _user_groups(live)
+	var sg := _user_groups(loaded)
+	if lg != sg:
+		diffs.append("%s groups are %s, saved as %s (use add_to_group(name, true) for groups that should be saved)" % [p, lg, sg])
+	for c in live.get_children():
+		var lc := loaded.get_node_or_null(NodePath(c.name))
+		var cp: String = str(c.name) if p == "." else p + "/" + str(c.name)
+		if lc == null:
+			diffs.append("node %s missing after save" % cp)
+			continue
+		_compare_nodes(c, lc, root, cp, diffs)
+
+
+func _user_groups(n: Node) -> Array:
+	var g := []
+	for name in n.get_groups():
+		if not str(name).begins_with("_"):
+			g.append(str(name))
+	g.sort()
+	return g
+
+
+var _save_path := ""
+var _save_scene_file := ""
+
+
+func _restore(path: String, had_file: bool, previous: PackedByteArray) -> void:
+	if had_file:
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		if f != null:
+			f.store_buffer(previous)
+			f.close()
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func _compare_props(a: Object, b: Object, p: String, diffs: Array) -> void:
+	for d in a.get_property_list():
+		if not (d["usage"] & PROPERTY_USAGE_STORAGE):
+			continue
+		var name: String = d["name"]
+		if name in ["owner", "unique_name_in_owner", "scene_file_path"]:
+			continue
+		var av = a.get(name)
+		if av is Resource and av.resource_path.contains("::") and not _save_path.is_empty():
+			# A sub-resource of another file (an imported model's mesh, another scene's
+			# material) must stay a reference; saving an embedded copy breaks reimport.
+			var src: String = av.resource_path.get_slice("::", 0)
+			var bv = b.get(name)
+			if src != _save_path and src != _save_scene_file and (not (bv is Resource) or bv.resource_path != av.resource_path):
+				diffs.append("%s:%s would be saved as an embedded copy of %s (instance the scene with " % [
+					p, name, av.resource_path] + "PackedScene.GEN_EDIT_STATE_INSTANCE so only overrides are saved)")
+				continue
+		if not _same(a.get(name), b.get(name), 2):
+			diffs.append("%s:%s is %s, saved as %s" % [p, name, _show(a.get(name)), _show(b.get(name))])
+
+
+func _both_numeric(a, b) -> bool:
+	return typeof(a) in [TYPE_INT, TYPE_FLOAT] and typeof(b) in [TYPE_INT, TYPE_FLOAT]
+
+
+func _both_text(a, b) -> bool:
+	const T := [TYPE_STRING, TYPE_STRING_NAME, TYPE_NODE_PATH]
+	return typeof(a) in T and typeof(b) in T
+
+
+func _same(a, b, depth: int = 0) -> bool:
+	if _both_numeric(a, b):
+		return a == b or is_equal_approx(float(a), float(b)) or (is_nan(float(a)) and is_nan(float(b)))
+	if _both_text(a, b):
+		return str(a) == str(b)
+	if typeof(a) != typeof(b):
+		return false
+	match typeof(a):
+		TYPE_OBJECT:
+			if a == null or b == null:
+				return a == b
+			if a == b:
+				return true
+			if a.get_class() != b.get_class():
+				return false
+			if a is Resource:
+				if not a.resource_path.is_empty() and not a.resource_path.contains("::"):
+					return a.resource_path == b.resource_path
+				if depth <= 0:
+					return true
+				var d := []
+				_compare_props(a, b, "", d)
+				return d.is_empty()
+			return true
+		TYPE_ARRAY:
+			if a.size() != b.size():
+				return false
+			for i in a.size():
+				if not _same(a[i], b[i], depth):
+					return false
+			return true
+		TYPE_DICTIONARY:
+			if a.size() != b.size():
+				return false
+			for k in a:
+				if not b.has(k) or not _same(a[k], b[k], depth):
+					return false
+			return true
+	if a == b:
+		return true
+	if STRUCTS.has(typeof(a)) and typeof(a) not in [TYPE_VECTOR2I, TYPE_VECTOR3I, TYPE_VECTOR4I, TYPE_RECT2I, TYPE_PROJECTION]:
+		return a.is_equal_approx(b)
+	return str(a) == str(b)
+
+
+func _show(v) -> String:
+	if v is Object:
+		if v == null:
+			return "null"
+		if v is Resource and not v.resource_path.is_empty():
+			return "%s(%s)" % [v.get_class(), v.resource_path]
+		return v.get_class()
+	return var_to_str(v).left(200)
+
+
+func _has_prop(o: Object, p: String) -> bool:
+	## For an indexed path such as "transform:origin:y" the property is the first part.
+	p = p.get_slice(":", 0)
+	for d in o.get_property_list():
+		if d["name"] == p:
+			return true
+	return false
+
+
+# --- variants ------------------------------------------------------------------
+# Wire format (protocol 2): ints "i:<decimal>", floats "d:<int64 bit pattern>" (exact,
+# includes NaN and infinity), strings "s:", StringName "sn:", NodePath "np:"; structs and
+# packed arrays {"type", "args"} with every number tagged; PackedByteArray as base64;
+# typed containers carry their element types; objects travel as handles {"$h": id}.
+
+func _wrap(o: Object) -> Dictionary:
+	var id := o.get_instance_id()
+	_handles[id] = o
+	_known[id] = o.get_class()
+	var kind := "node" if o is Node else ("ref" if o is RefCounted else "obj")
+	var h := {"$h": "i:%d" % id, "class": o.get_class(), "kind": kind}
+	if o is Resource and not o.resource_path.is_empty():
+		h["path"] = o.resource_path
+	var s = o.get_script()
+	if s is Script:
+		var g := str(s.get_global_name())
+		if not g.is_empty():
+			h["script_class"] = g
+		if not s.resource_path.is_empty():
+			h["script"] = s.resource_path
+	return h
+
+
+func _enc_num(v) -> String:
+	if typeof(v) == TYPE_INT:
+		return "i:%d" % v
+	var pb := PackedByteArray()
+	pb.resize(8)
+	pb.encode_double(0, float(v))
+	return "d:%d" % pb.decode_s64(0)
+
+
+func _dec_num(v):
+	if v is String:
+		if v.begins_with("i:"):
+			return v.substr(2).to_int()
+		if v.begins_with("d:"):
+			var pb := PackedByteArray()
+			pb.resize(8)
+			pb.encode_s64(0, v.substr(2).to_int())
+			return pb.decode_double(0)
+	if v is float:
+		return v
+	_decode_error = "expected a tagged number, got %s" % str(v)
+	return 0
+
+
+func _type_desc(builtin: int, cls: StringName, script) -> Dictionary:
+	var d := {"b": builtin, "c": str(cls)}
+	if script is Script:
+		d["s"] = script.resource_path
+		if script.resource_path.is_empty():
+			d["anonymous_script"] = true
+	return d
+
+
+func _enc(v):
+	match typeof(v):
+		TYPE_NIL, TYPE_BOOL:
+			return v
+		TYPE_INT, TYPE_FLOAT:
+			return _enc_num(v)
+		TYPE_STRING:
+			return "s:" + v
+		TYPE_STRING_NAME:
+			return "sn:" + v
+		TYPE_NODE_PATH:
+			return "np:" + str(v)
+		TYPE_OBJECT:
+			if v == null or not is_instance_valid(v):
+				return null
+			return _wrap(v)
+		TYPE_ARRAY:
+			var out := []
+			for e in v:
+				out.append(_enc(e))
+			if v.is_typed():
+				return {"type": "Array", "of": _type_desc(v.get_typed_builtin(), v.get_typed_class_name(),
+					v.get_typed_script()), "args": out}
+			return out
+		TYPE_DICTIONARY:
+			var args := []
+			for k in v:
+				args.append(_enc(k))
+				args.append(_enc(v[k]))
+			var d := {"type": "Dictionary", "args": args}
+			if v.is_typed():
+				d["key"] = _type_desc(v.get_typed_key_builtin(), v.get_typed_key_class_name(), v.get_typed_key_script())
+				d["value"] = _type_desc(v.get_typed_value_builtin(), v.get_typed_value_class_name(), v.get_typed_value_script())
+			return d
+		TYPE_PACKED_BYTE_ARRAY:
+			# raw_to_base64 logs an engine error for empty input: encode that case directly.
+			return {"type": "PackedByteArray", "b64": Marshalls.raw_to_base64(v) if not v.is_empty() else ""}
+		TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY, TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_FLOAT64_ARRAY:
+			var out := []
+			for e in v:
+				out.append(_enc_num(e))
+			return {"type": type_string(typeof(v)), "args": out}
+		TYPE_PACKED_STRING_ARRAY:
+			return {"type": "PackedStringArray", "args": Array(v)}
+		TYPE_RID:
+			return {"type": "RID", "id": "i:%d" % v.get_id()}
+		TYPE_CALLABLE:
+			var c: Callable = v
+			if c.is_standard() and c.get_object() != null and is_instance_valid(c.get_object()) and c.get_bound_arguments_count() == 0:
+				return {"type": "Callable", "object": _wrap(c.get_object()), "method": "sn:" + str(c.get_method())}
+			return {"type": "Callable", "opaque": str(v)}
+		TYPE_SIGNAL:
+			return {"type": "Signal", "opaque": str(v)}
+	if PACKED_FLAT.has(typeof(v)):
+		var out := []
+		for e in v:
+			for k in PACKED_FLAT[typeof(v)]:
+				out.append(_enc_num(e[k]))
+		return {"type": type_string(typeof(v)), "args": out}
+	if STRUCTS.has(typeof(v)):
+		var n = JSON.from_native(v)
+		var out := []
+		for e in n["args"]:
+			out.append(_enc_num(e))
+		return {"type": n["type"], "args": out}
+	return {"type": type_string(typeof(v)), "opaque": str(v)}
+
+
+var _TYPE_BY_NAME := {}
+
+
+func _type_id(name: String) -> int:
+	if _TYPE_BY_NAME.is_empty():
+		for t in TYPE_MAX:
+			_TYPE_BY_NAME[type_string(t)] = t
+	return _TYPE_BY_NAME.get(name, -1)
+
+
+func _desc_args(d) -> Array:
+	## [builtin, class_name, script] for typed container constructors.
+	if not (d is Dictionary):
+		_decode_error = "bad container element type"
+		return [TYPE_NIL, &"", null]
+	var script = null
+	var sp := str(d.get("s", ""))
+	if bool(d.get("anonymous_script", false)):
+		_decode_error = "cannot send a container typed with a script that has no file"
+		return [TYPE_NIL, &"", null]
+	var cls := StringName(str(d.get("c", "")))
+	if not sp.is_empty():
+		script = load(sp)
+		if not (script is Script):
+			_decode_error = "cannot load element script " + sp
+			return [TYPE_NIL, &"", null]
+		cls = script.get_instance_base_type()
+	return [int(d.get("b", 0)), cls, script]
+
+
+func _dec(v, results: Array):
+	if v is String:
+		if v.begins_with("s:"):
+			return v.substr(2)
+		if v.begins_with("sn:"):
+			return StringName(v.substr(3))
+		if v.begins_with("np:"):
+			return NodePath(v.substr(3))
+		if v.begins_with("i:") or v.begins_with("d:"):
+			return _dec_num(v)
+		_decode_error = "untagged string on the wire: " + v.left(40)
+		return null
+	if v is Array:
+		var out := []
+		for e in v:
+			out.append(_dec(e, results))
+		return out
+	if v is Dictionary:
+		if v.has("$h"):
+			var id: int = _dec_num(v["$h"]) if v["$h"] is String else int(v["$h"])
+			if not _handles.has(id) or not is_instance_valid(_handles[id]):
+				_stale = {"handle": id, "class": _known.get(id, str(v.get("class", "")))}
+				_decode_error = "stale handle %d (%s was freed or released)" % [id, _stale["class"]]
+				return null
+			return _handles[id]
+		if v.has("$r"):
+			var i := int(v["$r"])
+			if i < 0 or i >= results.size():
+				_decode_error = "bad result reference %d" % i
+				return null
+			return results[i]
+		var t := str(v.get("type", ""))
+		if v.has("opaque"):
+			_decode_error = "%s values cannot be sent to the engine" % t
+			return null
+		match t:
+			"RID":
+				return rid_from_int64(_dec_num(v.get("id", "i:0")))
+			"Callable":
+				var obj = _dec(v.get("object"), results)
+				var m = _dec(v.get("method", "sn:"), results)
+				if not _decode_error.is_empty():
+					return null
+				if not (obj is Object) or obj == null:
+					_decode_error = "Callable needs a live object"
+					return null
+				return Callable(obj, StringName(m))
+			"Array":
+				var out := []
+				for e in v.get("args", []):
+					out.append(_dec(e, results))
+				if v.has("of"):
+					var da := _desc_args(v["of"])
+					if not _decode_error.is_empty():
+						return null
+					return Array(out, da[0], da[1], da[2])
+				return out
+			"Dictionary":
+				var d := {}
+				var a: Array = v.get("args", [])
+				if a.size() % 2 != 0:
+					_decode_error = "dictionary needs key/value pairs"
+					return null
+				for j in range(0, a.size(), 2):
+					d[_dec(a[j], results)] = _dec(a[j + 1], results)
+				if v.has("key"):
+					var dk := _desc_args(v["key"])
+					var dv := _desc_args(v["value"])
+					if not _decode_error.is_empty():
+						return null
+					return Dictionary(d, dk[0], dk[1], dk[2], dv[0], dv[1], dv[2])
+				return d
+			"PackedByteArray":
+				return Marshalls.base64_to_raw(str(v.get("b64", "")))
+			"PackedStringArray":
+				return PackedStringArray(v.get("args", []))
+		var tid := _type_id(t)
+		if tid < 0:
+			_decode_error = "unknown type " + t
+			return null
+		var nums := []
+		for e in v.get("args", []):
+			nums.append(_dec_num(e))
+		if not _decode_error.is_empty():
+			return null
+		match tid:
+			TYPE_PACKED_INT32_ARRAY:
+				return PackedInt32Array(nums)
+			TYPE_PACKED_INT64_ARRAY:
+				return PackedInt64Array(nums)
+			TYPE_PACKED_FLOAT32_ARRAY:
+				return PackedFloat32Array(nums)
+			TYPE_PACKED_FLOAT64_ARRAY:
+				return PackedFloat64Array(nums)
+		if PACKED_FLAT.has(tid):
+			var w: int = PACKED_FLAT[tid]
+			if nums.size() % w != 0:
+				_decode_error = "%s needs a multiple of %d numbers" % [t, w]
+				return null
+			var out = type_convert([], tid)
+			for k in range(0, nums.size(), w):
+				match tid:
+					TYPE_PACKED_VECTOR2_ARRAY: out.append(Vector2(nums[k], nums[k + 1]))
+					TYPE_PACKED_VECTOR3_ARRAY: out.append(Vector3(nums[k], nums[k + 1], nums[k + 2]))
+					TYPE_PACKED_VECTOR4_ARRAY: out.append(Vector4(nums[k], nums[k + 1], nums[k + 2], nums[k + 3]))
+					TYPE_PACKED_COLOR_ARRAY: out.append(Color(nums[k], nums[k + 1], nums[k + 2], nums[k + 3]))
+			return out
+		if STRUCTS.has(tid):
+			var r = JSON.to_native({"type": t, "args": nums})
+			if typeof(r) != tid:
+				_decode_error = "bad %s value" % t
+				return null
+			return r
+		_decode_error = "unsupported type " + t
+		return null
+	return v  # null, bool

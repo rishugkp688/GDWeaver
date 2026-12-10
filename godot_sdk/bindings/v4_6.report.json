@@ -1,0 +1,8339 @@
+{
+ "builtin_classes": {
+  "AABB": [
+   "abs",
+   "encloses",
+   "expand",
+   "get_center",
+   "get_endpoint",
+   "get_longest_axis",
+   "get_longest_axis_index",
+   "get_longest_axis_size",
+   "get_shortest_axis",
+   "get_shortest_axis_index",
+   "get_shortest_axis_size",
+   "get_support",
+   "get_volume",
+   "grow",
+   "has_point",
+   "has_surface",
+   "has_volume",
+   "intersection",
+   "intersects",
+   "intersects_plane",
+   "intersects_ray",
+   "intersects_segment",
+   "is_equal_approx",
+   "is_finite",
+   "merge"
+  ],
+  "Array": [
+   "all",
+   "any",
+   "append",
+   "append_array",
+   "assign",
+   "back",
+   "bsearch",
+   "bsearch_custom",
+   "clear",
+   "count",
+   "duplicate",
+   "duplicate_deep",
+   "erase",
+   "fill",
+   "filter",
+   "find",
+   "find_custom",
+   "front",
+   "get",
+   "get_typed_builtin",
+   "get_typed_class_name",
+   "get_typed_script",
+   "has",
+   "hash",
+   "insert",
+   "is_empty",
+   "is_read_only",
+   "is_same_typed",
+   "is_typed",
+   "make_read_only",
+   "map",
+   "max",
+   "min",
+   "pick_random",
+   "pop_at",
+   "pop_back",
+   "pop_front",
+   "push_back",
+   "push_front",
+   "reduce",
+   "remove_at",
+   "resize",
+   "reverse",
+   "rfind",
+   "rfind_custom",
+   "set",
+   "shuffle",
+   "size",
+   "slice",
+   "sort",
+   "sort_custom"
+  ],
+  "Basis": [
+   "determinant",
+   "from_euler",
+   "from_scale",
+   "get_euler",
+   "get_rotation_quaternion",
+   "get_scale",
+   "inverse",
+   "is_conformal",
+   "is_equal_approx",
+   "is_finite",
+   "looking_at",
+   "orthonormalized",
+   "rotated",
+   "scaled",
+   "scaled_local",
+   "slerp",
+   "tdotx",
+   "tdoty",
+   "tdotz",
+   "transposed"
+  ],
+  "Callable": [
+   "bind",
+   "bindv",
+   "call",
+   "call_deferred",
+   "callv",
+   "create",
+   "get_argument_count",
+   "get_bound_arguments",
+   "get_bound_arguments_count",
+   "get_method",
+   "get_object",
+   "get_object_id",
+   "get_unbound_arguments_count",
+   "hash",
+   "is_custom",
+   "is_null",
+   "is_standard",
+   "is_valid",
+   "rpc",
+   "rpc_id",
+   "unbind"
+  ],
+  "Color": [
+   "blend",
+   "clamp",
+   "darkened",
+   "from_hsv",
+   "from_ok_hsl",
+   "from_rgba8",
+   "from_rgbe9995",
+   "from_string",
+   "get_luminance",
+   "hex",
+   "hex64",
+   "html",
+   "html_is_valid",
+   "inverted",
+   "is_equal_approx",
+   "lerp",
+   "lightened",
+   "linear_to_srgb",
+   "srgb_to_linear",
+   "to_abgr32",
+   "to_abgr64",
+   "to_argb32",
+   "to_argb64",
+   "to_html",
+   "to_rgba32",
+   "to_rgba64"
+  ],
+  "Dictionary": [
+   "assign",
+   "clear",
+   "duplicate",
+   "duplicate_deep",
+   "erase",
+   "find_key",
+   "get",
+   "get_or_add",
+   "get_typed_key_builtin",
+   "get_typed_key_class_name",
+   "get_typed_key_script",
+   "get_typed_value_builtin",
+   "get_typed_value_class_name",
+   "get_typed_value_script",
+   "has",
+   "has_all",
+   "hash",
+   "is_empty",
+   "is_read_only",
+   "is_same_typed",
+   "is_same_typed_key",
+   "is_same_typed_value",
+   "is_typed",
+   "is_typed_key",
+   "is_typed_value",
+   "keys",
+   "make_read_only",
+   "merge",
+   "merged",
+   "recursive_equal",
+   "set",
+   "size",
+   "sort",
+   "values"
+  ],
+  "Nil": [],
+  "NodePath": [
+   "get_as_property_path",
+   "get_concatenated_names",
+   "get_concatenated_subnames",
+   "get_name",
+   "get_name_count",
+   "get_subname",
+   "get_subname_count",
+   "hash",
+   "is_absolute",
+   "is_empty",
+   "slice"
+  ],
+  "PackedByteArray": [
+   "append",
+   "append_array",
+   "bsearch",
+   "bswap16",
+   "bswap32",
+   "bswap64",
+   "clear",
+   "compress",
+   "count",
+   "decode_double",
+   "decode_float",
+   "decode_half",
+   "decode_s16",
+   "decode_s32",
+   "decode_s64",
+   "decode_s8",
+   "decode_u16",
+   "decode_u32",
+   "decode_u64",
+   "decode_u8",
+   "decode_var",
+   "decode_var_size",
+   "decompress",
+   "decompress_dynamic",
+   "duplicate",
+   "encode_double",
+   "encode_float",
+   "encode_half",
+   "encode_s16",
+   "encode_s32",
+   "encode_s64",
+   "encode_s8",
+   "encode_u16",
+   "encode_u32",
+   "encode_u64",
+   "encode_u8",
+   "encode_var",
+   "erase",
+   "fill",
+   "find",
+   "get",
+   "get_string_from_ascii",
+   "get_string_from_multibyte_char",
+   "get_string_from_utf16",
+   "get_string_from_utf32",
+   "get_string_from_utf8",
+   "get_string_from_wchar",
+   "has",
+   "has_encoded_var",
+   "hex_encode",
+   "insert",
+   "is_empty",
+   "push_back",
+   "remove_at",
+   "resize",
+   "reverse",
+   "rfind",
+   "set",
+   "size",
+   "slice",
+   "sort",
+   "to_color_array",
+   "to_float32_array",
+   "to_float64_array",
+   "to_int32_array",
+   "to_int64_array",
+   "to_vector2_array",
+   "to_vector3_array",
+   "to_vector4_array"
+  ],
+  "PackedColorArray": [
+   "append",
+   "append_array",
+   "bsearch",
+   "clear",
+   "count",
+   "duplicate",
+   "erase",
+   "fill",
+   "find",
+   "get",
+   "has",
+   "insert",
+   "is_empty",
+   "push_back",
+   "remove_at",
+   "resize",
+   "reverse",
+   "rfind",
+   "set",
+   "size",
+   "slice",
+   "sort",
+   "to_byte_array"
+  ],
+  "PackedFloat32Array": [
+   "append",
+   "append_array",
+   "bsearch",
+   "clear",
+   "count",
+   "duplicate",
+   "erase",
+   "fill",
+   "find",
+   "get",
+   "has",
+   "insert",
+   "is_empty",
+   "push_back",
+   "remove_at",
+   "resize",
+   "reverse",
+   "rfind",
+   "set",
+   "size",
+   "slice",
+   "sort",
+   "to_byte_array"
+  ],
+  "PackedFloat64Array": [
+   "append",
+   "append_array",
+   "bsearch",
+   "clear",
+   "count",
+   "duplicate",
+   "erase",
+   "fill",
+   "find",
+   "get",
+   "has",
+   "insert",
+   "is_empty",
+   "push_back",
+   "remove_at",
+   "resize",
+   "reverse",
+   "rfind",
+   "set",
+   "size",
+   "slice",
+   "sort",
+   "to_byte_array"
+  ],
+  "PackedInt32Array": [
+   "append",
+   "append_array",
+   "bsearch",
+   "clear",
+   "count",
+   "duplicate",
+   "erase",
+   "fill",
+   "find",
+   "get",
+   "has",
+   "insert",
+   "is_empty",
+   "push_back",
+   "remove_at",
+   "resize",
+   "reverse",
+   "rfind",
+   "set",
+   "size",
+   "slice",
+   "sort",
+   "to_byte_array"
+  ],
+  "PackedInt64Array": [
+   "append",
+   "append_array",
+   "bsearch",
+   "clear",
+   "count",
+   "duplicate",
+   "erase",
+   "fill",
+   "find",
+   "get",
+   "has",
+   "insert",
+   "is_empty",
+   "push_back",
+   "remove_at",
+   "resize",
+   "reverse",
+   "rfind",
+   "set",
+   "size",
+   "slice",
+   "sort",
+   "to_byte_array"
+  ],
+  "PackedStringArray": [
+   "append",
+   "append_array",
+   "bsearch",
+   "clear",
+   "count",
+   "duplicate",
+   "erase",
+   "fill",
+   "find",
+   "get",
+   "has",
+   "insert",
+   "is_empty",
+   "push_back",
+   "remove_at",
+   "resize",
+   "reverse",
+   "rfind",
+   "set",
+   "size",
+   "slice",
+   "sort",
+   "to_byte_array"
+  ],
+  "PackedVector2Array": [
+   "append",
+   "append_array",
+   "bsearch",
+   "clear",
+   "count",
+   "duplicate",
+   "erase",
+   "fill",
+   "find",
+   "get",
+   "has",
+   "insert",
+   "is_empty",
+   "push_back",
+   "remove_at",
+   "resize",
+   "reverse",
+   "rfind",
+   "set",
+   "size",
+   "slice",
+   "sort",
+   "to_byte_array"
+  ],
+  "PackedVector3Array": [
+   "append",
+   "append_array",
+   "bsearch",
+   "clear",
+   "count",
+   "duplicate",
+   "erase",
+   "fill",
+   "find",
+   "get",
+   "has",
+   "insert",
+   "is_empty",
+   "push_back",
+   "remove_at",
+   "resize",
+   "reverse",
+   "rfind",
+   "set",
+   "size",
+   "slice",
+   "sort",
+   "to_byte_array"
+  ],
+  "PackedVector4Array": [
+   "append",
+   "append_array",
+   "bsearch",
+   "clear",
+   "count",
+   "duplicate",
+   "erase",
+   "fill",
+   "find",
+   "get",
+   "has",
+   "insert",
+   "is_empty",
+   "push_back",
+   "remove_at",
+   "resize",
+   "reverse",
+   "rfind",
+   "set",
+   "size",
+   "slice",
+   "sort",
+   "to_byte_array"
+  ],
+  "Plane": [
+   "distance_to",
+   "get_center",
+   "has_point",
+   "intersect_3",
+   "intersects_ray",
+   "intersects_segment",
+   "is_equal_approx",
+   "is_finite",
+   "is_point_over",
+   "normalized",
+   "project"
+  ],
+  "Projection": [
+   "create_depth_correction",
+   "create_fit_aabb",
+   "create_for_hmd",
+   "create_frustum",
+   "create_frustum_aspect",
+   "create_light_atlas_rect",
+   "create_orthogonal",
+   "create_orthogonal_aspect",
+   "create_perspective",
+   "create_perspective_hmd",
+   "determinant",
+   "flipped_y",
+   "get_aspect",
+   "get_far_plane_half_extents",
+   "get_fov",
+   "get_fovy",
+   "get_lod_multiplier",
+   "get_pixels_per_meter",
+   "get_projection_plane",
+   "get_viewport_half_extents",
+   "get_z_far",
+   "get_z_near",
+   "inverse",
+   "is_orthogonal",
+   "jitter_offseted",
+   "perspective_znear_adjusted"
+  ],
+  "Quaternion": [
+   "angle_to",
+   "dot",
+   "exp",
+   "from_euler",
+   "get_angle",
+   "get_axis",
+   "get_euler",
+   "inverse",
+   "is_equal_approx",
+   "is_finite",
+   "is_normalized",
+   "length",
+   "length_squared",
+   "log",
+   "normalized",
+   "slerp",
+   "slerpni",
+   "spherical_cubic_interpolate",
+   "spherical_cubic_interpolate_in_time"
+  ],
+  "RID": [
+   "get_id",
+   "is_valid"
+  ],
+  "Rect2": [
+   "abs",
+   "encloses",
+   "expand",
+   "get_area",
+   "get_center",
+   "get_support",
+   "grow",
+   "grow_individual",
+   "grow_side",
+   "has_area",
+   "has_point",
+   "intersection",
+   "intersects",
+   "is_equal_approx",
+   "is_finite",
+   "merge"
+  ],
+  "Rect2i": [
+   "abs",
+   "encloses",
+   "expand",
+   "get_area",
+   "get_center",
+   "grow",
+   "grow_individual",
+   "grow_side",
+   "has_area",
+   "has_point",
+   "intersection",
+   "intersects",
+   "merge"
+  ],
+  "Signal": [
+   "connect",
+   "disconnect",
+   "emit",
+   "get_connections",
+   "get_name",
+   "get_object",
+   "get_object_id",
+   "has_connections",
+   "is_connected",
+   "is_null"
+  ],
+  "String": [
+   "begins_with",
+   "bigrams",
+   "bin_to_int",
+   "c_escape",
+   "c_unescape",
+   "capitalize",
+   "casecmp_to",
+   "chr",
+   "contains",
+   "containsn",
+   "count",
+   "countn",
+   "dedent",
+   "ends_with",
+   "erase",
+   "filecasecmp_to",
+   "filenocasecmp_to",
+   "find",
+   "findn",
+   "format",
+   "get_base_dir",
+   "get_basename",
+   "get_extension",
+   "get_file",
+   "get_slice",
+   "get_slice_count",
+   "get_slicec",
+   "hash",
+   "hex_decode",
+   "hex_to_int",
+   "humanize_size",
+   "indent",
+   "insert",
+   "is_absolute_path",
+   "is_empty",
+   "is_relative_path",
+   "is_subsequence_of",
+   "is_subsequence_ofn",
+   "is_valid_ascii_identifier",
+   "is_valid_filename",
+   "is_valid_float",
+   "is_valid_hex_number",
+   "is_valid_html_color",
+   "is_valid_identifier",
+   "is_valid_int",
+   "is_valid_ip_address",
+   "is_valid_unicode_identifier",
+   "join",
+   "json_escape",
+   "left",
+   "length",
+   "lpad",
+   "lstrip",
+   "match",
+   "matchn",
+   "md5_buffer",
+   "md5_text",
+   "naturalcasecmp_to",
+   "naturalnocasecmp_to",
+   "nocasecmp_to",
+   "num",
+   "num_int64",
+   "num_scientific",
+   "num_uint64",
+   "pad_decimals",
+   "pad_zeros",
+   "path_join",
+   "remove_char",
+   "remove_chars",
+   "repeat",
+   "replace",
+   "replace_char",
+   "replace_chars",
+   "replacen",
+   "reverse",
+   "rfind",
+   "rfindn",
+   "right",
+   "rpad",
+   "rsplit",
+   "rstrip",
+   "sha1_buffer",
+   "sha1_text",
+   "sha256_buffer",
+   "sha256_text",
+   "similarity",
+   "simplify_path",
+   "split",
+   "split_floats",
+   "strip_edges",
+   "strip_escapes",
+   "substr",
+   "to_ascii_buffer",
+   "to_camel_case",
+   "to_float",
+   "to_int",
+   "to_kebab_case",
+   "to_lower",
+   "to_multibyte_char_buffer",
+   "to_pascal_case",
+   "to_snake_case",
+   "to_upper",
+   "to_utf16_buffer",
+   "to_utf32_buffer",
+   "to_utf8_buffer",
+   "to_wchar_buffer",
+   "trim_prefix",
+   "trim_suffix",
+   "unicode_at",
+   "uri_decode",
+   "uri_encode",
+   "uri_file_decode",
+   "validate_filename",
+   "validate_node_name",
+   "xml_escape",
+   "xml_unescape"
+  ],
+  "StringName": [
+   "begins_with",
+   "bigrams",
+   "bin_to_int",
+   "c_escape",
+   "c_unescape",
+   "capitalize",
+   "casecmp_to",
+   "contains",
+   "containsn",
+   "count",
+   "countn",
+   "dedent",
+   "ends_with",
+   "erase",
+   "filecasecmp_to",
+   "filenocasecmp_to",
+   "find",
+   "findn",
+   "format",
+   "get_base_dir",
+   "get_basename",
+   "get_extension",
+   "get_file",
+   "get_slice",
+   "get_slice_count",
+   "get_slicec",
+   "hash",
+   "hex_decode",
+   "hex_to_int",
+   "indent",
+   "insert",
+   "is_absolute_path",
+   "is_empty",
+   "is_relative_path",
+   "is_subsequence_of",
+   "is_subsequence_ofn",
+   "is_valid_ascii_identifier",
+   "is_valid_filename",
+   "is_valid_float",
+   "is_valid_hex_number",
+   "is_valid_html_color",
+   "is_valid_identifier",
+   "is_valid_int",
+   "is_valid_ip_address",
+   "is_valid_unicode_identifier",
+   "join",
+   "json_escape",
+   "left",
+   "length",
+   "lpad",
+   "lstrip",
+   "match",
+   "matchn",
+   "md5_buffer",
+   "md5_text",
+   "naturalcasecmp_to",
+   "naturalnocasecmp_to",
+   "nocasecmp_to",
+   "pad_decimals",
+   "pad_zeros",
+   "path_join",
+   "remove_char",
+   "remove_chars",
+   "repeat",
+   "replace",
+   "replace_char",
+   "replace_chars",
+   "replacen",
+   "reverse",
+   "rfind",
+   "rfindn",
+   "right",
+   "rpad",
+   "rsplit",
+   "rstrip",
+   "sha1_buffer",
+   "sha1_text",
+   "sha256_buffer",
+   "sha256_text",
+   "similarity",
+   "simplify_path",
+   "split",
+   "split_floats",
+   "strip_edges",
+   "strip_escapes",
+   "substr",
+   "to_ascii_buffer",
+   "to_camel_case",
+   "to_float",
+   "to_int",
+   "to_kebab_case",
+   "to_lower",
+   "to_multibyte_char_buffer",
+   "to_pascal_case",
+   "to_snake_case",
+   "to_upper",
+   "to_utf16_buffer",
+   "to_utf32_buffer",
+   "to_utf8_buffer",
+   "to_wchar_buffer",
+   "trim_prefix",
+   "trim_suffix",
+   "unicode_at",
+   "uri_decode",
+   "uri_encode",
+   "uri_file_decode",
+   "validate_filename",
+   "validate_node_name",
+   "xml_escape",
+   "xml_unescape"
+  ],
+  "Transform2D": [
+   "affine_inverse",
+   "basis_xform",
+   "basis_xform_inv",
+   "determinant",
+   "get_origin",
+   "get_rotation",
+   "get_scale",
+   "get_skew",
+   "interpolate_with",
+   "inverse",
+   "is_conformal",
+   "is_equal_approx",
+   "is_finite",
+   "looking_at",
+   "orthonormalized",
+   "rotated",
+   "rotated_local",
+   "scaled",
+   "scaled_local",
+   "translated",
+   "translated_local"
+  ],
+  "Transform3D": [
+   "affine_inverse",
+   "interpolate_with",
+   "inverse",
+   "is_equal_approx",
+   "is_finite",
+   "looking_at",
+   "orthonormalized",
+   "rotated",
+   "rotated_local",
+   "scaled",
+   "scaled_local",
+   "translated",
+   "translated_local"
+  ],
+  "Vector2": [
+   "abs",
+   "angle",
+   "angle_to",
+   "angle_to_point",
+   "aspect",
+   "bezier_derivative",
+   "bezier_interpolate",
+   "bounce",
+   "ceil",
+   "clamp",
+   "clampf",
+   "cross",
+   "cubic_interpolate",
+   "cubic_interpolate_in_time",
+   "direction_to",
+   "distance_squared_to",
+   "distance_to",
+   "dot",
+   "floor",
+   "from_angle",
+   "is_equal_approx",
+   "is_finite",
+   "is_normalized",
+   "is_zero_approx",
+   "length",
+   "length_squared",
+   "lerp",
+   "limit_length",
+   "max",
+   "max_axis_index",
+   "maxf",
+   "min",
+   "min_axis_index",
+   "minf",
+   "move_toward",
+   "normalized",
+   "orthogonal",
+   "posmod",
+   "posmodv",
+   "project",
+   "reflect",
+   "rotated",
+   "round",
+   "sign",
+   "slerp",
+   "slide",
+   "snapped",
+   "snappedf"
+  ],
+  "Vector2i": [
+   "abs",
+   "aspect",
+   "clamp",
+   "clampi",
+   "distance_squared_to",
+   "distance_to",
+   "length",
+   "length_squared",
+   "max",
+   "max_axis_index",
+   "maxi",
+   "min",
+   "min_axis_index",
+   "mini",
+   "sign",
+   "snapped",
+   "snappedi"
+  ],
+  "Vector3": [
+   "abs",
+   "angle_to",
+   "bezier_derivative",
+   "bezier_interpolate",
+   "bounce",
+   "ceil",
+   "clamp",
+   "clampf",
+   "cross",
+   "cubic_interpolate",
+   "cubic_interpolate_in_time",
+   "direction_to",
+   "distance_squared_to",
+   "distance_to",
+   "dot",
+   "floor",
+   "inverse",
+   "is_equal_approx",
+   "is_finite",
+   "is_normalized",
+   "is_zero_approx",
+   "length",
+   "length_squared",
+   "lerp",
+   "limit_length",
+   "max",
+   "max_axis_index",
+   "maxf",
+   "min",
+   "min_axis_index",
+   "minf",
+   "move_toward",
+   "normalized",
+   "octahedron_decode",
+   "octahedron_encode",
+   "outer",
+   "posmod",
+   "posmodv",
+   "project",
+   "reflect",
+   "rotated",
+   "round",
+   "sign",
+   "signed_angle_to",
+   "slerp",
+   "slide",
+   "snapped",
+   "snappedf"
+  ],
+  "Vector3i": [
+   "abs",
+   "clamp",
+   "clampi",
+   "distance_squared_to",
+   "distance_to",
+   "length",
+   "length_squared",
+   "max",
+   "max_axis_index",
+   "maxi",
+   "min",
+   "min_axis_index",
+   "mini",
+   "sign",
+   "snapped",
+   "snappedi"
+  ],
+  "Vector4": [
+   "abs",
+   "ceil",
+   "clamp",
+   "clampf",
+   "cubic_interpolate",
+   "cubic_interpolate_in_time",
+   "direction_to",
+   "distance_squared_to",
+   "distance_to",
+   "dot",
+   "floor",
+   "inverse",
+   "is_equal_approx",
+   "is_finite",
+   "is_normalized",
+   "is_zero_approx",
+   "length",
+   "length_squared",
+   "lerp",
+   "max",
+   "max_axis_index",
+   "maxf",
+   "min",
+   "min_axis_index",
+   "minf",
+   "normalized",
+   "posmod",
+   "posmodv",
+   "round",
+   "sign",
+   "snapped",
+   "snappedf"
+  ],
+  "Vector4i": [
+   "abs",
+   "clamp",
+   "clampi",
+   "distance_squared_to",
+   "distance_to",
+   "length",
+   "length_squared",
+   "max",
+   "max_axis_index",
+   "maxi",
+   "min",
+   "min_axis_index",
+   "mini",
+   "sign",
+   "snapped",
+   "snappedi"
+  ],
+  "bool": [],
+  "float": [],
+  "int": []
+ },
+ "classes": {
+  "AESContext": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 0,
+   "signals": 0
+  },
+  "AStar2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 25,
+   "properties": 1,
+   "signals": 0
+  },
+  "AStar3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 25,
+   "properties": 1,
+   "signals": 0
+  },
+  "AStarGrid2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 33,
+   "properties": 9,
+   "signals": 0
+  },
+  "AcceptDialog": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 16,
+   "properties": 5,
+   "signals": 3
+  },
+  "AimModifier3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 1,
+   "signals": 0
+  },
+  "AnimatableBody2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "AnimatableBody3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "AnimatedSprite2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 27,
+   "properties": 10,
+   "signals": 5
+  },
+  "AnimatedSprite3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 19,
+   "properties": 6,
+   "signals": 5
+  },
+  "AnimatedTexture": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 14,
+   "properties": 5,
+   "signals": 0
+  },
+  "Animation": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 85,
+   "properties": 4,
+   "signals": 0
+  },
+  "AnimationLibrary": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 7,
+   "properties": 0,
+   "signals": 4
+  },
+  "AnimationMixer": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 40,
+   "properties": 10,
+   "signals": 7
+  },
+  "AnimationNode": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 17,
+   "properties": 2,
+   "signals": 3
+  },
+  "AnimationNodeAdd2": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AnimationNodeAdd3": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AnimationNodeAnimation": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 16,
+   "properties": 8,
+   "signals": 0
+  },
+  "AnimationNodeBlend2": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AnimationNodeBlend3": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AnimationNodeBlendSpace1D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 19,
+   "properties": 6,
+   "signals": 0
+  },
+  "AnimationNodeBlendSpace2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 27,
+   "properties": 9,
+   "signals": 1
+  },
+  "AnimationNodeBlendTree": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 1,
+   "signals": 1
+  },
+  "AnimationNodeExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "AnimationNodeOneShot": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 20,
+   "properties": 10,
+   "signals": 0
+  },
+  "AnimationNodeOutput": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AnimationNodeStateMachine": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 26,
+   "properties": 3,
+   "signals": 0
+  },
+  "AnimationNodeStateMachinePlayback": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 14,
+   "properties": 0,
+   "signals": 2
+  },
+  "AnimationNodeStateMachineTransition": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 18,
+   "properties": 9,
+   "signals": 1
+  },
+  "AnimationNodeSub2": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AnimationNodeSync": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "AnimationNodeTimeScale": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AnimationNodeTimeSeek": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "AnimationNodeTransition": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 13,
+   "properties": 4,
+   "signals": 0
+  },
+  "AnimationPlayer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 54,
+   "properties": 12,
+   "signals": 2
+  },
+  "AnimationRootNode": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AnimationTree": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 3,
+   "signals": 1
+  },
+  "Area2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 36,
+   "properties": 15,
+   "signals": 8
+  },
+  "Area3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 50,
+   "properties": 22,
+   "signals": 8
+  },
+  "ArrayMesh": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 26,
+   "properties": 3,
+   "signals": 0
+  },
+  "ArrayOccluder3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 2,
+   "signals": 0
+  },
+  "AspectRatioContainer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 4,
+   "signals": 0
+  },
+  "AtlasTexture": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 4,
+   "signals": 0
+  },
+  "AudioBusLayout": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioEffect": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioEffectAmplify": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "AudioEffectBandLimitFilter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioEffectBandPassFilter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioEffectCapture": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 9,
+   "properties": 1,
+   "signals": 0
+  },
+  "AudioEffectChorus": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 18,
+   "properties": 3,
+   "signals": 0
+  },
+  "AudioEffectCompressor": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 14,
+   "properties": 7,
+   "signals": 0
+  },
+  "AudioEffectDelay": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 26,
+   "properties": 13,
+   "signals": 0
+  },
+  "AudioEffectDistortion": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 5,
+   "signals": 0
+  },
+  "AudioEffectEQ": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioEffectEQ10": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioEffectEQ21": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioEffectEQ6": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioEffectFilter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 4,
+   "signals": 0
+  },
+  "AudioEffectHardLimiter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "AudioEffectHighPassFilter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioEffectHighShelfFilter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioEffectInstance": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioEffectLimiter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 4,
+   "signals": 0
+  },
+  "AudioEffectLowPassFilter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioEffectLowShelfFilter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioEffectNotchFilter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioEffectPanner": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "AudioEffectPhaser": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 5,
+   "signals": 0
+  },
+  "AudioEffectPitchShift": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "AudioEffectRecord": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 5,
+   "properties": 1,
+   "signals": 0
+  },
+  "AudioEffectReverb": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 16,
+   "properties": 8,
+   "signals": 0
+  },
+  "AudioEffectSpectrumAnalyzer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "AudioEffectSpectrumAnalyzerInstance": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioEffectStereoEnhance": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "AudioListener2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioListener3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 1,
+   "signals": 0
+  },
+  "AudioSample": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioSamplePlayback": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioServer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 57,
+   "properties": 4,
+   "signals": 2
+  },
+  "AudioStream": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 0,
+   "signals": 1
+  },
+  "AudioStreamGenerator": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "AudioStreamGeneratorPlayback": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 6,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioStreamInteractive": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 23,
+   "properties": 2,
+   "signals": 0
+  },
+  "AudioStreamMP3": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 14,
+   "properties": 6,
+   "signals": 0
+  },
+  "AudioStreamMicrophone": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioStreamOggVorbis": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 16,
+   "properties": 7,
+   "signals": 0
+  },
+  "AudioStreamPlayback": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 9,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioStreamPlaybackInteractive": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 3,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioStreamPlaybackOggVorbis": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioStreamPlaybackPlaylist": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioStreamPlaybackPolyphonic": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 5,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioStreamPlaybackResampled": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioStreamPlaybackSynchronized": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "AudioStreamPlayer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 28,
+   "properties": 11,
+   "signals": 1
+  },
+  "AudioStreamPlayer2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 34,
+   "properties": 14,
+   "signals": 1
+  },
+  "AudioStreamPlayer3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 50,
+   "properties": 22,
+   "signals": 1
+  },
+  "AudioStreamPlaylist": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 11,
+   "properties": 68,
+   "signals": 0
+  },
+  "AudioStreamPolyphonic": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "AudioStreamRandomizer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 17,
+   "properties": 5,
+   "signals": 0
+  },
+  "AudioStreamSynchronized": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 1,
+   "signals": 0
+  },
+  "AudioStreamWAV": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 19,
+   "properties": 8,
+   "signals": 0
+  },
+  "BackBufferCopy": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "BaseButton": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 23,
+   "properties": 10,
+   "signals": 4
+  },
+  "BaseMaterial3D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 154,
+   "properties": 131,
+   "signals": 0
+  },
+  "BitMap": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 13,
+   "properties": 1,
+   "signals": 0
+  },
+  "Bone2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 11,
+   "properties": 1,
+   "signals": 0
+  },
+  "BoneAttachment3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 5,
+   "signals": 0
+  },
+  "BoneConstraint3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 17,
+   "properties": 0,
+   "signals": 0
+  },
+  "BoneMap": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 5,
+   "properties": 1,
+   "signals": 2
+  },
+  "BoneTwistDisperser3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 34,
+   "properties": 2,
+   "signals": 0
+  },
+  "BoxContainer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 5,
+   "properties": 2,
+   "signals": 0
+  },
+  "BoxMesh": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 4,
+   "signals": 0
+  },
+  "BoxOccluder3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "BoxShape3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "Button": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 26,
+   "properties": 13,
+   "signals": 0
+  },
+  "ButtonGroup": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 1,
+   "signals": 1
+  },
+  "CCDIK3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "CPUParticles2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 77,
+   "properties": 69,
+   "signals": 1
+  },
+  "CPUParticles3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 90,
+   "properties": 77,
+   "signals": 1
+  },
+  "CSGBox3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "CSGCombiner3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "CSGCylinder3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 6,
+   "signals": 0
+  },
+  "CSGMesh3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "CSGPolygon3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 34,
+   "properties": 17,
+   "signals": 0
+  },
+  "CSGPrimitive3D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "CSGShape3D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 22,
+   "properties": 7,
+   "signals": 0
+  },
+  "CSGSphere3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 5,
+   "signals": 0
+  },
+  "CSGTorus3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 6,
+   "signals": 0
+  },
+  "CallbackTweener": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "Camera2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 52,
+   "properties": 28,
+   "signals": 0
+  },
+  "Camera3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 49,
+   "properties": 15,
+   "signals": 0
+  },
+  "CameraAttributes": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 5,
+   "signals": 0
+  },
+  "CameraAttributesPhysical": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 17,
+   "properties": 8,
+   "signals": 0
+  },
+  "CameraAttributesPractical": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 18,
+   "properties": 9,
+   "signals": 0
+  },
+  "CameraFeed": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 17,
+   "properties": 3,
+   "signals": 2
+  },
+  "CameraServer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 7,
+   "properties": 1,
+   "signals": 3
+  },
+  "CameraTexture": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "CanvasGroup": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "CanvasItem": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 91,
+   "properties": 15,
+   "signals": 4
+  },
+  "CanvasItemMaterial": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 6,
+   "signals": 0
+  },
+  "CanvasLayer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 22,
+   "properties": 9,
+   "signals": 1
+  },
+  "CanvasModulate": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "CanvasTexture": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 14,
+   "properties": 7,
+   "signals": 0
+  },
+  "CapsuleMesh": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 4,
+   "signals": 0
+  },
+  "CapsuleShape2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "CapsuleShape3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "CenterContainer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "ChainIK3D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 17,
+   "properties": 0,
+   "signals": 0
+  },
+  "CharFXTransform": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 26,
+   "properties": 13,
+   "signals": 0
+  },
+  "CharacterBody2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 48,
+   "properties": 15,
+   "signals": 0
+  },
+  "CharacterBody3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 49,
+   "properties": 15,
+   "signals": 0
+  },
+  "CheckBox": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "CheckButton": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "CircleShape2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "ClassDB": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 30,
+   "properties": 0,
+   "signals": 0
+  },
+  "CodeEdit": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 113,
+   "properties": 22,
+   "signals": 5
+  },
+  "CodeHighlighter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 28,
+   "properties": 7,
+   "signals": 0
+  },
+  "CollisionObject2D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 34,
+   "properties": 5,
+   "signals": 5
+  },
+  "CollisionObject3D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 32,
+   "properties": 6,
+   "signals": 3
+  },
+  "CollisionPolygon2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 5,
+   "signals": 0
+  },
+  "CollisionPolygon3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 6,
+   "signals": 0
+  },
+  "CollisionShape2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 5,
+   "signals": 0
+  },
+  "CollisionShape3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 4,
+   "signals": 0
+  },
+  "ColorPalette": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "ColorPicker": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 30,
+   "properties": 12,
+   "signals": 3
+  },
+  "ColorPickerButton": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 3,
+   "signals": 3
+  },
+  "ColorRect": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "Compositor": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "CompositorEffect": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 14,
+   "properties": 7,
+   "signals": 0
+  },
+  "CompressedCubemap": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "CompressedCubemapArray": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "CompressedTexture2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "CompressedTexture2DArray": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "CompressedTexture3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "CompressedTextureLayered": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "ConcavePolygonShape2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "ConcavePolygonShape3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "ConeTwistJoint3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 5,
+   "signals": 0
+  },
+  "ConfigFile": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 17,
+   "properties": 0,
+   "signals": 0
+  },
+  "ConfirmationDialog": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 1,
+   "signals": 0
+  },
+  "Container": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 2
+  },
+  "Control": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 155,
+   "properties": 52,
+   "signals": 9
+  },
+  "ConvertTransformModifier3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 20,
+   "properties": 1,
+   "signals": 0
+  },
+  "ConvexPolygonShape2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 1,
+   "signals": 0
+  },
+  "ConvexPolygonShape3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "CopyTransformModifier3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 28,
+   "properties": 1,
+   "signals": 0
+  },
+  "Crypto": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 9,
+   "properties": 0,
+   "signals": 0
+  },
+  "CryptoKey": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 5,
+   "properties": 0,
+   "signals": 0
+  },
+  "Cubemap": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "CubemapArray": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "Curve": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 32,
+   "properties": 6,
+   "signals": 2
+  },
+  "Curve2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 23,
+   "properties": 2,
+   "signals": 0
+  },
+  "Curve3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 32,
+   "properties": 4,
+   "signals": 0
+  },
+  "CurveTexture": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 5,
+   "properties": 3,
+   "signals": 0
+  },
+  "CurveXYZTexture": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 7,
+   "properties": 4,
+   "signals": 0
+  },
+  "CylinderMesh": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 14,
+   "properties": 7,
+   "signals": 0
+  },
+  "CylinderShape3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "DPITexture": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 11,
+   "properties": 3,
+   "signals": 0
+  },
+  "DTLSServer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "DampedSpringJoint2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 4,
+   "signals": 0
+  },
+  "Decal": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 24,
+   "properties": 15,
+   "signals": 0
+  },
+  "DirAccess": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 41,
+   "properties": 2,
+   "signals": 0
+  },
+  "DirectionalLight2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 2,
+   "signals": 0
+  },
+  "DirectionalLight3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 9,
+   "signals": 0
+  },
+  "DisplayServer": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 269,
+   "properties": 0,
+   "signals": 0
+  },
+  "ENetConnection": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 18,
+   "properties": 0,
+   "signals": 0
+  },
+  "ENetMultiplayerPeer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 7,
+   "properties": 1,
+   "signals": 0
+  },
+  "ENetPacketPeer": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 16,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorCommandPalette": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorContextMenuPlugin": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorDebuggerPlugin": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorDebuggerSession": {
+   "api": "editor",
+   "instantiable": false,
+   "methods": 8,
+   "properties": 0,
+   "signals": 4
+  },
+  "EditorDock": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 27,
+   "properties": 12,
+   "signals": 1
+  },
+  "EditorExportPlatform": {
+   "api": "editor",
+   "instantiable": false,
+   "methods": 27,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorExportPlatformAndroid": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorExportPlatformAppleEmbedded": {
+   "api": "editor",
+   "instantiable": false,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorExportPlatformExtension": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorExportPlatformIOS": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorExportPlatformLinuxBSD": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorExportPlatformMacOS": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorExportPlatformPC": {
+   "api": "editor",
+   "instantiable": false,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorExportPlatformVisionOS": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorExportPlatformWeb": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorExportPlatformWindows": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorExportPlugin": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 21,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorExportPreset": {
+   "api": "editor",
+   "instantiable": false,
+   "methods": 25,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorFeatureProfile": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 11,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorFileDialog": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 1,
+   "signals": 0
+  },
+  "EditorFileSystem": {
+   "api": "editor",
+   "instantiable": false,
+   "methods": 9,
+   "properties": 0,
+   "signals": 6
+  },
+  "EditorFileSystemDirectory": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 14,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorFileSystemImportFormatSupportQuery": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorImportPlugin": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorInspector": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 0,
+   "signals": 9
+  },
+  "EditorInspectorPlugin": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorInterface": {
+   "api": "editor",
+   "instantiable": false,
+   "methods": 70,
+   "properties": 2,
+   "signals": 0
+  },
+  "EditorNode3DGizmo": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 13,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorNode3DGizmoPlugin": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 5,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorPaths": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorPlugin": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 51,
+   "properties": 0,
+   "signals": 6
+  },
+  "EditorProperty": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 35,
+   "properties": 12,
+   "signals": 13
+  },
+  "EditorResourceConversionPlugin": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorResourcePicker": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 4,
+   "signals": 2
+  },
+  "EditorResourcePreview": {
+   "api": "editor",
+   "instantiable": false,
+   "methods": 5,
+   "properties": 0,
+   "signals": 1
+  },
+  "EditorResourcePreviewGenerator": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorResourceTooltipPlugin": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorSceneFormatImporter": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorSceneFormatImporterBlend": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorSceneFormatImporterFBX2GLTF": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorSceneFormatImporterGLTF": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorSceneFormatImporterUFBX": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorScenePostImport": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorScenePostImportPlugin": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorScript": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorScriptPicker": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "EditorSelection": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 0,
+   "signals": 1
+  },
+  "EditorSettings": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 22,
+   "properties": 0,
+   "signals": 1
+  },
+  "EditorSpinSlider": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 14,
+   "properties": 7,
+   "signals": 5
+  },
+  "EditorSyntaxHighlighter": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorToaster": {
+   "api": "editor",
+   "instantiable": false,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorTranslationParserPlugin": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "EditorUndoRedoManager": {
+   "api": "editor",
+   "instantiable": false,
+   "methods": 13,
+   "properties": 0,
+   "signals": 2
+  },
+  "EditorVCSInterface": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 0,
+   "signals": 0
+  },
+  "EncodedObjectAsID": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "Engine": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 41,
+   "properties": 7,
+   "signals": 0
+  },
+  "EngineDebugger": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 23,
+   "properties": 0,
+   "signals": 0
+  },
+  "EngineProfiler": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "Environment": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 188,
+   "properties": 93,
+   "signals": 0
+  },
+  "Expression": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 0,
+   "signals": 0
+  },
+  "ExternalTexture": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 1,
+   "signals": 0
+  },
+  "FABRIK3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "FBXDocument": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "FBXState": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "FastNoiseLite": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 42,
+   "properties": 21,
+   "signals": 0
+  },
+  "FileAccess": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 68,
+   "properties": 1,
+   "signals": 0
+  },
+  "FileDialog": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 50,
+   "properties": 22,
+   "signals": 4
+  },
+  "FileSystemDock": {
+   "api": "editor",
+   "instantiable": false,
+   "methods": 3,
+   "properties": 0,
+   "signals": 10
+  },
+  "FlowContainer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 9,
+   "properties": 4,
+   "signals": 0
+  },
+  "FogMaterial": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 6,
+   "signals": 0
+  },
+  "FogVolume": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "FoldableContainer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 20,
+   "properties": 8,
+   "signals": 1
+  },
+  "FoldableGroup": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 1,
+   "signals": 1
+  },
+  "Font": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 34,
+   "properties": 1,
+   "signals": 0
+  },
+  "FontFile": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 106,
+   "properties": 22,
+   "signals": 0
+  },
+  "FontVariation": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 14,
+   "properties": 11,
+   "signals": 0
+  },
+  "FramebufferCacheRD": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "GDExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "GDExtensionManager": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 6,
+   "properties": 0,
+   "signals": 3
+  },
+  "GDScript": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "GDScriptSyntaxHighlighter": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "GLTFAccessor": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 32,
+   "properties": 15,
+   "signals": 0
+  },
+  "GLTFAnimation": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 2,
+   "signals": 0
+  },
+  "GLTFBufferView": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 15,
+   "properties": 6,
+   "signals": 0
+  },
+  "GLTFCamera": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 14,
+   "properties": 5,
+   "signals": 0
+  },
+  "GLTFDocument": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 23,
+   "properties": 6,
+   "signals": 0
+  },
+  "GLTFDocumentExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "GLTFDocumentExtensionConvertImporterMesh": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "GLTFLight": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 18,
+   "properties": 6,
+   "signals": 0
+  },
+  "GLTFMesh": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 4,
+   "signals": 0
+  },
+  "GLTFNode": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 32,
+   "properties": 14,
+   "signals": 0
+  },
+  "GLTFObjectModelProperty": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 18,
+   "properties": 6,
+   "signals": 0
+  },
+  "GLTFPhysicsBody": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 20,
+   "properties": 8,
+   "signals": 0
+  },
+  "GLTFPhysicsShape": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 20,
+   "properties": 7,
+   "signals": 0
+  },
+  "GLTFSkeleton": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 11,
+   "properties": 4,
+   "signals": 0
+  },
+  "GLTFSkin": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 20,
+   "properties": 10,
+   "signals": 0
+  },
+  "GLTFSpecGloss": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 5,
+   "signals": 0
+  },
+  "GLTFState": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 71,
+   "properties": 31,
+   "signals": 0
+  },
+  "GLTFTexture": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "GLTFTextureSampler": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 4,
+   "signals": 0
+  },
+  "GPUParticles2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 57,
+   "properties": 26,
+   "signals": 1
+  },
+  "GPUParticles3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 59,
+   "properties": 30,
+   "signals": 1
+  },
+  "GPUParticlesAttractor3D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 8,
+   "properties": 4,
+   "signals": 0
+  },
+  "GPUParticlesAttractorBox3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "GPUParticlesAttractorSphere3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "GPUParticlesAttractorVectorField3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "GPUParticlesCollision3D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "GPUParticlesCollisionBox3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "GPUParticlesCollisionHeightField3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 5,
+   "signals": 0
+  },
+  "GPUParticlesCollisionSDF3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 5,
+   "signals": 0
+  },
+  "GPUParticlesCollisionSphere3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "Generic6DOFJoint3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 0,
+   "signals": 0
+  },
+  "Geometry2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 24,
+   "properties": 0,
+   "signals": 0
+  },
+  "Geometry3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 15,
+   "properties": 0,
+   "signals": 0
+  },
+  "GeometryInstance3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 34,
+   "properties": 16,
+   "signals": 0
+  },
+  "GodotInstance": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 7,
+   "properties": 0,
+   "signals": 0
+  },
+  "Gradient": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 17,
+   "properties": 4,
+   "signals": 0
+  },
+  "GradientTexture1D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 5,
+   "properties": 3,
+   "signals": 0
+  },
+  "GradientTexture2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 14,
+   "properties": 8,
+   "signals": 0
+  },
+  "GraphEdit": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 75,
+   "properties": 25,
+   "signals": 19
+  },
+  "GraphElement": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 6,
+   "signals": 8
+  },
+  "GraphFrame": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 13,
+   "properties": 6,
+   "signals": 1
+  },
+  "GraphNode": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 42,
+   "properties": 3,
+   "signals": 2
+  },
+  "GridContainer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "GridMap": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 47,
+   "properties": 12,
+   "signals": 2
+  },
+  "GridMapEditorPlugin": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 0,
+   "signals": 0
+  },
+  "GrooveJoint2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "HBoxContainer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "HFlowContainer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "HMACContext": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 0,
+   "signals": 0
+  },
+  "HScrollBar": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "HSeparator": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "HSlider": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "HSplitContainer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "HTTPClient": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 22,
+   "properties": 3,
+   "signals": 0
+  },
+  "HTTPRequest": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 23,
+   "properties": 7,
+   "signals": 1
+  },
+  "HashingContext": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 0,
+   "signals": 0
+  },
+  "HeightMapShape3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 9,
+   "properties": 3,
+   "signals": 0
+  },
+  "HingeJoint3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 0,
+   "signals": 0
+  },
+  "IKModifier3D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 6,
+   "properties": 1,
+   "signals": 0
+  },
+  "IP": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 10,
+   "properties": 0,
+   "signals": 0
+  },
+  "Image": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 76,
+   "properties": 1,
+   "signals": 0
+  },
+  "ImageFormatLoader": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "ImageFormatLoaderExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "ImageTexture": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 5,
+   "properties": 1,
+   "signals": 0
+  },
+  "ImageTexture3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "ImageTextureLayered": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "ImmediateMesh": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 0,
+   "signals": 0
+  },
+  "ImporterMesh": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 24,
+   "properties": 0,
+   "signals": 0
+  },
+  "ImporterMeshInstance3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 20,
+   "properties": 10,
+   "signals": 0
+  },
+  "Input": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 58,
+   "properties": 4,
+   "signals": 1
+  },
+  "InputEvent": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 15,
+   "properties": 1,
+   "signals": 0
+  },
+  "InputEventAction": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 7,
+   "properties": 4,
+   "signals": 0
+  },
+  "InputEventFromWindow": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "InputEventGesture": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "InputEventJoypadButton": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 5,
+   "properties": 3,
+   "signals": 0
+  },
+  "InputEventJoypadMotion": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "InputEventKey": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 19,
+   "properties": 7,
+   "signals": 0
+  },
+  "InputEventMIDI": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 16,
+   "properties": 8,
+   "signals": 0
+  },
+  "InputEventMagnifyGesture": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "InputEventMouse": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "InputEventMouseButton": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 5,
+   "signals": 0
+  },
+  "InputEventMouseMotion": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 14,
+   "properties": 7,
+   "signals": 0
+  },
+  "InputEventPanGesture": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "InputEventScreenDrag": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 18,
+   "properties": 9,
+   "signals": 0
+  },
+  "InputEventScreenTouch": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 5,
+   "signals": 0
+  },
+  "InputEventShortcut": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "InputEventWithModifiers": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 12,
+   "properties": 5,
+   "signals": 0
+  },
+  "InputMap": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 14,
+   "properties": 0,
+   "signals": 0
+  },
+  "InstancePlaceholder": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 3,
+   "properties": 0,
+   "signals": 0
+  },
+  "IntervalTweener": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "ItemList": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 84,
+   "properties": 18,
+   "signals": 5
+  },
+  "IterateIK3D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 22,
+   "properties": 5,
+   "signals": 0
+  },
+  "JNISingleton": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "JSON": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 1,
+   "signals": 0
+  },
+  "JSONRPC": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 7,
+   "properties": 0,
+   "signals": 0
+  },
+  "JacobianIK3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "JavaClass": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 0,
+   "signals": 0
+  },
+  "JavaClassWrapper": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "JavaObject": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "JavaScriptBridge": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 10,
+   "properties": 0,
+   "signals": 1
+  },
+  "JavaScriptObject": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "Joint2D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 9,
+   "properties": 4,
+   "signals": 0
+  },
+  "Joint3D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 9,
+   "properties": 4,
+   "signals": 0
+  },
+  "JointLimitation3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "JointLimitationCone3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "KinematicCollision2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 13,
+   "properties": 0,
+   "signals": 0
+  },
+  "KinematicCollision3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 14,
+   "properties": 0,
+   "signals": 0
+  },
+  "Label": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 49,
+   "properties": 22,
+   "signals": 0
+  },
+  "Label3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 61,
+   "properties": 33,
+   "signals": 0
+  },
+  "LabelSettings": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 40,
+   "properties": 12,
+   "signals": 0
+  },
+  "Light2D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 32,
+   "properties": 15,
+   "signals": 0
+  },
+  "Light3D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 31,
+   "properties": 27,
+   "signals": 0
+  },
+  "LightOccluder2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "LightmapGI": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 44,
+   "properties": 22,
+   "signals": 0
+  },
+  "LightmapGIData": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 7,
+   "signals": 0
+  },
+  "LightmapProbe": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "Lightmapper": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "LightmapperRD": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "LimitAngularVelocityModifier3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 16,
+   "properties": 4,
+   "signals": 0
+  },
+  "Line2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 34,
+   "properties": 14,
+   "signals": 0
+  },
+  "LineEdit": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 97,
+   "properties": 36,
+   "signals": 4
+  },
+  "LinkButton": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 18,
+   "properties": 9,
+   "signals": 0
+  },
+  "Logger": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "LookAtModifier3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 63,
+   "properties": 30,
+   "signals": 0
+  },
+  "MainLoop": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 1
+  },
+  "MarginContainer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "Marker2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "Marker3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "Marshalls": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 0,
+   "signals": 0
+  },
+  "Material": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 2,
+   "signals": 0
+  },
+  "MenuBar": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 24,
+   "properties": 6,
+   "signals": 0
+  },
+  "MenuButton": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 7,
+   "properties": 2,
+   "signals": 1
+  },
+  "Mesh": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 14,
+   "properties": 1,
+   "signals": 0
+  },
+  "MeshConvexDecompositionSettings": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 26,
+   "properties": 13,
+   "signals": 0
+  },
+  "MeshDataTool": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 38,
+   "properties": 0,
+   "signals": 0
+  },
+  "MeshInstance2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 1
+  },
+  "MeshInstance3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 21,
+   "properties": 3,
+   "signals": 0
+  },
+  "MeshLibrary": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 24,
+   "properties": 0,
+   "signals": 0
+  },
+  "MeshTexture": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "MethodTweener": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 0,
+   "signals": 0
+  },
+  "MissingNode": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 4,
+   "signals": 0
+  },
+  "MissingResource": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "MobileVRInterface": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 20,
+   "properties": 10,
+   "signals": 0
+  },
+  "ModifierBoneTarget3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "MovieWriter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "MultiMesh": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 30,
+   "properties": 13,
+   "signals": 0
+  },
+  "MultiMeshInstance2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 1
+  },
+  "MultiMeshInstance3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "MultiplayerAPI": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 14,
+   "properties": 1,
+   "signals": 5
+  },
+  "MultiplayerAPIExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "MultiplayerPeer": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 17,
+   "properties": 3,
+   "signals": 2
+  },
+  "MultiplayerPeerExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "MultiplayerSpawner": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 11,
+   "properties": 3,
+   "signals": 2
+  },
+  "MultiplayerSynchronizer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 17,
+   "properties": 6,
+   "signals": 3
+  },
+  "Mutex": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 0,
+   "signals": 0
+  },
+  "NativeMenu": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 68,
+   "properties": 0,
+   "signals": 0
+  },
+  "NavigationAgent2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 80,
+   "properties": 30,
+   "signals": 6
+  },
+  "NavigationAgent3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 86,
+   "properties": 33,
+   "signals": 6
+  },
+  "NavigationLink2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 23,
+   "properties": 7,
+   "signals": 0
+  },
+  "NavigationLink3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 23,
+   "properties": 7,
+   "signals": 0
+  },
+  "NavigationMesh": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 58,
+   "properties": 26,
+   "signals": 0
+  },
+  "NavigationMeshGenerator": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 0,
+   "signals": 0
+  },
+  "NavigationMeshSourceGeometryData2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 16,
+   "properties": 3,
+   "signals": 0
+  },
+  "NavigationMeshSourceGeometryData3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 16,
+   "properties": 3,
+   "signals": 0
+  },
+  "NavigationObstacle2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 19,
+   "properties": 7,
+   "signals": 0
+  },
+  "NavigationObstacle3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 23,
+   "properties": 9,
+   "signals": 0
+  },
+  "NavigationPathQueryParameters2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 30,
+   "properties": 15,
+   "signals": 0
+  },
+  "NavigationPathQueryParameters3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 30,
+   "properties": 15,
+   "signals": 0
+  },
+  "NavigationPathQueryResult2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 11,
+   "properties": 5,
+   "signals": 0
+  },
+  "NavigationPathQueryResult3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 11,
+   "properties": 5,
+   "signals": 0
+  },
+  "NavigationPolygon": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 38,
+   "properties": 13,
+   "signals": 0
+  },
+  "NavigationRegion2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 21,
+   "properties": 6,
+   "signals": 2
+  },
+  "NavigationRegion3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 21,
+   "properties": 6,
+   "signals": 2
+  },
+  "NavigationServer2D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 137,
+   "properties": 0,
+   "signals": 3
+  },
+  "NavigationServer2DManager": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "NavigationServer3D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 154,
+   "properties": 0,
+   "signals": 3
+  },
+  "NavigationServer3DManager": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "NinePatchRect": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 9,
+   "signals": 1
+  },
+  "Node": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 121,
+   "properties": 14,
+   "signals": 11
+  },
+  "Node2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 33,
+   "properties": 12,
+   "signals": 0
+  },
+  "Node3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 71,
+   "properties": 17,
+   "signals": 1
+  },
+  "Node3DGizmo": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "Noise": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 9,
+   "properties": 0,
+   "signals": 0
+  },
+  "NoiseTexture2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 22,
+   "properties": 12,
+   "signals": 0
+  },
+  "NoiseTexture3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 15,
+   "properties": 9,
+   "signals": 0
+  },
+  "ORMMaterial3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "OS": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 83,
+   "properties": 3,
+   "signals": 0
+  },
+  "Object": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 49,
+   "properties": 0,
+   "signals": 2
+  },
+  "Occluder3D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "OccluderInstance3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 3,
+   "signals": 0
+  },
+  "OccluderPolygon2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "OfflineMultiplayerPeer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "OggPacketSequence": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 7,
+   "properties": 3,
+   "signals": 0
+  },
+  "OggPacketSequencePlayback": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "OmniLight3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 3,
+   "signals": 0
+  },
+  "OpenXRAPIExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 45,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRAction": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "OpenXRActionBindingModifier": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRActionMap": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 15,
+   "properties": 2,
+   "signals": 0
+  },
+  "OpenXRActionSet": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 9,
+   "properties": 3,
+   "signals": 0
+  },
+  "OpenXRAnalogThresholdModifier": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 4,
+   "signals": 0
+  },
+  "OpenXRAnchorTracker": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 1,
+   "signals": 1
+  },
+  "OpenXRAndroidThreadSettingsExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRBindingModifier": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRBindingModifierEditor": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 1
+  },
+  "OpenXRCompositionLayer": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 39,
+   "properties": 18,
+   "signals": 0
+  },
+  "OpenXRCompositionLayerCylinder": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 4,
+   "signals": 0
+  },
+  "OpenXRCompositionLayerEquirect": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 5,
+   "signals": 0
+  },
+  "OpenXRCompositionLayerQuad": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "OpenXRDpadBindingModifier": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 18,
+   "properties": 9,
+   "signals": 0
+  },
+  "OpenXRExtensionWrapper": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRExtensionWrapperExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRFrameSynthesisExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 2,
+   "signals": 0
+  },
+  "OpenXRFutureExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRFutureResult": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 5,
+   "properties": 0,
+   "signals": 1
+  },
+  "OpenXRHand": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 5,
+   "signals": 0
+  },
+  "OpenXRHapticBase": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRHapticVibration": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "OpenXRIPBinding": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 14,
+   "properties": 4,
+   "signals": 0
+  },
+  "OpenXRIPBindingModifier": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRInteractionProfile": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 3,
+   "signals": 0
+  },
+  "OpenXRInteractionProfileEditor": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRInteractionProfileEditorBase": {
+   "api": "editor",
+   "instantiable": false,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRInteractionProfileMetadata": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 5,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRInterface": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 32,
+   "properties": 6,
+   "signals": 11
+  },
+  "OpenXRMarkerTracker": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 3,
+   "signals": 0
+  },
+  "OpenXRPlaneTracker": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 11,
+   "properties": 3,
+   "signals": 1
+  },
+  "OpenXRRenderModel": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 1,
+   "signals": 1
+  },
+  "OpenXRRenderModelExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 13,
+   "properties": 0,
+   "signals": 3
+  },
+  "OpenXRRenderModelManager": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 2
+  },
+  "OpenXRSpatialAnchorCapability": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRSpatialCapabilityConfigurationAnchor": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRSpatialCapabilityConfigurationAprilTag": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 1,
+   "signals": 0
+  },
+  "OpenXRSpatialCapabilityConfigurationAruco": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 1,
+   "signals": 0
+  },
+  "OpenXRSpatialCapabilityConfigurationBaseHeader": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRSpatialCapabilityConfigurationMicroQrCode": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRSpatialCapabilityConfigurationPlaneTracking": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRSpatialCapabilityConfigurationQrCode": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRSpatialComponentAnchorList": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRSpatialComponentBounded2DList": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRSpatialComponentBounded3DList": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRSpatialComponentData": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRSpatialComponentMarkerList": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRSpatialComponentMesh2DList": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRSpatialComponentMesh3DList": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRSpatialComponentParentList": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRSpatialComponentPersistenceList": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRSpatialComponentPlaneAlignmentList": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRSpatialComponentPlaneSemanticLabelList": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRSpatialComponentPolygon2DList": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRSpatialContextPersistenceConfig": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRSpatialEntityExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 25,
+   "properties": 0,
+   "signals": 1
+  },
+  "OpenXRSpatialEntityTracker": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 1
+  },
+  "OpenXRSpatialMarkerTrackingCapability": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRSpatialPlaneTrackingCapability": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRSpatialQueryResultData": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 0,
+   "signals": 0
+  },
+  "OpenXRStructureBase": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 1,
+   "signals": 0
+  },
+  "OpenXRVisibilityMask": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "OptimizedTranslation": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "OptionButton": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 36,
+   "properties": 4,
+   "signals": 2
+  },
+  "PCKPacker": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 0,
+   "signals": 0
+  },
+  "PackedDataContainer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "PackedDataContainerRef": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "PackedScene": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 0,
+   "signals": 0
+  },
+  "PacketPeer": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 8,
+   "properties": 1,
+   "signals": 0
+  },
+  "PacketPeerDTLS": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 0,
+   "signals": 0
+  },
+  "PacketPeerExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "PacketPeerStream": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "PacketPeerUDP": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 13,
+   "properties": 0,
+   "signals": 0
+  },
+  "Panel": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "PanelContainer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "PanoramaSkyMaterial": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "Parallax2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 20,
+   "properties": 10,
+   "signals": 0
+  },
+  "ParallaxBackground": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 6,
+   "signals": 0
+  },
+  "ParallaxLayer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "ParticleProcessMaterial": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 96,
+   "properties": 113,
+   "signals": 1
+  },
+  "Path2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "Path3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 2
+  },
+  "PathFollow2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 14,
+   "properties": 7,
+   "signals": 0
+  },
+  "PathFollow3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 19,
+   "properties": 9,
+   "signals": 0
+  },
+  "Performance": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 0,
+   "signals": 0
+  },
+  "PhysicalBone2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 5,
+   "signals": 0
+  },
+  "PhysicalBone3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 37,
+   "properties": 16,
+   "signals": 0
+  },
+  "PhysicalBoneSimulator3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 5,
+   "properties": 0,
+   "signals": 0
+  },
+  "PhysicalSkyMaterial": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 22,
+   "properties": 11,
+   "signals": 0
+  },
+  "PhysicsBody2D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 6,
+   "properties": 0,
+   "signals": 0
+  },
+  "PhysicsBody3D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 8,
+   "properties": 6,
+   "signals": 0
+  },
+  "PhysicsDirectBodyState2D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 48,
+   "properties": 14,
+   "signals": 0
+  },
+  "PhysicsDirectBodyState2DExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "PhysicsDirectBodyState3D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 50,
+   "properties": 16,
+   "signals": 0
+  },
+  "PhysicsDirectBodyState3DExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "PhysicsDirectSpaceState2D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 6,
+   "properties": 0,
+   "signals": 0
+  },
+  "PhysicsDirectSpaceState2DExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "PhysicsDirectSpaceState3D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 6,
+   "properties": 0,
+   "signals": 0
+  },
+  "PhysicsDirectSpaceState3DExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "PhysicsMaterial": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 4,
+   "signals": 0
+  },
+  "PhysicsPointQueryParameters2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 6,
+   "signals": 0
+  },
+  "PhysicsPointQueryParameters3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 5,
+   "signals": 0
+  },
+  "PhysicsRayQueryParameters2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 15,
+   "properties": 7,
+   "signals": 0
+  },
+  "PhysicsRayQueryParameters3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 17,
+   "properties": 8,
+   "signals": 0
+  },
+  "PhysicsServer2D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 119,
+   "properties": 0,
+   "signals": 0
+  },
+  "PhysicsServer2DExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "PhysicsServer2DManager": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "PhysicsServer3D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 175,
+   "properties": 0,
+   "signals": 0
+  },
+  "PhysicsServer3DExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "PhysicsServer3DManager": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "PhysicsServer3DRenderingServerHandler": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 0,
+   "signals": 0
+  },
+  "PhysicsShapeQueryParameters2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 18,
+   "properties": 9,
+   "signals": 0
+  },
+  "PhysicsShapeQueryParameters3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 18,
+   "properties": 9,
+   "signals": 0
+  },
+  "PhysicsTestMotionParameters2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 14,
+   "properties": 7,
+   "signals": 0
+  },
+  "PhysicsTestMotionParameters3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 16,
+   "properties": 8,
+   "signals": 0
+  },
+  "PhysicsTestMotionResult2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 13,
+   "properties": 0,
+   "signals": 0
+  },
+  "PhysicsTestMotionResult3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 14,
+   "properties": 0,
+   "signals": 0
+  },
+  "PinJoint2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 6,
+   "signals": 0
+  },
+  "PinJoint3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "PlaceholderCubemap": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "PlaceholderCubemapArray": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "PlaceholderMaterial": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "PlaceholderMesh": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 1,
+   "signals": 0
+  },
+  "PlaceholderTexture2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 1,
+   "signals": 0
+  },
+  "PlaceholderTexture2DArray": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "PlaceholderTexture3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "PlaceholderTextureLayered": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 3,
+   "properties": 2,
+   "signals": 0
+  },
+  "PlaneMesh": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 5,
+   "signals": 0
+  },
+  "PointLight2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 4,
+   "signals": 0
+  },
+  "PointMesh": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "Polygon2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 38,
+   "properties": 16,
+   "signals": 0
+  },
+  "PolygonOccluder3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "PolygonPathFinder": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 1,
+   "signals": 0
+  },
+  "Popup": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 1
+  },
+  "PopupMenu": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 93,
+   "properties": 10,
+   "signals": 4
+  },
+  "PopupPanel": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "PortableCompressedTexture2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 2,
+   "signals": 0
+  },
+  "PrimitiveMesh": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 5,
+   "signals": 0
+  },
+  "PrismMesh": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 5,
+   "signals": 0
+  },
+  "ProceduralSkyMaterial": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 28,
+   "properties": 14,
+   "signals": 0
+  },
+  "ProgressBar": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 4,
+   "signals": 0
+  },
+  "ProjectSettings": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 21,
+   "properties": 0,
+   "signals": 1
+  },
+  "PropertyTweener": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 7,
+   "properties": 0,
+   "signals": 0
+  },
+  "QuadMesh": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "QuadOccluder3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "RDAttachmentFormat": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "RDFramebufferPass": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 5,
+   "signals": 0
+  },
+  "RDPipelineColorBlendState": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 4,
+   "signals": 0
+  },
+  "RDPipelineColorBlendStateAttachment": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 23,
+   "properties": 11,
+   "signals": 0
+  },
+  "RDPipelineDepthStencilState": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 42,
+   "properties": 21,
+   "signals": 0
+  },
+  "RDPipelineMultisampleState": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 6,
+   "signals": 0
+  },
+  "RDPipelineRasterizationState": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 22,
+   "properties": 11,
+   "signals": 0
+  },
+  "RDPipelineSpecializationConstant": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "RDSamplerState": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 30,
+   "properties": 15,
+   "signals": 0
+  },
+  "RDShaderFile": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 5,
+   "properties": 1,
+   "signals": 0
+  },
+  "RDShaderSPIRV": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 10,
+   "signals": 0
+  },
+  "RDShaderSource": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 6,
+   "signals": 0
+  },
+  "RDTextureFormat": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 24,
+   "properties": 11,
+   "signals": 0
+  },
+  "RDTextureView": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 5,
+   "signals": 0
+  },
+  "RDUniform": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 7,
+   "properties": 2,
+   "signals": 0
+  },
+  "RDVertexAttribute": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 6,
+   "signals": 0
+  },
+  "RandomNumberGenerator": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 11,
+   "properties": 2,
+   "signals": 0
+  },
+  "Range": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 23,
+   "properties": 10,
+   "signals": 2
+  },
+  "RayCast2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 28,
+   "properties": 7,
+   "signals": 0
+  },
+  "RayCast3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 35,
+   "properties": 10,
+   "signals": 0
+  },
+  "RectangleShape2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "RefCounted": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 0,
+   "signals": 0
+  },
+  "ReferenceRect": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "ReflectionProbe": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 30,
+   "properties": 15,
+   "signals": 0
+  },
+  "RegEx": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 0,
+   "signals": 0
+  },
+  "RegExMatch": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 7,
+   "properties": 3,
+   "signals": 0
+  },
+  "RemoteTransform2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 11,
+   "properties": 5,
+   "signals": 0
+  },
+  "RemoteTransform3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 11,
+   "properties": 5,
+   "signals": 0
+  },
+  "RenderData": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 4,
+   "properties": 0,
+   "signals": 0
+  },
+  "RenderDataExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "RenderDataRD": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "RenderSceneBuffers": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "RenderSceneBuffersConfiguration": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 20,
+   "properties": 10,
+   "signals": 0
+  },
+  "RenderSceneBuffersExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "RenderSceneBuffersRD": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 27,
+   "properties": 0,
+   "signals": 0
+  },
+  "RenderSceneData": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 6,
+   "properties": 0,
+   "signals": 0
+  },
+  "RenderSceneDataExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "RenderSceneDataRD": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "RenderingDevice": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 118,
+   "properties": 0,
+   "signals": 0
+  },
+  "RenderingServer": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 526,
+   "properties": 1,
+   "signals": 2
+  },
+  "Resource": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 21,
+   "properties": 4,
+   "signals": 2
+  },
+  "ResourceFormatLoader": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "ResourceFormatSaver": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "ResourceImporter": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "ResourceImporterBMFont": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "ResourceImporterBitMap": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "ResourceImporterCSVTranslation": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "ResourceImporterDynamicFont": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "ResourceImporterImage": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "ResourceImporterImageFont": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "ResourceImporterLayeredTexture": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "ResourceImporterMP3": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "ResourceImporterOBJ": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "ResourceImporterOggVorbis": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "ResourceImporterSVG": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "ResourceImporterScene": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "ResourceImporterShaderFile": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "ResourceImporterTexture": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "ResourceImporterTextureAtlas": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "ResourceImporterWAV": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "ResourceLoader": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 14,
+   "properties": 0,
+   "signals": 0
+  },
+  "ResourcePreloader": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 1,
+   "signals": 0
+  },
+  "ResourceSaver": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 0,
+   "signals": 0
+  },
+  "ResourceUID": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 12,
+   "properties": 0,
+   "signals": 0
+  },
+  "RetargetModifier3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 3,
+   "signals": 0
+  },
+  "RibbonTrailMesh": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 6,
+   "signals": 0
+  },
+  "RichTextEffect": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "RichTextLabel": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 138,
+   "properties": 30,
+   "signals": 4
+  },
+  "RigidBody2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 58,
+   "properties": 23,
+   "signals": 5
+  },
+  "RigidBody3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 59,
+   "properties": 23,
+   "signals": 5
+  },
+  "RootMotionView": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 5,
+   "signals": 0
+  },
+  "SceneMultiplayer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 22,
+   "properties": 8,
+   "signals": 3
+  },
+  "SceneReplicationConfig": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 13,
+   "properties": 0,
+   "signals": 0
+  },
+  "SceneState": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 23,
+   "properties": 0,
+   "signals": 0
+  },
+  "SceneTree": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 47,
+   "properties": 11,
+   "signals": 9
+  },
+  "SceneTreeTimer": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 2,
+   "properties": 1,
+   "signals": 1
+  },
+  "Script": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 18,
+   "properties": 1,
+   "signals": 0
+  },
+  "ScriptBacktrace": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 16,
+   "properties": 0,
+   "signals": 0
+  },
+  "ScriptCreateDialog": {
+   "api": "editor",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 1
+  },
+  "ScriptEditor": {
+   "api": "editor",
+   "instantiable": false,
+   "methods": 12,
+   "properties": 0,
+   "signals": 2
+  },
+  "ScriptEditorBase": {
+   "api": "editor",
+   "instantiable": false,
+   "methods": 2,
+   "properties": 0,
+   "signals": 10
+  },
+  "ScriptExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "ScriptLanguage": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "ScriptLanguageExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "ScrollBar": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 2,
+   "properties": 1,
+   "signals": 1
+  },
+  "ScrollContainer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 25,
+   "properties": 11,
+   "signals": 2
+  },
+  "SegmentShape2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "Semaphore": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 0,
+   "signals": 0
+  },
+  "SeparationRayShape2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "SeparationRayShape3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "Separator": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "Shader": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 7,
+   "properties": 1,
+   "signals": 0
+  },
+  "ShaderGlobalsOverride": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "ShaderInclude": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "ShaderIncludeDB": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 0,
+   "signals": 0
+  },
+  "ShaderMaterial": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 1,
+   "signals": 0
+  },
+  "Shape2D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 8,
+   "properties": 1,
+   "signals": 0
+  },
+  "Shape3D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 5,
+   "properties": 2,
+   "signals": 0
+  },
+  "ShapeCast2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 36,
+   "properties": 10,
+   "signals": 0
+  },
+  "ShapeCast3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 39,
+   "properties": 11,
+   "signals": 0
+  },
+  "Shortcut": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 5,
+   "properties": 1,
+   "signals": 0
+  },
+  "Skeleton2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 0,
+   "signals": 1
+  },
+  "Skeleton3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 56,
+   "properties": 4,
+   "signals": 6
+  },
+  "SkeletonIK3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 24,
+   "properties": 10,
+   "signals": 0
+  },
+  "SkeletonModification2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 2,
+   "signals": 0
+  },
+  "SkeletonModification2DCCDIK": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 20,
+   "properties": 3,
+   "signals": 0
+  },
+  "SkeletonModification2DFABRIK": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 2,
+   "signals": 0
+  },
+  "SkeletonModification2DJiggle": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 34,
+   "properties": 7,
+   "signals": 0
+  },
+  "SkeletonModification2DLookAt": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 16,
+   "properties": 3,
+   "signals": 0
+  },
+  "SkeletonModification2DPhysicalBones": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 7,
+   "properties": 1,
+   "signals": 0
+  },
+  "SkeletonModification2DStackHolder": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "SkeletonModification2DTwoBoneIK": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 16,
+   "properties": 4,
+   "signals": 0
+  },
+  "SkeletonModificationStack2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 15,
+   "properties": 3,
+   "signals": 0
+  },
+  "SkeletonModifier3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 5,
+   "properties": 2,
+   "signals": 1
+  },
+  "SkeletonProfile": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 29,
+   "properties": 4,
+   "signals": 1
+  },
+  "SkeletonProfileHumanoid": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "Skin": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 11,
+   "properties": 0,
+   "signals": 0
+  },
+  "SkinReference": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "Sky": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "Slider": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 10,
+   "properties": 5,
+   "signals": 2
+  },
+  "SliderJoint3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "SocketServer": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 4,
+   "properties": 0,
+   "signals": 0
+  },
+  "SoftBody3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 39,
+   "properties": 12,
+   "signals": 0
+  },
+  "SphereMesh": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 5,
+   "signals": 0
+  },
+  "SphereOccluder3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "SphereShape3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "SpinBox": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 18,
+   "properties": 8,
+   "signals": 0
+  },
+  "SplineIK3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 1,
+   "signals": 0
+  },
+  "SplitContainer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 25,
+   "properties": 11,
+   "signals": 3
+  },
+  "SpotLight3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 4,
+   "signals": 0
+  },
+  "SpringArm3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 4,
+   "signals": 0
+  },
+  "SpringBoneCollision3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 9,
+   "properties": 4,
+   "signals": 0
+  },
+  "SpringBoneCollisionCapsule3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 4,
+   "signals": 0
+  },
+  "SpringBoneCollisionPlane3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "SpringBoneCollisionSphere3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "SpringBoneSimulator3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 83,
+   "properties": 3,
+   "signals": 0
+  },
+  "Sprite2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 26,
+   "properties": 12,
+   "signals": 2
+  },
+  "Sprite3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 14,
+   "properties": 7,
+   "signals": 2
+  },
+  "SpriteBase3D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 34,
+   "properties": 20,
+   "signals": 0
+  },
+  "SpriteFrames": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 18,
+   "properties": 1,
+   "signals": 0
+  },
+  "StandardMaterial3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "StaticBody2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "StaticBody3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "StatusIndicator": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 9,
+   "properties": 4,
+   "signals": 1
+  },
+  "StreamPeer": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 35,
+   "properties": 1,
+   "signals": 0
+  },
+  "StreamPeerBuffer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 1,
+   "signals": 0
+  },
+  "StreamPeerExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "StreamPeerGZIP": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 0,
+   "signals": 0
+  },
+  "StreamPeerSocket": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 3,
+   "properties": 0,
+   "signals": 0
+  },
+  "StreamPeerTCP": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 0,
+   "signals": 0
+  },
+  "StreamPeerTLS": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 0,
+   "signals": 0
+  },
+  "StreamPeerUDS": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 0,
+   "signals": 0
+  },
+  "StyleBox": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 9,
+   "properties": 4,
+   "signals": 0
+  },
+  "StyleBoxEmpty": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "StyleBoxFlat": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 32,
+   "properties": 23,
+   "signals": 0
+  },
+  "StyleBoxLine": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 5,
+   "signals": 0
+  },
+  "StyleBoxTexture": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 18,
+   "properties": 14,
+   "signals": 0
+  },
+  "SubViewport": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 5,
+   "signals": 0
+  },
+  "SubViewportContainer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "SubtweenTweener": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "SurfaceTool": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 33,
+   "properties": 0,
+   "signals": 0
+  },
+  "SyntaxHighlighter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 0,
+   "signals": 0
+  },
+  "SystemFont": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 32,
+   "properties": 17,
+   "signals": 0
+  },
+  "TCPServer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 0,
+   "signals": 0
+  },
+  "TLSOptions": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 9,
+   "properties": 0,
+   "signals": 0
+  },
+  "TabBar": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 60,
+   "properties": 14,
+   "signals": 8
+  },
+  "TabContainer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 51,
+   "properties": 12,
+   "signals": 7
+  },
+  "TextEdit": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 248,
+   "properties": 47,
+   "signals": 7
+  },
+  "TextLine": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 39,
+   "properties": 9,
+   "signals": 0
+  },
+  "TextMesh": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 36,
+   "properties": 18,
+   "signals": 0
+  },
+  "TextParagraph": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 62,
+   "properties": 13,
+   "signals": 0
+  },
+  "TextServer": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 236,
+   "properties": 0,
+   "signals": 0
+  },
+  "TextServerAdvanced": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "TextServerDummy": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "TextServerExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "TextServerManager": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 0,
+   "signals": 2
+  },
+  "Texture": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "Texture2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 9,
+   "properties": 0,
+   "signals": 0
+  },
+  "Texture2DArray": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "Texture2DArrayRD": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "Texture2DRD": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "Texture3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 7,
+   "properties": 0,
+   "signals": 0
+  },
+  "Texture3DRD": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "TextureButton": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 20,
+   "properties": 10,
+   "signals": 0
+  },
+  "TextureCubemapArrayRD": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "TextureCubemapRD": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "TextureLayered": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 7,
+   "properties": 0,
+   "signals": 0
+  },
+  "TextureLayeredRD": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "TextureProgressBar": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 26,
+   "properties": 16,
+   "signals": 0
+  },
+  "TextureRect": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 5,
+   "signals": 0
+  },
+  "Theme": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 69,
+   "properties": 3,
+   "signals": 0
+  },
+  "ThemeDB": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 5,
+   "signals": 1
+  },
+  "Thread": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 7,
+   "properties": 0,
+   "signals": 0
+  },
+  "TileData": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 54,
+   "properties": 11,
+   "signals": 1
+  },
+  "TileMap": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 61,
+   "properties": 5,
+   "signals": 1
+  },
+  "TileMapLayer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 55,
+   "properties": 13,
+   "signals": 1
+  },
+  "TileMapPattern": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 0,
+   "signals": 0
+  },
+  "TileSet": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 89,
+   "properties": 5,
+   "signals": 0
+  },
+  "TileSetAtlasSource": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 41,
+   "properties": 5,
+   "signals": 0
+  },
+  "TileSetScenesCollectionSource": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 11,
+   "properties": 0,
+   "signals": 0
+  },
+  "TileSetSource": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 6,
+   "properties": 0,
+   "signals": 0
+  },
+  "Time": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 21,
+   "properties": 0,
+   "signals": 0
+  },
+  "Timer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 16,
+   "properties": 7,
+   "signals": 1
+  },
+  "TorusMesh": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 4,
+   "signals": 0
+  },
+  "TouchScreenButton": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 19,
+   "properties": 9,
+   "signals": 2
+  },
+  "Translation": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 3,
+   "signals": 0
+  },
+  "TranslationDomain": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 33,
+   "properties": 10,
+   "signals": 0
+  },
+  "TranslationServer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 34,
+   "properties": 1,
+   "signals": 0
+  },
+  "Tree": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 71,
+   "properties": 16,
+   "signals": 15
+  },
+  "TreeItem": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 121,
+   "properties": 4,
+   "signals": 0
+  },
+  "TriangleMesh": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 0,
+   "signals": 0
+  },
+  "TubeTrailMesh": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 16,
+   "properties": 8,
+   "signals": 0
+  },
+  "Tween": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 26,
+   "properties": 0,
+   "signals": 3
+  },
+  "Tweener": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 0,
+   "properties": 0,
+   "signals": 1
+  },
+  "TwoBoneIK3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 28,
+   "properties": 1,
+   "signals": 0
+  },
+  "UDPServer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 9,
+   "properties": 1,
+   "signals": 0
+  },
+  "UDSServer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "UPNP": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 17,
+   "properties": 3,
+   "signals": 0
+  },
+  "UPNPDevice": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 16,
+   "properties": 6,
+   "signals": 0
+  },
+  "UndoRedo": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 23,
+   "properties": 1,
+   "signals": 1
+  },
+  "UniformSetCacheRD": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "VBoxContainer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VFlowContainer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VScrollBar": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VSeparator": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VSlider": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VSplitContainer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VehicleBody3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "VehicleWheel3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 34,
+   "properties": 14,
+   "signals": 0
+  },
+  "VideoStream": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VideoStreamPlayback": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "VideoStreamPlayer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 30,
+   "properties": 12,
+   "signals": 1
+  },
+  "VideoStreamTheora": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "Viewport": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 130,
+   "properties": 50,
+   "signals": 2
+  },
+  "ViewportTexture": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisibleOnScreenEnabler2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "VisibleOnScreenEnabler3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "VisibleOnScreenNotifier2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 5,
+   "properties": 2,
+   "signals": 2
+  },
+  "VisibleOnScreenNotifier3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 2
+  },
+  "VisualInstance3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 3,
+   "signals": 0
+  },
+  "VisualShader": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 22,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNode": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 11,
+   "properties": 4,
+   "signals": 0
+  },
+  "VisualShaderNodeBillboard": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "VisualShaderNodeBooleanConstant": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeBooleanParameter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "VisualShaderNodeClamp": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeColorConstant": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeColorFunc": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeColorOp": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeColorParameter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "VisualShaderNodeComment": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeCompare": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "VisualShaderNodeConstant": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeCubemap": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "VisualShaderNodeCubemapParameter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeCurveTexture": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeCurveXYZTexture": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeCustom": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 2,
+   "signals": 0
+  },
+  "VisualShaderNodeDerivativeFunc": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "VisualShaderNodeDeterminant": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeDistanceFade": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeDotProduct": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeExpression": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeFaceForward": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeFloatConstant": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeFloatFunc": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeFloatOp": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeFloatParameter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 6,
+   "signals": 0
+  },
+  "VisualShaderNodeFrame": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 5,
+   "signals": 0
+  },
+  "VisualShaderNodeFresnel": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeGlobalExpression": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeGroupBase": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 21,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeIf": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeInput": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 3,
+   "properties": 1,
+   "signals": 1
+  },
+  "VisualShaderNodeIntConstant": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeIntFunc": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeIntOp": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeIntParameter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 14,
+   "properties": 7,
+   "signals": 0
+  },
+  "VisualShaderNodeIs": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeLinearSceneDepth": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeMix": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeMultiplyAdd": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeOuterProduct": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeOutput": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeParameter": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "VisualShaderNodeParameterRef": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 2,
+   "signals": 0
+  },
+  "VisualShaderNodeParticleAccelerator": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeParticleBoxEmitter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeParticleConeVelocity": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeParticleEmit": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeParticleEmitter": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeParticleMeshEmitter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "VisualShaderNodeParticleMultiplyByAxisAngle": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeParticleOutput": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeParticleRandomness": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeParticleRingEmitter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeParticleSphereEmitter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeProximityFade": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeRandomRange": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeRemap": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeReroute": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeResizableBase": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeRotationByAxis": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeSDFRaymarch": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeSDFToScreenUV": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeSample3D": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeScreenNormalWorldSpace": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeScreenUVToSDF": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeSmoothStep": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeStep": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeSwitch": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeTexture": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "VisualShaderNodeTexture2DArray": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeTexture2DArrayParameter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeTexture2DParameter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeTexture3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeTexture3DParameter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeTextureParameter": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 10,
+   "properties": 5,
+   "signals": 0
+  },
+  "VisualShaderNodeTextureParameterTriplanar": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeTextureSDF": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeTextureSDFNormal": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeTransformCompose": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeTransformConstant": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeTransformDecompose": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeTransformFunc": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeTransformOp": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeTransformParameter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "VisualShaderNodeTransformVecMult": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeUIntConstant": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeUIntFunc": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeUIntOp": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeUIntParameter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "VisualShaderNodeUVFunc": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeUVPolarCoord": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeVarying": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "VisualShaderNodeVaryingGetter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeVaryingSetter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeVec2Constant": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeVec2Parameter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "VisualShaderNodeVec3Constant": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeVec3Parameter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "VisualShaderNodeVec4Constant": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 2,
+   "signals": 0
+  },
+  "VisualShaderNodeVec4Parameter": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "VisualShaderNodeVectorBase": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeVectorCompose": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeVectorDecompose": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeVectorDistance": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeVectorFunc": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeVectorLen": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeVectorOp": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "VisualShaderNodeVectorRefract": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VisualShaderNodeWorldPositionFromDepth": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "VoxelGI": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 4,
+   "signals": 0
+  },
+  "VoxelGIData": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 21,
+   "properties": 7,
+   "signals": 0
+  },
+  "WeakRef": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 1,
+   "properties": 0,
+   "signals": 0
+  },
+  "WebRTCDataChannel": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 14,
+   "properties": 1,
+   "signals": 0
+  },
+  "WebRTCDataChannelExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "WebRTCMultiplayerPeer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 0,
+   "signals": 0
+  },
+  "WebRTCPeerConnection": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 12,
+   "properties": 0,
+   "signals": 3
+  },
+  "WebRTCPeerConnectionExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "WebSocketMultiplayerPeer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 17,
+   "properties": 6,
+   "signals": 0
+  },
+  "WebSocketPeer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 28,
+   "properties": 6,
+   "signals": 0
+  },
+  "WebXRInterface": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 18,
+   "properties": 7,
+   "signals": 13
+  },
+  "Window": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 128,
+   "properties": 40,
+   "signals": 15
+  },
+  "WorkerThreadPool": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 9,
+   "properties": 0,
+   "signals": 0
+  },
+  "World2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 4,
+   "signals": 0
+  },
+  "World3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 7,
+   "signals": 0
+  },
+  "WorldBoundaryShape2D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "WorldBoundaryShape3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 1,
+   "signals": 0
+  },
+  "WorldEnvironment": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "X509Certificate": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 0,
+   "signals": 0
+  },
+  "XMLParser": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 17,
+   "properties": 0,
+   "signals": 0
+  },
+  "XRAnchor3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 2,
+   "properties": 0,
+   "signals": 0
+  },
+  "XRBodyModifier3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "XRBodyTracker": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 8,
+   "properties": 2,
+   "signals": 0
+  },
+  "XRCamera3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "XRController3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 5,
+   "properties": 0,
+   "signals": 5
+  },
+  "XRControllerTracker": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 0,
+   "properties": 0,
+   "signals": 0
+  },
+  "XRFaceModifier3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "XRFaceTracker": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 1,
+   "signals": 0
+  },
+  "XRHandModifier3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "XRHandTracker": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 14,
+   "properties": 2,
+   "signals": 0
+  },
+  "XRInterface": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 28,
+   "properties": 4,
+   "signals": 1
+  },
+  "XRInterfaceExtension": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 5,
+   "properties": 0,
+   "signals": 0
+  },
+  "XRNode3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 3,
+   "signals": 1
+  },
+  "XROrigin3D": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 4,
+   "properties": 2,
+   "signals": 0
+  },
+  "XRPose": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 13,
+   "properties": 6,
+   "signals": 0
+  },
+  "XRPositionalTracker": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 10,
+   "properties": 2,
+   "signals": 7
+  },
+  "XRServer": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 22,
+   "properties": 4,
+   "signals": 6
+  },
+  "XRTracker": {
+   "api": "core",
+   "instantiable": false,
+   "methods": 6,
+   "properties": 3,
+   "signals": 0
+  },
+  "XRVRS": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 7,
+   "properties": 3,
+   "signals": 0
+  },
+  "ZIPPacker": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 7,
+   "properties": 1,
+   "signals": 0
+  },
+  "ZIPReader": {
+   "api": "core",
+   "instantiable": true,
+   "methods": 6,
+   "properties": 0,
+   "signals": 0
+  }
+ },
+ "editor_classes": [
+  "ResourceImporterOggVorbis",
+  "OpenXRBindingModifierEditor",
+  "OpenXRInteractionProfileEditor",
+  "OpenXRInteractionProfileEditorBase",
+  "ResourceImporterMP3",
+  "GridMapEditorPlugin",
+  "EditorSceneFormatImporterBlend",
+  "EditorSceneFormatImporterGLTF",
+  "GDScriptSyntaxHighlighter",
+  "EditorSceneFormatImporterFBX2GLTF",
+  "EditorSceneFormatImporterUFBX",
+  "ResourceImporterWAV",
+  "ResourceImporterTextureAtlas",
+  "ResourceImporterTexture",
+  "ResourceImporterShaderFile",
+  "ResourceImporterScene",
+  "ResourceImporterOBJ",
+  "ResourceImporterLayeredTexture",
+  "ResourceImporterSVG",
+  "ResourceImporterImageFont",
+  "ResourceImporterImage",
+  "ResourceImporterDynamicFont",
+  "ResourceImporterCSVTranslation",
+  "ResourceImporterBMFont",
+  "ResourceImporterBitMap",
+  "EditorDebuggerPlugin",
+  "EditorScenePostImport",
+  "EditorFileSystemImportFormatSupportQuery",
+  "FileSystemDock",
+  "EditorContextMenuPlugin",
+  "EditorScriptPicker",
+  "EditorResourcePicker",
+  "EditorSpinSlider",
+  "EditorFeatureProfile",
+  "EditorInspectorPlugin",
+  "EditorInspector",
+  "EditorSceneFormatImporter",
+  "EditorResourceConversionPlugin",
+  "EditorExportPlatformWindows",
+  "EditorExportPlatformWeb",
+  "EditorExportPlatformVisionOS",
+  "EditorExportPlatformMacOS",
+  "EditorExportPlatformLinuxBSD",
+  "EditorExportPlatformIOS",
+  "EditorExportPlatformAndroid",
+  "EditorExportPreset",
+  "EditorExportPlatformExtension",
+  "EditorExportPlatformAppleEmbedded",
+  "EditorExportPlatformPC",
+  "EditorExportPlugin",
+  "EditorSyntaxHighlighter",
+  "ScriptEditorBase",
+  "ScriptEditor",
+  "EditorVCSInterface",
+  "EditorFileSystemDirectory",
+  "EditorFileSystem",
+  "EditorResourceTooltipPlugin",
+  "EditorResourcePreviewGenerator",
+  "EditorResourcePreview",
+  "EditorToaster",
+  "EditorSettings",
+  "EditorSelection",
+  "EditorDock",
+  "EditorScript",
+  "EditorPlugin",
+  "EditorTranslationParserPlugin",
+  "EditorPaths",
+  "ScriptCreateDialog",
+  "EditorUndoRedoManager",
+  "EditorScenePostImportPlugin",
+  "EditorNode3DGizmoPlugin",
+  "EditorNode3DGizmo",
+  "EditorInterface",
+  "EditorImportPlugin",
+  "EditorFileDialog",
+  "EditorDebuggerSession",
+  "EditorCommandPalette",
+  "EditorProperty",
+  "EditorExportPlatform"
+ ],
+ "header": {
+  "precision": "single",
+  "version_build": "official",
+  "version_full_name": "Godot Engine v4.6.stable.official",
+  "version_major": 4,
+  "version_minor": 6,
+  "version_patch": 0,
+  "version_status": "stable"
+ },
+ "property_method_clash": [],
+ "renamed": [
+  "PropertyTweener.from -> from_",
+  "Tween.is_valid -> is_valid_",
+  "RegEx.is_valid -> is_valid_"
+ ],
+ "skipped_methods": {
+  "GDExtensionManager.load_extension_from_function": "native pointer type const GDExtensionInitializationFunction*",
+  "OpenXRAPIExtension.set_custom_play_space": "native pointer type const void*",
+  "OpenXRAPIExtension.transform_from_pose": "native pointer type const void*"
+ },
+ "virtual_methods": 1413
+}
