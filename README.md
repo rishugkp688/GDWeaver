@@ -1,6 +1,6 @@
-# godot_sdk 0.2 (M1)
+# GDWeaver 0.2 (M1)
 
-Python authoring and automation for **native Godot 4.6 projects**. You write Python; what
+GDWeaver is Python authoring and automation for **native Godot 4.6 projects**. You write Python; what
 lands on disk is ordinary `.tscn`, `.tres`, `.gd` and `project.godot` that the stock editor
 opens and the stock binary runs. Generated games have no dependency on the SDK, and
 Godot remains the source of truth.
