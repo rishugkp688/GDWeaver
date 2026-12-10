@@ -119,3 +119,7 @@ These cases are covered by VB-01…VB-07 and the extra scenarios in `tests/test_
     GODOT_BIN=... .venv/bin/python -m pytest -q
 
 Every engine test runs the real Godot binary. See TEST_RESULTS.md.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
