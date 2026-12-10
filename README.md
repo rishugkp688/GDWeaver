@@ -1,15 +1,63 @@
-# GDWeaver 0.2 (M1)
+# GDWeaver
 
-GDWeaver is Python authoring and automation for **native Godot 4.6 projects**. You write Python; what
-lands on disk is ordinary `.tscn`, `.tres`, `.gd` and `project.godot` that the stock editor
-opens and the stock binary runs. Generated games have no dependency on the SDK, and
-Godot remains the source of truth.
+**Build real Godot 4.6 projects from Python, then throw the Python away.**
+
+GDWeaver is a `bpy`-style authoring and automation layer for Godot. A Python script creates
+and edits scenes, nodes, resources, materials, scripts and project settings, and drives
+play-tests of the result. What ends up on disk is an ordinary Godot project (`.tscn`, `.tres`,
+`.gd`, `project.godot`) that the stock editor opens and the stock binary runs, with no
+dependency on this package.
+
+> Status: **0.2 (M1)**: Godot 4.6, Linux, 186 tests passing against the real engine.
+> See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) before relying on it.
+
+## Why this exists
+
+Godot projects are normally built by hand in the editor. That is hard to script, hard to
+review, and hard to regenerate. GDWeaver lets you treat a Godot project as **build output**:
+
+- **Procedural and generated content.** Levels from ASCII maps, data tables or algorithms,
+  baked into real scenes instead of being built at runtime.
+- **Repeatable pipelines.** Regenerate a project, or part of one, from source with one command.
+- **Automated testing.** Open a project, play it frame by frame, press inputs, and assert on
+  game state from `pytest`.
+- **Tooling and agents.** A typed, verified API that a script or coding agent can drive
+  safely, without hand-writing `.tscn` text.
+
+The goal is a simple contract: *Python creates a playable Godot game, and that game opens
+and runs in an unmodified Godot editor without this library.* The two benchmark games below
+are built and checked that way in the test suite.
+
+## What it is not
+
+- **Not Python at game runtime.** Gameplay logic stays in GDScript. Python authors the
+  project and tests it; it does not ship inside the game.
+- **Not a scene-file writer.** GDWeaver never writes `.tscn` or `.tres` text by hand. Godot
+  itself builds, saves and reloads every file, so Godot stays the source of truth.
+- **Not an engine fork or plugin.** There is no GDExtension, custom build or MCP server. It
+  drives the official editor binary through a small GDScript bridge.
+- **Not a live editor remote (yet).** Sessions run headless; no GUI editor is attached.
+
+## How it works
+
+```
+your_script.py ──JSON-RPC over 127.0.0.1──▶ godot --headless --script bridge.gd
+   (godot_sdk)                                  (stock Godot 4.6 editor binary)
+                                                        │
+                                                        ▼
+                                          my_game/  .tscn  .tres  .gd  project.godot
+```
+
+The Python classes (`gd.Node3D`, `gd.BoxMesh`, … all 944 runtime classes) are generated from
+Godot's own `extension_api.json`, with `.pyi` stubs for IDEs and mypy. Every save is
+reloaded and compared with what you authored; on any difference the old file is restored.
 
 **This is a trusted local development tool.** The bridge listens on 127.0.0.1 only and uses
 a fresh token per session, passed through the environment. Godot runs with your user
 privileges, and anything the client sends runs with full engine access.
 
-Other documents:
+## Documents
+
 - [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md): what is partial, unsupported or design-only.
 - [TEST_RESULTS.md](TEST_RESULTS.md): exact commands and results.
 - [BINDING_COVERAGE.md](BINDING_COVERAGE.md): what the generated bindings cover.
@@ -17,10 +65,12 @@ Other documents:
 - [CHANGELOG.md](CHANGELOG.md): what changed.
 - [HANDOFF.md](HANDOFF.md): the M0 handoff, kept for its setup and check commands.
 
+> The project is called GDWeaver; the Python package is still imported as `godot_sdk`.
+
 ## Install
 
     python -m venv .venv && .venv/bin/pip install -e '.[dev]'
-    export GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64     # 4.6+ editor binary
+    export GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64     # Godot 4.6 editor binary (other versions untested)
 
 ## Quickstart (`examples/quickstart.py`, run by the test suite)
 
