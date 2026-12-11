@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased: 0.4 coverage and correctness
+
+### Added
+- Usage ledger (`godot_sdk.ledger`). With `GODOT_SDK_LEDGER=<dir>`, every committed batch
+  records each `new`/`call`/`call_static`/`get`/`set` against the class that declares the member,
+  with its outcome (ok, warned, failed). Operations after a failure and batches with an unknown
+  outcome are not recorded; script members are counted separately as unresolved. Each Python
+  process writes `ledger-<pid>.json`.
+- `python -m godot_sdk.verify --report-only [--ledger <dir>]` merges a ledger run and rewrites
+  the report without running the engine.
+  BINDING_COVERAGE.md gains a measured "Exercised through the bridge" section in place of the
+  hand-written list of classes whose methods the tests call, and
+  `bindings/<tag>.coverage.json.gz` holds one record per generated method and property.
+- `tests/test_ledger.py` (6 tests).
+
+### Fixed
+- `project.IP` and `project.NavigationServer2D` came back as plain `Object` proxies, so none of
+  their generated methods could be called: Godot's instances are of classes ClassDB does not
+  expose (`IPUnix`, `GodotNavigationServer2D`). Singletons now always get their own proxy class.
+  The first ledger run found it (`get_maps` was recorded on Object).
+
 ## Unreleased: ARCANE ASCENT platformer example
 
 ### Added

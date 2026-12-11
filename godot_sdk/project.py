@@ -164,7 +164,15 @@ class Project:
         from . import bindings
         if name in bindings.metadata()["singletons"]:
             if name not in self._singletons:
-                self._singletons[name] = self.session.singleton(name)
+                obj = self.session.singleton(name)
+                cls = get_class(name)
+                if not isinstance(obj, cls):
+                    # Some singletons are instances of an engine class that ClassDB does not
+                    # expose (IP is IPUnix, NavigationServer2D is GodotNavigationServer2D), so
+                    # the handle arrives as a plain Object. Give it the singleton's class so its
+                    # generated methods resolve. Generated classes add no slots: safe to swap.
+                    obj.__class__ = cls
+                self._singletons[name] = obj
             return self._singletons[name]
         raise AttributeError(f"Project has no attribute '{name}'")
 

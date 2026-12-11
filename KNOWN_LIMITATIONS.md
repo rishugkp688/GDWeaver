@@ -118,8 +118,10 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
 ## Generated bindings
 
 - **Partial verification.** All 944 runtime classes are name-checked against ClassDB, and
-  791 of 807 instantiable classes are created with every property read. Only the methods used
-  by the tests, examples and benchmark have been called. The rest are name-verified only. See
+  791 of 807 instantiable classes are created with every property read. Measured by the usage
+  ledger, the test suite invokes 127 of the 14,462 generated methods from Python (0.9%) and sets
+  322 of 3,973 writable properties; the rest are name-verified only. Invoked is not the same as
+  behaviour-checked. See
   BINDING_COVERAGE.md for the 16 classes that fail and why; all of these are expected by the engine.
 - **3 methods are unsupported** because they take native pointers.
 - **Typing:** the `.pyi` stubs type-check cleanly with mypy, and a deliberately wrong user

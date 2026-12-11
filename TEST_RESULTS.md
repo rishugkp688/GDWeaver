@@ -1,4 +1,4 @@
-# Test results (0.3.0.dev0)
+# Test results (0.4 in progress)
 
 ## Environment
 
@@ -10,7 +10,14 @@
 
     GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64 .venv/bin/python -m pytest -v -rs
 
-**273 passed, 0 skipped, 0 failed** in 397 s (2026-12-11, with `GODOT_SDK_VISUAL_TESTS=1`), after
+**279 passed, 0 skipped, 0 failed** in 399 s (2026-12-12, with `GODOT_SDK_VISUAL_TESTS=1` and
+`GODOT_SDK_LEDGER` set), after adding the usage ledger, `tests/test_ledger.py` (6 tests) and the
+singleton proxy fix. Before those changes the same tree gave 271 passed and 2 skipped (the two
+visual tests, without `GODOT_SDK_VISUAL_TESTS`). That ledger run is the source of the
+"Exercised through the bridge" numbers in BINDING_COVERAGE.md: 127 of 14,462 generated methods
+invoked from Python, 322 of 3,973 writable properties set, 104 of 835 instantiable classes created.
+
+The run before: **273 passed, 0 skipped, 0 failed** in 397 s (2026-12-11, with `GODOT_SDK_VISUAL_TESTS=1`), after
 adding the ARCANE ASCENT example and its 9 tests; no SDK code changed. The previous full run:
 **264 passed, 0 skipped, 0 failed** in 491 s, with `GODOT_SDK_VISUAL_TESTS=1` on a machine with
 a display (Wayland), after the 0.3 changes (protocol 3, MultiMesh redirection, geometry helpers,

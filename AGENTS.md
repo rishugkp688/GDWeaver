@@ -30,6 +30,9 @@
   1. Run `python -m godot_sdk.generate --godot $GODOT_BIN`.
   2. Run `python -m godot_sdk.verify` to rewrite BINDING_COVERAGE.md.
   3. Run `pytest tests/test_bindings.py`, which includes the mypy stub check.
+- Coverage numbers in BINDING_COVERAGE.md come from a ledger run (see docs/testing.md,
+  "Measuring which engine API the tests exercise"). Do not write invocation counts by hand,
+  and do not call an invoked method "verified": invocation is not checked behaviour.
 - If you change the bridge, check that it compiles:
   `godot --headless --path <proj> --check-only --script res://.godot_sdk/bridge.gd` (see HANDOFF.md).
 - Engine assumptions belong in tests, not comments. When an experiment disproves one, write

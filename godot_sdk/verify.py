@@ -16,6 +16,7 @@ the report and the verification results.
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import os
 import sys
@@ -23,7 +24,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import bindings
+from . import bindings, ledger
 from .errors import BatchError, EngineLost, ProtocolError
 from .project import create_project
 from .runtime import launch
@@ -172,7 +173,23 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--godot", default=os.environ.get("GODOT_BIN"))
     ap.add_argument("--tag", default=bindings.DEFAULT)
     ap.add_argument("--only", nargs="*")
+    ap.add_argument("--report-only", action="store_true",
+                    help="rewrite BINDING_COVERAGE.md and the coverage ledger from the saved "
+                         "verification and usage ledger, without running the engine")
+    ap.add_argument("--ledger", metavar="DIR",
+                    help="merge the usage ledgers of a GODOT_SDK_LEDGER test run into "
+                         "bindings/<tag>.ledger.json before writing the report")
     a = ap.parse_args(argv)
+    if a.ledger:
+        merged = ledger.merge_dir(a.ledger)
+        if not merged["sources"]:
+            print(f"no ledger-*.json files in {a.ledger}", file=sys.stderr)
+            return 1
+        (bindings.HERE / f"{a.tag}.ledger.json").write_text(json.dumps(merged, indent=1, sort_keys=True) + "\n")
+        print(f"merged {merged['sources']} process ledger(s), {len(merged['members'])} members")
+    if a.report_only:
+        write_coverage(a.tag)
+        return 0
     meta = bindings.metadata(a.tag)
     with tempfile.TemporaryDirectory() as d:
         proj = create_project(Path(d) / "verify")
@@ -195,6 +212,101 @@ def main(argv: list[str] | None = None) -> int:
     ok = sum(1 for r in results.values() if r["ok"])
     print(f"{ok}/{len(results)} instantiable classes verified")
     return 0
+
+
+def _verified_reads(meta: dict, inst: dict) -> set[tuple[str, str]]:
+    """(defining class, property) pairs read without error by the instantiation run."""
+    out: set[tuple[str, str]] = set()
+    classes = meta["classes"]
+    for n, r in inst.items():
+        if r.get("stage") == "new" or n not in classes:
+            continue
+        bad = set(r.get("prop_errors", {})) | set(r.get("tree_only", [])) | set(r.get("crashes", []))
+        c = n
+        while c:
+            for p in classes[c]["pr"]:
+                if "r" in p[2] and p[0] not in bad:
+                    out.add((c, p[0]))
+            c = classes[c]["p"]
+    return out
+
+
+def _usage_section(tag: str, classes: dict, runtime: list[str], names: dict, inst: dict,
+                   name_ok: list[str]) -> list[str]:
+    """Write <tag>.coverage.json (one record per generated member) and return the report
+    section built from the usage ledger, if one was merged."""
+    path = bindings.HERE / f"{tag}.ledger.json"
+    used = json.loads(path.read_text()) if path.exists() else None
+    members = used["members"] if used else {}
+    reads = _verified_reads({"classes": classes}, inst)
+    ok_names = set(name_ok)
+    records = []
+    for n in runtime:
+        c = classes[n]
+        for m in c["m"]:
+            u = members.get(f"{n}.{m[0]}", {})
+            records.append({"class": n, "member": m[0], "kind": "method", "generated": True,
+                            "name_verified": n in ok_names,
+                            "invoked": u.get("call", u.get("call_static", {}))})
+        for p in c["pr"]:
+            u = members.get(f"{n}.{p[0]}", {})
+            records.append({"class": n, "member": p[0], "kind": "property", "generated": True,
+                            "name_verified": n in ok_names, "access": p[2],
+                            "read_verified": (n, p[0]) in reads,
+                            "read": u.get("get", {}), "written": u.get("set", {})})
+    out = bindings.HERE / f"{tag}.coverage.json.gz"
+    data = json.dumps({"format": 1, "ledger_sources": used["sources"] if used else 0,
+                       "members": records}, separators=(",", ":"), sort_keys=True) + "\n"
+    out.write_bytes(gzip.compress(data.encode(), mtime=0))
+
+    L = ["## Exercised through the bridge (usage ledger)", ""]
+    if used is None:
+        return L + ["No usage ledger has been merged, so method calls are not counted. Run the test "
+                    "suite with `GODOT_SDK_LEDGER=<dir>`, then `python -m godot_sdk.ledger <dir>` and "
+                    "`python -m godot_sdk.verify --report-only`.", ""]
+
+    def ok(d: dict) -> bool:
+        return d.get("ok", 0) + d.get("warned", 0) > 0
+
+    meths = [r for r in records if r["kind"] == "method"]
+    props = [r for r in records if r["kind"] == "property"]
+    m_ok = [r for r in meths if ok(r["invoked"])]
+    m_fail_only = [r for r in meths if r["invoked"] and not ok(r["invoked"])]
+    writable = [r for r in props if "w" in r["access"]]
+    w_ok = [r for r in writable if ok(r["written"])]
+    p_read = [r for r in props if ok(r["read"])]
+    instantiable = [n for n in runtime if classes[n]["i"]]
+    created = {n for n in instantiable if ok(members.get(f"{n}.{n}", {}).get("new", {}))}
+    touched = {r["class"] for r in m_ok + w_ok + p_read} | created
+    pct = lambda a, b: f"{100 * a / b:.1f}%" if b else "-"  # noqa: E731
+    L += ["Recorded by `godot_sdk.ledger` while the test suite ran "
+          f"({used['sources']} Python process(es)). **Invoked** means Godot accepted the call or "
+          "property access from Python without an error; it does *not* mean the result was checked. "
+          "Behaviour is what the tests assert, test by test. Members are counted on the class that "
+          "declares them (`add_child` on a MeshInstance3D counts for Node). Calls made by GDScript "
+          "inside a running game do not pass through the bridge and are not seen, so the benchmark "
+          "games add far less here than they exercise.", "",
+          "| What | Count | Share |", "| --- | ---: | ---: |",
+          f"| Generated methods invoked from Python | {len(m_ok)} / {len(meths)} | {pct(len(m_ok), len(meths))} |",
+          f"| Methods called only in ways that failed (usually tests of error handling) | {len(m_fail_only)} | |",
+          f"| Writable properties set from Python | {len(w_ok)} / {len(writable)} | {pct(len(w_ok), len(writable))} |",
+          f"| Properties read from Python | {len(p_read)} / {len(props)} | {pct(len(p_read), len(props))} |",
+          f"| Instantiable classes created from Python | {len(created)} / {len(instantiable)} | {pct(len(created), len(instantiable))} |",
+          f"| Classes with at least one member exercised | {len(touched)} / {len(runtime)} | {pct(len(touched), len(runtime))} |",
+          f"| Names outside the generated metadata (script members, `script`; not counted above) | {len(used.get('unresolved', {}))} | |",
+          "", "Per-member records (name check, property-read check, invocation, reads and writes with "
+          f"ok/warned/failed counts) are in `godot_sdk/bindings/{tag}.coverage.json.gz`.", ""]
+    per: dict[str, list[int]] = {}
+    for r in meths:
+        per.setdefault(r["class"], [0, 0])[1] += 1
+        if ok(r["invoked"]):
+            per[r["class"]][0] += 1
+    top = sorted(((n, a, b) for n, (a, b) in per.items() if a), key=lambda x: (-x[1], x[0]))
+    L += ["### Classes by methods invoked", "", "| Class | Methods invoked |", "| --- | ---: |"]
+    L += [f"| {n} | {a} / {b} |" for n, a, b in top[:60]]
+    if len(top) > 60:
+        L += ["", f"... and {len(top) - 60} more classes with at least one method invoked."]
+    return L + [""]
 
 
 def write_coverage(tag: str) -> None:
@@ -240,10 +352,8 @@ def write_coverage(tag: str) -> None:
          f"| Properties generated (runtime classes) | {n_props} |",
          f"| Virtual methods (engine calls them; not callable from Python) | {rep['virtual_methods']} |",
          f"| Methods skipped as unsupported | {len(rep['skipped_methods'])} |",
-         "", "Method *calls* are verified by the test suite for the classes the authoring API and "
-         "benchmarks use (Node, Node2D/3D, meshes, materials, physics bodies, shapes, scripts, "
-         "PackedScene, Input, InputMap, ProjectSettings, Image, Camera, lights, Control nodes); "
-         "the remaining generated methods are name-verified only.", ""]
+         ""]
+    L += _usage_section(tag, classes, runtime, names, inst, name_ok)
     L += ["## Unsupported methods", "", "| Method | Reason |", "| --- | --- |"]
     L += [f"| `{k}` | {v} |" for k, v in sorted(rep["skipped_methods"].items())]
     L += ["", "## Unsupported types", "",

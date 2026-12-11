@@ -22,7 +22,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any, Callable
 
-from . import engine, variant
+from . import engine, ledger, variant
 from .errors import (BatchError, BatchStateError, BridgeError, EngineError, EngineLost,
                      EngineStartError, NotCommitted, OperationNotExecuted, ProtocolError,
                      RequiresCapability, SessionClosed, StaleObjectError, WrongSession)
@@ -99,6 +99,7 @@ class Batch:
         self.warnings: list[dict] = []
         self.diagnostics: list[dict] = []
         self._pending: dict[int, Any] = {}   # op index -> placeholder proxy created in this batch
+        self._ledger: dict[int, tuple[str, Any, str]] = {}   # filled only when ledger.enabled()
 
     # encoding --------------------------------------------------------------------
     def _hook(self, v: Any) -> Any:
@@ -111,23 +112,25 @@ class Batch:
     def _enc(self, v: Any) -> Any:
         return variant.encode(v, self._hook)
 
-    def _add(self, op: dict) -> Ref:
+    def _add(self, op: dict, target: Any = None, member: str = "") -> Ref:
         if self.state is not BatchState.CREATED:
             raise BatchStateError(f"cannot add operations to a {self.state.value} batch")
         self.ops.append(op)
+        if member and ledger.enabled():
+            ledger.note(self, len(self.ops) - 1, op["op"], target, member)
         return Ref(self, len(self.ops) - 1)
 
     # generic operations ----------------------------------------------------------------
     def new(self, cls: str) -> Ref:
-        return self._add({"op": "new", "class": cls})
+        return self._add({"op": "new", "class": cls}, cls, cls)
 
     def call(self, target: Any, method: str, *args: Any) -> Ref:
         return self._add({"op": "call", "target": self._enc(target), "method": method,
-                          "args": [self._enc(a) for a in args]})
+                          "args": [self._enc(a) for a in args]}, target, method)
 
     def call_static(self, cls: str, method: str, *args: Any) -> Ref:
         return self._add({"op": "call_static", "class": cls, "method": method,
-                          "args": [self._enc(a) for a in args]})
+                          "args": [self._enc(a) for a in args]}, cls, method)
 
     def vcall(self, value: Any, method: str, *args: Any, expr: str = "") -> Ref:
         """Call a method on a builtin value in the engine (for example Vector3.rotated)."""
@@ -135,11 +138,11 @@ class Batch:
                           "args": [self._enc(a) for a in args]})
 
     def get(self, target: Any, prop: str) -> Ref:
-        return self._add({"op": "get", "target": self._enc(target), "prop": prop})
+        return self._add({"op": "get", "target": self._enc(target), "prop": prop}, target, prop)
 
     def set(self, target: Any, prop: str, value: Any, check: bool = True) -> Ref:
         return self._add({"op": "set", "target": self._enc(target), "prop": prop,
-                          "value": self._enc(value), "check": check})
+                          "value": self._enc(value), "check": check}, target, prop)
 
     def props(self, target: Any) -> Ref:
         return self._add({"op": "props", "target": self._enc(target)})
@@ -216,6 +219,7 @@ class Batch:
             self.state = BatchState.FAILED
             self.error = e
             self.session._resolve_pending(self, e.completed)
+            ledger.record_batch(self)
             raise
         except (EngineLost, ProtocolError):
             self.state = BatchState.UNKNOWN
@@ -227,6 +231,7 @@ class Batch:
         self.warnings = warns
         self.state = BatchState.COMMITTED
         self.session._resolve_pending(self, raw)
+        ledger.record_batch(self)
         return raw
 
     def __enter__(self) -> "Batch":

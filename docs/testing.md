@@ -84,6 +84,21 @@ GODOT_SDK_VISUAL_TESTS=1 ...      # also run the two tests that open a window
 
 Every engine test runs the real binary. A full run takes about six minutes.
 
+### Measuring which engine API the tests exercise
+
+The usage ledger records every generated method call, property read and write and object
+creation that passes through the bridge, against the class that declares the member:
+
+```bash
+GODOT_SDK_LEDGER=/tmp/ledger GODOT_BIN=... .venv/bin/python -m pytest -q
+.venv/bin/python -m godot_sdk.verify --report-only --ledger /tmp/ledger
+# -> bindings/v4_6.ledger.json, BINDING_COVERAGE.md, bindings/v4_6.coverage.json.gz
+```
+
+Start from an empty folder: every file in it is merged. "Invoked" means Godot accepted the
+call; it does not mean the result was checked. GDScript running inside a game is not seen.
+The same variable works for your own project's tests if you want to know what they touch.
+
 ## CI
 
 - Cache the Godot binary by version and set `GODOT_BIN`.

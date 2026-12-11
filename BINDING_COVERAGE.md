@@ -12,14 +12,72 @@ Status words: **generated** = a Python wrapper exists; **verified** = checked ag
 | Runtime classes generated | 944 |
 | Editor classes (not generated for the runtime bridge) | 79 |
 | Runtime classes whose name, parent, every method name and property name match ClassDB | 944 |
-| Instantiable runtime classes instantiated through the bridge, all generated properties read, then freed | 791 / 807 |
+| Instantiable runtime classes instantiated through the bridge, every generated property read (tree-only ones excepted), then freed | 791 / 807 |
 | Generated property reads verified by that run | 17887 |
 | Callable methods generated (runtime classes) | 14462 |
 | Properties generated (runtime classes) | 4016 |
 | Virtual methods (engine calls them; not callable from Python) | 1413 |
 | Methods skipped as unsupported | 3 |
 
-Method *calls* are verified by the test suite for the classes the authoring API and benchmarks use (Node, Node2D/3D, meshes, materials, physics bodies, shapes, scripts, PackedScene, Input, InputMap, ProjectSettings, Image, Camera, lights, Control nodes); the remaining generated methods are name-verified only.
+## Exercised through the bridge (usage ledger)
+
+Recorded by `godot_sdk.ledger` while the test suite ran (3 Python process(es)). **Invoked** means Godot accepted the call or property access from Python without an error; it does *not* mean the result was checked. Behaviour is what the tests assert, test by test. Members are counted on the class that declares them (`add_child` on a MeshInstance3D counts for Node). Calls made by GDScript inside a running game do not pass through the bridge and are not seen, so the benchmark games add far less here than they exercise.
+
+| What | Count | Share |
+| --- | ---: | ---: |
+| Generated methods invoked from Python | 127 / 14462 | 0.9% |
+| Methods called only in ways that failed (usually tests of error handling) | 1 | |
+| Writable properties set from Python | 322 / 3973 | 8.1% |
+| Properties read from Python | 51 / 4016 | 1.3% |
+| Instantiable classes created from Python | 104 / 835 | 12.5% |
+| Classes with at least one member exercised | 132 / 944 | 14.0% |
+| Names outside the generated metadata (script members, `script`; not counted above) | 145 | |
+
+Per-member records (name check, property-read check, invocation, reads and writes with ok/warned/failed counts) are in `godot_sdk/bindings/v4_6.coverage.json.gz`.
+
+### Classes by methods invoked
+
+| Class | Methods invoked |
+| --- | ---: |
+| Node | 17 / 121 |
+| Control | 9 / 155 |
+| Image | 9 / 76 |
+| MultiMesh | 8 / 30 |
+| Object | 8 / 49 |
+| Theme | 6 / 69 |
+| Mesh | 5 / 14 |
+| NavigationServer3D | 5 / 154 |
+| NavigationPolygon | 4 / 38 |
+| Node3D | 4 / 71 |
+| ProjectSettings | 4 / 21 |
+| Input | 3 / 58 |
+| InputMap | 3 / 14 |
+| NavigationMesh | 3 / 58 |
+| RayCast3D | 3 / 35 |
+| Resource | 3 / 21 |
+| Script | 3 / 18 |
+| Texture2D | 3 / 9 |
+| ArrayMesh | 2 / 26 |
+| ConcavePolygonShape3D | 2 / 4 |
+| Curve3D | 2 / 32 |
+| MeshInstance3D | 2 / 21 |
+| SceneTree | 2 / 47 |
+| Viewport | 2 / 130 |
+| Camera2D | 1 / 52 |
+| CharacterBody2D | 1 / 48 |
+| CharacterBody3D | 1 / 49 |
+| Curve | 1 / 32 |
+| Curve2D | 1 / 23 |
+| GeometryInstance3D | 1 / 34 |
+| IP | 1 / 10 |
+| ImageTexture | 1 / 5 |
+| NavigationRegion3D | 1 / 21 |
+| NavigationServer2D | 1 / 137 |
+| PackedScene | 1 / 4 |
+| Performance | 1 / 8 |
+| ResourceLoader | 1 / 14 |
+| ShaderMaterial | 1 / 4 |
+| VehicleWheel3D | 1 / 34 |
 
 ## Unsupported methods
 

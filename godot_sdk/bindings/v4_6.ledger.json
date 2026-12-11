@@ -1,0 +1,3125 @@
+{
+ "errors": {
+  "call:MultiMesh.set_instance_color": "MultiMesh.set_instance_color needs use_colors = true (set it before instance_count)",
+  "call:MultiMesh.set_instance_transform": "MultiMesh.set_instance_transform: instance 2 is out of range (instance_count is 2; set instance_count first)",
+  "call:MultiMesh.set_instance_transform_2d": "MultiMesh.set_instance_transform_2d does not match transform_format TRANSFORM_3D",
+  "call:Node.add_child": "engine error: Can't add child '@Node@2' to '', already has a parent ''.",
+  "call:Node.get_name": "stale handle 26256344503 (Node3D was freed or released)",
+  "call:Node3D.look_at": "engine error: Node not inside tree. Use look_at_from_position() instead.",
+  "call:Object.call": "engine error: Error calling method from 'callv': 'Node3D::call': Method not found.",
+  "get:Node.name": "stale handle 29360129476 (Node3D was freed or released)",
+  "get:Node3D.position": "stale handle 26256344503 (Node3D was freed or released)",
+  "set:Node3D.position": "stale handle 26256344503 (Node3D was freed or released)"
+ },
+ "format": 1,
+ "members": {
+  "AnimatableBody3D.AnimatableBody3D": {
+   "new": {
+    "ok": 8
+   }
+  },
+  "AnimatableBody3D.sync_to_physics": {
+   "set": {
+    "ok": 7
+   }
+  },
+  "Area2D.Area2D": {
+   "new": {
+    "ok": 4
+   }
+  },
+  "Area3D.Area3D": {
+   "new": {
+    "ok": 16
+   }
+  },
+  "Area3D.monitorable": {
+   "set": {
+    "ok": 9
+   }
+  },
+  "ArrayMesh.ArrayMesh": {
+   "new": {
+    "ok": 70
+   }
+  },
+  "ArrayMesh.add_surface_from_arrays": {
+   "call": {
+    "ok": 73
+   }
+  },
+  "ArrayMesh.surface_get_array_len": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "BaseMaterial3D.albedo_color": {
+   "get": {
+    "ok": 5
+   },
+   "set": {
+    "ok": 57
+   }
+  },
+  "BaseMaterial3D.billboard_mode": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "BaseMaterial3D.cull_mode": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "BaseMaterial3D.emission": {
+   "get": {
+    "ok": 2
+   },
+   "set": {
+    "ok": 6
+   }
+  },
+  "BaseMaterial3D.emission_enabled": {
+   "set": {
+    "ok": 6
+   }
+  },
+  "BaseMaterial3D.emission_energy_multiplier": {
+   "set": {
+    "ok": 6
+   }
+  },
+  "BaseMaterial3D.metallic": {
+   "set": {
+    "ok": 26
+   }
+  },
+  "BaseMaterial3D.rim_enabled": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "BaseMaterial3D.roughness": {
+   "set": {
+    "ok": 46
+   }
+  },
+  "BaseMaterial3D.shading_mode": {
+   "set": {
+    "ok": 7
+   }
+  },
+  "BaseMaterial3D.transparency": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "BaseMaterial3D.vertex_color_is_srgb": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "BaseMaterial3D.vertex_color_use_as_albedo": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "BoxContainer.alignment": {
+   "set": {
+    "ok": 55
+   }
+  },
+  "BoxMesh.BoxMesh": {
+   "new": {
+    "ok": 10652
+   }
+  },
+  "BoxMesh.size": {
+   "get": {
+    "ok": 3
+   },
+   "set": {
+    "ok": 639
+   }
+  },
+  "BoxShape3D.BoxShape3D": {
+   "new": {
+    "ok": 1047
+   }
+  },
+  "BoxShape3D.size": {
+   "set": {
+    "ok": 1042
+   }
+  },
+  "Button.Button": {
+   "new": {
+    "ok": 50
+   }
+  },
+  "Button.alignment": {
+   "set": {
+    "ok": 39
+   }
+  },
+  "Button.text": {
+   "set": {
+    "ok": 42
+   }
+  },
+  "CPUParticles3D.CPUParticles3D": {
+   "new": {
+    "ok": 27
+   }
+  },
+  "CPUParticles3D.amount": {
+   "set": {
+    "ok": 27
+   }
+  },
+  "CPUParticles3D.angular_velocity_max": {
+   "set": {
+    "ok": 18
+   }
+  },
+  "CPUParticles3D.angular_velocity_min": {
+   "set": {
+    "ok": 18
+   }
+  },
+  "CPUParticles3D.color": {
+   "set": {
+    "ok": 17
+   }
+  },
+  "CPUParticles3D.color_ramp": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "CPUParticles3D.damping_max": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "CPUParticles3D.damping_min": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "CPUParticles3D.direction": {
+   "set": {
+    "ok": 27
+   }
+  },
+  "CPUParticles3D.emission_shape": {
+   "set": {
+    "ok": 16
+   }
+  },
+  "CPUParticles3D.emission_sphere_radius": {
+   "set": {
+    "ok": 16
+   }
+  },
+  "CPUParticles3D.emitting": {
+   "set": {
+    "ok": 25
+   }
+  },
+  "CPUParticles3D.explosiveness": {
+   "set": {
+    "ok": 23
+   }
+  },
+  "CPUParticles3D.gravity": {
+   "set": {
+    "ok": 27
+   }
+  },
+  "CPUParticles3D.initial_velocity_max": {
+   "set": {
+    "ok": 27
+   }
+  },
+  "CPUParticles3D.initial_velocity_min": {
+   "set": {
+    "ok": 27
+   }
+  },
+  "CPUParticles3D.lifetime": {
+   "set": {
+    "ok": 27
+   }
+  },
+  "CPUParticles3D.local_coords": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "CPUParticles3D.mesh": {
+   "set": {
+    "ok": 27
+   }
+  },
+  "CPUParticles3D.one_shot": {
+   "set": {
+    "ok": 23
+   }
+  },
+  "CPUParticles3D.scale_amount_curve": {
+   "set": {
+    "ok": 19
+   }
+  },
+  "CPUParticles3D.scale_amount_max": {
+   "set": {
+    "ok": 27
+   }
+  },
+  "CPUParticles3D.scale_amount_min": {
+   "set": {
+    "ok": 27
+   }
+  },
+  "CPUParticles3D.spread": {
+   "set": {
+    "ok": 27
+   }
+  },
+  "CSGBox3D.CSGBox3D": {
+   "new": {
+    "ok": 2
+   }
+  },
+  "CSGBox3D.size": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "CSGCombiner3D.CSGCombiner3D": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "CSGCylinder3D.CSGCylinder3D": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "CSGCylinder3D.height": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "CSGCylinder3D.radius": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "CSGShape3D.operation": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Camera2D.Camera2D": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "Camera2D.get_screen_center_position": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "Camera2D.limit_bottom": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Camera2D.limit_left": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Camera2D.position_smoothing_enabled": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Camera3D.Camera3D": {
+   "new": {
+    "ok": 14
+   }
+  },
+  "Camera3D.current": {
+   "set": {
+    "ok": 6
+   }
+  },
+  "Camera3D.far": {
+   "set": {
+    "ok": 5
+   }
+  },
+  "Camera3D.fov": {
+   "set": {
+    "ok": 8
+   }
+  },
+  "Camera3D.h_offset": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Camera3D.near": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "CanvasItem.material": {
+   "set": {
+    "ok": 13
+   }
+  },
+  "CanvasItem.modulate": {
+   "get": {
+    "ok": 1
+   },
+   "set": {
+    "ok": 1
+   }
+  },
+  "CanvasItem.visible": {
+   "get": {
+    "ok": 2
+   }
+  },
+  "CanvasLayer.CanvasLayer": {
+   "new": {
+    "ok": 16
+   }
+  },
+  "CanvasLayer.layer": {
+   "set": {
+    "ok": 9
+   }
+  },
+  "CanvasLayer.visible": {
+   "get": {
+    "ok": 1
+   }
+  },
+  "CapsuleMesh.CapsuleMesh": {
+   "new": {
+    "ok": 7
+   }
+  },
+  "CapsuleMesh.height": {
+   "set": {
+    "ok": 5
+   }
+  },
+  "CapsuleMesh.radial_segments": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "CapsuleMesh.radius": {
+   "set": {
+    "ok": 5
+   }
+  },
+  "CapsuleMesh.rings": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "CapsuleShape3D.CapsuleShape3D": {
+   "new": {
+    "ok": 8
+   }
+  },
+  "CapsuleShape3D.height": {
+   "set": {
+    "ok": 6
+   }
+  },
+  "CapsuleShape3D.radius": {
+   "set": {
+    "ok": 6
+   }
+  },
+  "CenterContainer.CenterContainer": {
+   "new": {
+    "ok": 10
+   }
+  },
+  "CharacterBody2D.CharacterBody2D": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "CharacterBody2D.is_on_floor": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "CharacterBody3D.CharacterBody3D": {
+   "new": {
+    "ok": 13
+   }
+  },
+  "CharacterBody3D.floor_max_angle": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "CharacterBody3D.floor_snap_length": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "CharacterBody3D.is_on_floor": {
+   "call": {
+    "ok": 234
+   }
+  },
+  "CharacterBody3D.velocity": {
+   "get": {
+    "ok": 47
+   },
+   "set": {
+    "ok": 4
+   }
+  },
+  "CheckButton.CheckButton": {
+   "new": {
+    "ok": 7
+   }
+  },
+  "CircleShape2D.CircleShape2D": {
+   "new": {
+    "ok": 3
+   }
+  },
+  "CircleShape2D.radius": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "CollisionObject3D.collision_layer": {
+   "set": {
+    "ok": 49
+   }
+  },
+  "CollisionObject3D.collision_mask": {
+   "set": {
+    "ok": 49
+   }
+  },
+  "CollisionShape2D.CollisionShape2D": {
+   "new": {
+    "ok": 12
+   }
+  },
+  "CollisionShape2D.shape": {
+   "set": {
+    "ok": 12
+   }
+  },
+  "CollisionShape3D.CollisionShape3D": {
+   "new": {
+    "ok": 1203
+   }
+  },
+  "CollisionShape3D.shape": {
+   "set": {
+    "ok": 1203
+   }
+  },
+  "ColorRect.ColorRect": {
+   "new": {
+    "ok": 28
+   }
+  },
+  "ColorRect.color": {
+   "set": {
+    "ok": 13
+   }
+  },
+  "ConcavePolygonShape3D.ConcavePolygonShape3D": {
+   "new": {
+    "ok": 11
+   }
+  },
+  "ConcavePolygonShape3D.backface_collision": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "ConcavePolygonShape3D.data": {
+   "set": {
+    "ok": 10
+   }
+  },
+  "ConcavePolygonShape3D.get_faces": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "ConcavePolygonShape3D.set_faces": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Control.Control": {
+   "new": {
+    "ok": 54
+   }
+  },
+  "Control.add_theme_color_override": {
+   "call": {
+    "ok": 200
+   }
+  },
+  "Control.add_theme_constant_override": {
+   "call": {
+    "ok": 118
+   }
+  },
+  "Control.add_theme_font_override": {
+   "call": {
+    "ok": 49
+   }
+  },
+  "Control.add_theme_font_size_override": {
+   "call": {
+    "ok": 204
+   }
+  },
+  "Control.add_theme_stylebox_override": {
+   "call": {
+    "ok": 13
+   }
+  },
+  "Control.anchor_left": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "Control.anchor_right": {
+   "get": {
+    "ok": 1
+   }
+  },
+  "Control.anchors_preset": {
+   "get": {
+    "ok": 1
+   }
+  },
+  "Control.custom_minimum_size": {
+   "set": {
+    "ok": 187
+   }
+  },
+  "Control.get_global_rect": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "Control.get_rect": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "Control.grow_horizontal": {
+   "set": {
+    "ok": 102
+   }
+  },
+  "Control.grow_vertical": {
+   "set": {
+    "ok": 102
+   }
+  },
+  "Control.layout_mode": {
+   "get": {
+    "ok": 4
+   },
+   "set": {
+    "ok": 102,
+    "warned": 3
+   }
+  },
+  "Control.mouse_filter": {
+   "set": {
+    "ok": 35
+   }
+  },
+  "Control.offset_bottom": {
+   "set": {
+    "ok": 22
+   }
+  },
+  "Control.offset_left": {
+   "set": {
+    "ok": 24
+   }
+  },
+  "Control.offset_right": {
+   "set": {
+    "ok": 20
+   }
+  },
+  "Control.offset_top": {
+   "set": {
+    "ok": 27
+   }
+  },
+  "Control.pivot_offset": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Control.position": {
+   "get": {
+    "ok": 14
+   },
+   "set": {
+    "ok": 4
+   }
+  },
+  "Control.set_anchors_and_offsets_preset": {
+   "call": {
+    "ok": 80
+   }
+  },
+  "Control.set_anchors_preset": {
+   "call": {
+    "ok": 20
+   }
+  },
+  "Control.size": {
+   "get": {
+    "ok": 5
+   },
+   "set": {
+    "ok": 1
+   }
+  },
+  "Control.size_flags_horizontal": {
+   "set": {
+    "ok": 12
+   }
+  },
+  "Control.size_flags_vertical": {
+   "set": {
+    "ok": 32
+   }
+  },
+  "Control.theme_type_variation": {
+   "set": {
+    "ok": 35
+   }
+  },
+  "ConvexPolygonShape3D.ConvexPolygonShape3D": {
+   "new": {
+    "ok": 2
+   }
+  },
+  "ConvexPolygonShape3D.points": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "Curve.Curve": {
+   "new": {
+    "ok": 19
+   }
+  },
+  "Curve.add_point": {
+   "call": {
+    "ok": 38
+   }
+  },
+  "Curve2D.Curve2D": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "Curve2D.add_point": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Curve3D.Curve3D": {
+   "new": {
+    "ok": 3
+   }
+  },
+  "Curve3D.get_point_out": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Curve3D.get_point_position": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "Curve3D.point_count": {
+   "get": {
+    "ok": 5
+   }
+  },
+  "CylinderMesh.CylinderMesh": {
+   "new": {
+    "ok": 230
+   }
+  },
+  "CylinderMesh.bottom_radius": {
+   "set": {
+    "ok": 228
+   }
+  },
+  "CylinderMesh.cap_bottom": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "CylinderMesh.cap_top": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "CylinderMesh.height": {
+   "set": {
+    "ok": 228
+   }
+  },
+  "CylinderMesh.radial_segments": {
+   "set": {
+    "ok": 227
+   }
+  },
+  "CylinderMesh.rings": {
+   "set": {
+    "ok": 221
+   }
+  },
+  "CylinderMesh.top_radius": {
+   "set": {
+    "ok": 228
+   }
+  },
+  "CylinderShape3D.CylinderShape3D": {
+   "new": {
+    "ok": 118
+   }
+  },
+  "CylinderShape3D.height": {
+   "set": {
+    "ok": 118
+   }
+  },
+  "CylinderShape3D.radius": {
+   "set": {
+    "ok": 118
+   }
+  },
+  "DirectionalLight3D.DirectionalLight3D": {
+   "new": {
+    "ok": 10
+   }
+  },
+  "DirectionalLight3D.directional_shadow_blend_splits": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "DirectionalLight3D.directional_shadow_max_distance": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "DirectionalLight3D.directional_shadow_mode": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Engine.physics_ticks_per_second": {
+   "get": {
+    "ok": 249
+   }
+  },
+  "Environment.Environment": {
+   "new": {
+    "ok": 9
+   }
+  },
+  "Environment.adjustment_contrast": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "Environment.adjustment_enabled": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "Environment.adjustment_saturation": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "Environment.ambient_light_color": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Environment.ambient_light_energy": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "Environment.ambient_light_source": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "Environment.background_color": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Environment.background_mode": {
+   "set": {
+    "ok": 8
+   }
+  },
+  "Environment.fog_aerial_perspective": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "Environment.fog_density": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "Environment.fog_enabled": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "Environment.fog_light_color": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "Environment.fog_light_energy": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Environment.fog_sky_affect": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "Environment.fog_sun_scatter": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Environment.glow_blend_mode": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Environment.glow_bloom": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "Environment.glow_enabled": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "Environment.glow_hdr_threshold": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "Environment.glow_intensity": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "Environment.reflected_light_source": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Environment.sky": {
+   "set": {
+    "ok": 7
+   }
+  },
+  "Environment.ssao_enabled": {
+   "get": {
+    "ok": 2
+   },
+   "set": {
+    "ok": 3
+   }
+  },
+  "Environment.ssao_intensity": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "Environment.ssao_radius": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "Environment.ssil_enabled": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Environment.ssil_intensity": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Environment.ssr_enabled": {
+   "get": {
+    "ok": 1
+   },
+   "set": {
+    "ok": 1
+   }
+  },
+  "Environment.ssr_fade_in": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Environment.ssr_fade_out": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Environment.ssr_max_steps": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Environment.tonemap_exposure": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "Environment.tonemap_mode": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "Environment.tonemap_white": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "Environment.volumetric_fog_albedo": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Environment.volumetric_fog_anisotropy": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Environment.volumetric_fog_density": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Environment.volumetric_fog_enabled": {
+   "get": {
+    "ok": 1
+   },
+   "set": {
+    "ok": 1
+   }
+  },
+  "Environment.volumetric_fog_length": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Environment.volumetric_fog_sky_affect": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "FontVariation.FontVariation": {
+   "new": {
+    "ok": 7
+   }
+  },
+  "FontVariation.spacing_glyph": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "FontVariation.variation_embolden": {
+   "set": {
+    "ok": 7
+   }
+  },
+  "FontVariation.variation_transform": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "GDScript.GDScript": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "GeometryInstance3D.cast_shadow": {
+   "set": {
+    "ok": 224
+   }
+  },
+  "GeometryInstance3D.custom_aabb": {
+   "get": {
+    "ok": 1
+   },
+   "set": {
+    "ok": 1
+   }
+  },
+  "GeometryInstance3D.set_instance_shader_parameter": {
+   "call": {
+    "ok": 20
+   }
+  },
+  "GeometryInstance3D.visibility_range_begin": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "GeometryInstance3D.visibility_range_begin_margin": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "GeometryInstance3D.visibility_range_end": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "GeometryInstance3D.visibility_range_fade_mode": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Gradient.Gradient": {
+   "new": {
+    "ok": 6
+   }
+  },
+  "Gradient.colors": {
+   "set": {
+    "ok": 6
+   }
+  },
+  "Gradient.offsets": {
+   "set": {
+    "ok": 6
+   }
+  },
+  "GradientTexture2D.GradientTexture2D": {
+   "new": {
+    "ok": 3
+   }
+  },
+  "GradientTexture2D.gradient": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "GradientTexture2D.height": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "GradientTexture2D.width": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "GridContainer.GridContainer": {
+   "new": {
+    "ok": 15
+   }
+  },
+  "GridContainer.columns": {
+   "set": {
+    "ok": 15
+   }
+  },
+  "HBoxContainer.HBoxContainer": {
+   "new": {
+    "ok": 23
+   }
+  },
+  "HSeparator.HSeparator": {
+   "new": {
+    "ok": 18
+   }
+  },
+  "HSlider.HSlider": {
+   "new": {
+    "ok": 5
+   }
+  },
+  "HeightMapShape3D.HeightMapShape3D": {
+   "new": {
+    "ok": 3
+   }
+  },
+  "HeightMapShape3D.map_data": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "HeightMapShape3D.map_depth": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "HeightMapShape3D.map_width": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "IP.get_local_addresses": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Image.Image": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "Image.create_empty": {
+   "call_static": {
+    "ok": 1
+   }
+  },
+  "Image.create_from_data": {
+   "call_static": {
+    "ok": 8
+   }
+  },
+  "Image.get_format": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Image.get_height": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Image.get_pixel": {
+   "call": {
+    "ok": 5
+   }
+  },
+  "Image.get_width": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "Image.load": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "Image.save_exr": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "Image.save_png": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "ImageTexture.create_from_image": {
+   "call_static": {
+    "ok": 1
+   }
+  },
+  "Input.action_press": {
+   "call": {
+    "ok": 35
+   }
+  },
+  "Input.action_release": {
+   "call": {
+    "ok": 34
+   }
+  },
+  "Input.is_action_pressed": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "InputEventJoypadButton.InputEventJoypadButton": {
+   "new": {
+    "ok": 10
+   }
+  },
+  "InputEventJoypadButton.button_index": {
+   "set": {
+    "ok": 10
+   }
+  },
+  "InputEventJoypadMotion.InputEventJoypadMotion": {
+   "new": {
+    "ok": 15
+   }
+  },
+  "InputEventJoypadMotion.axis": {
+   "get": {
+    "ok": 1
+   },
+   "set": {
+    "ok": 15
+   }
+  },
+  "InputEventJoypadMotion.axis_value": {
+   "get": {
+    "ok": 1
+   },
+   "set": {
+    "ok": 15
+   }
+  },
+  "InputEventKey.InputEventKey": {
+   "new": {
+    "ok": 74
+   }
+  },
+  "InputEventKey.physical_keycode": {
+   "get": {
+    "ok": 4
+   },
+   "set": {
+    "ok": 74
+   }
+  },
+  "InputEventMouseButton.InputEventMouseButton": {
+   "new": {
+    "ok": 7
+   }
+  },
+  "InputEventMouseButton.button_index": {
+   "get": {
+    "ok": 1
+   },
+   "set": {
+    "ok": 7
+   }
+  },
+  "InputMap.action_get_events": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "InputMap.has_action": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "InputMap.load_from_project_settings": {
+   "call": {
+    "ok": 8
+   }
+  },
+  "Label.Label": {
+   "new": {
+    "ok": 216
+   }
+  },
+  "Label.autowrap_mode": {
+   "set": {
+    "ok": 6
+   }
+  },
+  "Label.horizontal_alignment": {
+   "set": {
+    "ok": 201
+   }
+  },
+  "Label.text": {
+   "get": {
+    "ok": 14
+   },
+   "set": {
+    "ok": 216
+   }
+  },
+  "Label.vertical_alignment": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "Label3D.Label3D": {
+   "new": {
+    "ok": 25
+   }
+  },
+  "Label3D.billboard": {
+   "set": {
+    "ok": 7
+   }
+  },
+  "Label3D.double_sided": {
+   "set": {
+    "ok": 8
+   }
+  },
+  "Label3D.fixed_size": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Label3D.font": {
+   "set": {
+    "ok": 19
+   }
+  },
+  "Label3D.font_size": {
+   "set": {
+    "ok": 25
+   }
+  },
+  "Label3D.modulate": {
+   "set": {
+    "ok": 23
+   }
+  },
+  "Label3D.no_depth_test": {
+   "set": {
+    "ok": 6
+   }
+  },
+  "Label3D.outline_modulate": {
+   "set": {
+    "ok": 6
+   }
+  },
+  "Label3D.outline_size": {
+   "set": {
+    "ok": 25
+   }
+  },
+  "Label3D.pixel_size": {
+   "set": {
+    "ok": 25
+   }
+  },
+  "Label3D.text": {
+   "set": {
+    "ok": 25
+   }
+  },
+  "Light3D.light_angular_distance": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Light3D.light_color": {
+   "set": {
+    "ok": 43
+   }
+  },
+  "Light3D.light_cull_mask": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Light3D.light_energy": {
+   "set": {
+    "ok": 45
+   }
+  },
+  "Light3D.shadow_blur": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "Light3D.shadow_enabled": {
+   "set": {
+    "ok": 20
+   }
+  },
+  "MarginContainer.MarginContainer": {
+   "new": {
+    "ok": 2
+   }
+  },
+  "Marker3D.Marker3D": {
+   "new": {
+    "ok": 65
+   }
+  },
+  "Mesh.get_aabb": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Mesh.get_surface_count": {
+   "call": {
+    "ok": 62
+   }
+  },
+  "Mesh.surface_get_arrays": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Mesh.surface_get_material": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Mesh.surface_set_material": {
+   "call": {
+    "ok": 69
+   }
+  },
+  "MeshInstance3D.MeshInstance3D": {
+   "new": {
+    "ok": 1008
+   }
+  },
+  "MeshInstance3D.get_active_material": {
+   "call": {
+    "ok": 5
+   }
+  },
+  "MeshInstance3D.mesh": {
+   "get": {
+    "ok": 5
+   },
+   "set": {
+    "ok": 1007
+   }
+  },
+  "MeshInstance3D.set_surface_override_material": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "MultiMesh.MultiMesh": {
+   "new": {
+    "ok": 37
+   }
+  },
+  "MultiMesh.buffer": {
+   "get": {
+    "ok": 5
+   },
+   "set": {
+    "ok": 35
+   }
+  },
+  "MultiMesh.get_instance_color": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "MultiMesh.get_instance_custom_data": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "MultiMesh.get_instance_transform": {
+   "call": {
+    "ok": 3
+   }
+  },
+  "MultiMesh.get_instance_transform_2d": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "MultiMesh.instance_count": {
+   "get": {
+    "ok": 1
+   },
+   "set": {
+    "ok": 37
+   }
+  },
+  "MultiMesh.mesh": {
+   "set": {
+    "ok": 35
+   }
+  },
+  "MultiMesh.set_instance_color": {
+   "call": {
+    "failed": 1,
+    "ok": 200
+   }
+  },
+  "MultiMesh.set_instance_custom_data": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "MultiMesh.set_instance_transform": {
+   "call": {
+    "failed": 1,
+    "ok": 201
+   }
+  },
+  "MultiMesh.set_instance_transform_2d": {
+   "call": {
+    "failed": 1,
+    "ok": 1
+   }
+  },
+  "MultiMesh.transform_format": {
+   "set": {
+    "ok": 37
+   }
+  },
+  "MultiMesh.use_colors": {
+   "get": {
+    "ok": 1
+   },
+   "set": {
+    "ok": 36
+   }
+  },
+  "MultiMesh.use_custom_data": {
+   "set": {
+    "ok": 20
+   }
+  },
+  "MultiMeshInstance3D.MultiMeshInstance3D": {
+   "new": {
+    "ok": 33
+   }
+  },
+  "MultiMeshInstance3D.multimesh": {
+   "get": {
+    "ok": 1
+   },
+   "set": {
+    "ok": 33
+   }
+  },
+  "NavigationAgent3D.NavigationAgent3D": {
+   "new": {
+    "ok": 3
+   }
+  },
+  "NavigationAgent3D.path_desired_distance": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "NavigationAgent3D.path_max_distance": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "NavigationAgent3D.radius": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "NavigationAgent3D.target_desired_distance": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "NavigationMesh.NavigationMesh": {
+   "new": {
+    "ok": 10
+   }
+  },
+  "NavigationMesh.agent_height": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "NavigationMesh.agent_max_climb": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "NavigationMesh.agent_radius": {
+   "set": {
+    "ok": 7
+   }
+  },
+  "NavigationMesh.cell_height": {
+   "set": {
+    "ok": 5
+   }
+  },
+  "NavigationMesh.cell_size": {
+   "set": {
+    "ok": 5
+   }
+  },
+  "NavigationMesh.filter_baking_aabb": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "NavigationMesh.geometry_collision_mask": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "NavigationMesh.geometry_parsed_geometry_type": {
+   "set": {
+    "ok": 7
+   }
+  },
+  "NavigationMesh.geometry_source_geometry_mode": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "NavigationMesh.geometry_source_group_name": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "NavigationMesh.get_polygon": {
+   "call": {
+    "ok": 1848
+   }
+  },
+  "NavigationMesh.get_polygon_count": {
+   "call": {
+    "ok": 14
+   }
+  },
+  "NavigationMesh.get_vertices": {
+   "call": {
+    "ok": 12
+   }
+  },
+  "NavigationPolygon.NavigationPolygon": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "NavigationPolygon.add_outline": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "NavigationPolygon.agent_radius": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "NavigationPolygon.get_polygon": {
+   "call": {
+    "ok": 12
+   }
+  },
+  "NavigationPolygon.get_polygon_count": {
+   "call": {
+    "ok": 3
+   }
+  },
+  "NavigationPolygon.get_vertices": {
+   "call": {
+    "ok": 3
+   }
+  },
+  "NavigationPolygon.parsed_geometry_type": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "NavigationRegion2D.NavigationRegion2D": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "NavigationRegion2D.navigation_polygon": {
+   "get": {
+    "ok": 4
+   },
+   "set": {
+    "ok": 1
+   }
+  },
+  "NavigationRegion3D.NavigationRegion3D": {
+   "new": {
+    "ok": 11
+   }
+  },
+  "NavigationRegion3D.bake_navigation_mesh": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "NavigationRegion3D.navigation_mesh": {
+   "get": {
+    "ok": 21
+   },
+   "set": {
+    "ok": 10
+   }
+  },
+  "NavigationServer2D.get_maps": {
+   "call": {
+    "ok": 10
+   }
+  },
+  "NavigationServer3D.get_maps": {
+   "call": {
+    "ok": 9
+   }
+  },
+  "NavigationServer3D.map_get_iteration_id": {
+   "call": {
+    "ok": 8
+   }
+  },
+  "NavigationServer3D.map_get_path": {
+   "call": {
+    "ok": 3
+   }
+  },
+  "NavigationServer3D.map_get_regions": {
+   "call": {
+    "ok": 8
+   }
+  },
+  "NavigationServer3D.region_get_iteration_id": {
+   "call": {
+    "ok": 8
+   }
+  },
+  "Node.Node": {
+   "new": {
+    "ok": 36
+   }
+  },
+  "Node.add_child": {
+   "call": {
+    "failed": 1,
+    "ok": 3456
+   }
+  },
+  "Node.add_to_group": {
+   "call": {
+    "ok": 22
+   }
+  },
+  "Node.find_child": {
+   "call": {
+    "ok": 100
+   }
+  },
+  "Node.find_children": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "Node.get_child": {
+   "call": {
+    "ok": 3
+   }
+  },
+  "Node.get_child_count": {
+   "call": {
+    "ok": 35
+   }
+  },
+  "Node.get_children": {
+   "call": {
+    "ok": 3
+   }
+  },
+  "Node.get_name": {
+   "call": {
+    "failed": 1,
+    "ok": 453
+   }
+  },
+  "Node.get_node": {
+   "call": {
+    "ok": 10
+   }
+  },
+  "Node.get_node_or_null": {
+   "call": {
+    "ok": 18
+   }
+  },
+  "Node.get_process_mode": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Node.get_viewport": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "Node.has_node": {
+   "call": {
+    "ok": 7
+   }
+  },
+  "Node.is_inside_tree": {
+   "call": {
+    "ok": 13
+   }
+  },
+  "Node.name": {
+   "get": {
+    "failed": 3,
+    "ok": 20
+   },
+   "set": {
+    "ok": 3285
+   }
+  },
+  "Node.process_mode": {
+   "get": {
+    "ok": 1
+   },
+   "set": {
+    "ok": 1
+   }
+  },
+  "Node.queue_free": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Node.remove_child": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "Node.remove_from_group": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Node.scene_file_path": {
+   "get": {
+    "ok": 1
+   }
+  },
+  "Node.unique_name_in_owner": {
+   "set": {
+    "ok": 151
+   }
+  },
+  "Node2D.Node2D": {
+   "new": {
+    "ok": 6
+   }
+  },
+  "Node2D.position": {
+   "get": {
+    "ok": 6
+   },
+   "set": {
+    "ok": 21
+   }
+  },
+  "Node3D.Node3D": {
+   "new": {
+    "ok": 235
+   }
+  },
+  "Node3D.basis": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Node3D.get_world_3d": {
+   "call": {
+    "ok": 3
+   }
+  },
+  "Node3D.global_basis": {
+   "get": {
+    "ok": 173
+   }
+  },
+  "Node3D.global_position": {
+   "get": {
+    "ok": 81
+   },
+   "set": {
+    "ok": 1
+   }
+  },
+  "Node3D.global_rotation": {
+   "get": {
+    "ok": 3
+   }
+  },
+  "Node3D.global_transform": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "Node3D.look_at": {
+   "call": {
+    "failed": 1
+   }
+  },
+  "Node3D.position": {
+   "get": {
+    "failed": 1,
+    "ok": 86
+   },
+   "set": {
+    "failed": 1,
+    "ok": 3069
+   }
+  },
+  "Node3D.rotation": {
+   "get": {
+    "ok": 4
+   },
+   "set": {
+    "ok": 2195
+   }
+  },
+  "Node3D.rotation_degrees": {
+   "set": {
+    "ok": 7
+   }
+  },
+  "Node3D.scale": {
+   "get": {
+    "ok": 2
+   },
+   "set": {
+    "ok": 57
+   }
+  },
+  "Node3D.set_position": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Node3D.to_global": {
+   "call": {
+    "ok": 6
+   }
+  },
+  "Node3D.transform": {
+   "get": {
+    "ok": 1
+   },
+   "set": {
+    "ok": 8
+   }
+  },
+  "Node3D.translate": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Node3D.visible": {
+   "get": {
+    "ok": 3
+   },
+   "set": {
+    "ok": 8
+   }
+  },
+  "Object.call": {
+   "call": {
+    "failed": 1,
+    "ok": 1
+   }
+  },
+  "Object.call_deferred": {
+   "call": {
+    "ok": 5
+   }
+  },
+  "Object.connect": {
+   "call": {
+    "ok": 8
+   }
+  },
+  "Object.get_class": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Object.get_property_list": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Object.has_meta": {
+   "call": {
+    "ok": 3
+   }
+  },
+  "Object.set": {
+   "call": {
+    "ok": 3
+   }
+  },
+  "Object.set_meta": {
+   "call": {
+    "ok": 106
+   }
+  },
+  "OmniLight3D.OmniLight3D": {
+   "new": {
+    "ok": 41
+   }
+  },
+  "OmniLight3D.omni_attenuation": {
+   "set": {
+    "ok": 8
+   }
+  },
+  "OmniLight3D.omni_range": {
+   "set": {
+    "ok": 40
+   }
+  },
+  "OptionButton.OptionButton": {
+   "new": {
+    "ok": 4
+   }
+  },
+  "PackedScene.PackedScene": {
+   "new": {
+    "ok": 3
+   }
+  },
+  "PackedScene.instantiate": {
+   "call": {
+    "ok": 137
+   }
+  },
+  "Panel.Panel": {
+   "new": {
+    "ok": 6
+   }
+  },
+  "PanelContainer.PanelContainer": {
+   "new": {
+    "ok": 24
+   }
+  },
+  "Path3D.Path3D": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "Path3D.curve": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Performance.get_monitor": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "PhysicsMaterial.PhysicsMaterial": {
+   "new": {
+    "ok": 3
+   }
+  },
+  "PhysicsMaterial.bounce": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "PhysicsMaterial.friction": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "PlaneMesh.PlaneMesh": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "PlaneMesh.size": {
+   "set": {
+    "ok": 12
+   }
+  },
+  "Polygon2D.Polygon2D": {
+   "new": {
+    "ok": 9
+   }
+  },
+  "Polygon2D.color": {
+   "set": {
+    "ok": 8
+   }
+  },
+  "Polygon2D.polygon": {
+   "get": {
+    "ok": 1
+   },
+   "set": {
+    "ok": 9
+   }
+  },
+  "PrimitiveMesh.material": {
+   "get": {
+    "ok": 2
+   },
+   "set": {
+    "ok": 936
+   }
+  },
+  "PrismMesh.PrismMesh": {
+   "new": {
+    "ok": 22
+   }
+  },
+  "PrismMesh.size": {
+   "set": {
+    "ok": 22
+   }
+  },
+  "ProceduralSkyMaterial.ProceduralSkyMaterial": {
+   "new": {
+    "ok": 6
+   }
+  },
+  "ProceduralSkyMaterial.ground_bottom_color": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "ProceduralSkyMaterial.ground_curve": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "ProceduralSkyMaterial.ground_horizon_color": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "ProceduralSkyMaterial.sky_curve": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "ProceduralSkyMaterial.sky_energy_multiplier": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "ProceduralSkyMaterial.sky_horizon_color": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "ProceduralSkyMaterial.sky_top_color": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "ProceduralSkyMaterial.sun_angle_max": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "ProceduralSkyMaterial.sun_curve": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "ProgressBar.ProgressBar": {
+   "new": {
+    "ok": 8
+   }
+  },
+  "ProgressBar.show_percentage": {
+   "set": {
+    "ok": 8
+   }
+  },
+  "ProjectSettings.get_setting": {
+   "call": {
+    "ok": 22
+   }
+  },
+  "ProjectSettings.has_setting": {
+   "call": {
+    "ok": 42
+   }
+  },
+  "ProjectSettings.save": {
+   "call": {
+    "ok": 42
+   }
+  },
+  "ProjectSettings.set_setting": {
+   "call": {
+    "ok": 139
+   }
+  },
+  "QuadMesh.QuadMesh": {
+   "new": {
+    "ok": 11
+   }
+  },
+  "Range.max_value": {
+   "set": {
+    "ok": 9
+   }
+  },
+  "Range.min_value": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "Range.step": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "Range.value": {
+   "get": {
+    "ok": 1
+   },
+   "set": {
+    "ok": 11,
+    "warned": 2
+   }
+  },
+  "RayCast2D.RayCast2D": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "RayCast2D.target_position": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "RayCast3D.RayCast3D": {
+   "new": {
+    "ok": 6
+   }
+  },
+  "RayCast3D.collision_mask": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "RayCast3D.get_collision_normal": {
+   "call": {
+    "ok": 4
+   }
+  },
+  "RayCast3D.get_collision_point": {
+   "call": {
+    "ok": 4
+   }
+  },
+  "RayCast3D.is_colliding": {
+   "call": {
+    "ok": 4
+   }
+  },
+  "RayCast3D.target_position": {
+   "set": {
+    "ok": 6
+   }
+  },
+  "RectangleShape2D.RectangleShape2D": {
+   "new": {
+    "ok": 9
+   }
+  },
+  "RectangleShape2D.size": {
+   "set": {
+    "ok": 9
+   }
+  },
+  "Resource.Resource": {
+   "new": {
+    "ok": 3
+   }
+  },
+  "Resource.duplicate": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "Resource.get_rid": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Resource.resource_path": {
+   "get": {
+    "ok": 4
+   },
+   "set": {
+    "ok": 6
+   }
+  },
+  "Resource.take_over_path": {
+   "call": {
+    "ok": 6
+   }
+  },
+  "ResourceLoader.exists": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "RigidBody2D.RigidBody2D": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "RigidBody3D.RigidBody3D": {
+   "new": {
+    "ok": 2
+   }
+  },
+  "RigidBody3D.angular_damp": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "RigidBody3D.angular_velocity": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "RigidBody3D.can_sleep": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "RigidBody3D.center_of_mass": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "RigidBody3D.center_of_mass_mode": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "RigidBody3D.continuous_cd": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "RigidBody3D.linear_velocity": {
+   "get": {
+    "ok": 8
+   },
+   "set": {
+    "ok": 4
+   }
+  },
+  "RigidBody3D.mass": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "RigidBody3D.physics_material_override": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "SceneTree.change_scene_to_file": {
+   "call": {
+    "ok": 43
+   }
+  },
+  "SceneTree.current_scene": {
+   "get": {
+    "ok": 106
+   }
+  },
+  "SceneTree.paused": {
+   "get": {
+    "ok": 2
+   }
+  },
+  "SceneTree.root": {
+   "get": {
+    "ok": 34
+   }
+  },
+  "SceneTree.unload_current_scene": {
+   "call": {
+    "ok": 43
+   }
+  },
+  "Script.get_script_method_list": {
+   "call": {
+    "ok": 21
+   }
+  },
+  "Script.get_script_property_list": {
+   "call": {
+    "ok": 108
+   }
+  },
+  "Script.reload": {
+   "call": {
+    "ok": 110
+   }
+  },
+  "Script.source_code": {
+   "set": {
+    "ok": 109
+   }
+  },
+  "Shader.Shader": {
+   "new": {
+    "ok": 21
+   }
+  },
+  "Shader.code": {
+   "set": {
+    "ok": 21
+   }
+  },
+  "ShaderInclude.ShaderInclude": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "ShaderInclude.code": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "ShaderMaterial.ShaderMaterial": {
+   "new": {
+    "ok": 139
+   }
+  },
+  "ShaderMaterial.set_shader_parameter": {
+   "call": {
+    "ok": 289
+   }
+  },
+  "ShaderMaterial.shader": {
+   "set": {
+    "ok": 139
+   }
+  },
+  "Sky.Sky": {
+   "new": {
+    "ok": 7
+   }
+  },
+  "Sky.radiance_size": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Sky.sky_material": {
+   "set": {
+    "ok": 7
+   }
+  },
+  "SphereMesh.SphereMesh": {
+   "new": {
+    "ok": 338
+   }
+  },
+  "SphereMesh.height": {
+   "set": {
+    "ok": 37
+   }
+  },
+  "SphereMesh.radial_segments": {
+   "set": {
+    "ok": 36
+   }
+  },
+  "SphereMesh.radius": {
+   "set": {
+    "ok": 337
+   }
+  },
+  "SphereMesh.rings": {
+   "set": {
+    "ok": 36
+   }
+  },
+  "SphereShape3D.SphereShape3D": {
+   "new": {
+    "ok": 16
+   }
+  },
+  "SphereShape3D.radius": {
+   "set": {
+    "ok": 16
+   }
+  },
+  "SpringArm3D.SpringArm3D": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "SpringArm3D.collision_mask": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "SpringArm3D.margin": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "SpringArm3D.shape": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "SpringArm3D.spring_length": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "Sprite2D.Sprite2D": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "Sprite3D.Sprite3D": {
+   "new": {
+    "ok": 2
+   }
+  },
+  "Sprite3D.texture": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "StandardMaterial3D.StandardMaterial3D": {
+   "new": {
+    "ok": 62
+   }
+  },
+  "StaticBody2D.StaticBody2D": {
+   "new": {
+    "ok": 6
+   }
+  },
+  "StaticBody3D.StaticBody3D": {
+   "new": {
+    "ok": 163
+   }
+  },
+  "StaticBody3D.physics_material_override": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "StyleBox.content_margin_bottom": {
+   "set": {
+    "ok": 73
+   }
+  },
+  "StyleBox.content_margin_left": {
+   "set": {
+    "ok": 73
+   }
+  },
+  "StyleBox.content_margin_right": {
+   "set": {
+    "ok": 73
+   }
+  },
+  "StyleBox.content_margin_top": {
+   "set": {
+    "ok": 73
+   }
+  },
+  "StyleBoxEmpty.StyleBoxEmpty": {
+   "new": {
+    "ok": 3
+   }
+  },
+  "StyleBoxFlat.StyleBoxFlat": {
+   "new": {
+    "ok": 73
+   }
+  },
+  "StyleBoxFlat.bg_color": {
+   "set": {
+    "ok": 73
+   }
+  },
+  "StyleBoxFlat.border_color": {
+   "set": {
+    "ok": 41
+   }
+  },
+  "StyleBoxFlat.border_width_bottom": {
+   "set": {
+    "ok": 41
+   }
+  },
+  "StyleBoxFlat.border_width_left": {
+   "set": {
+    "ok": 41
+   }
+  },
+  "StyleBoxFlat.border_width_right": {
+   "set": {
+    "ok": 41
+   }
+  },
+  "StyleBoxFlat.border_width_top": {
+   "set": {
+    "ok": 41
+   }
+  },
+  "StyleBoxFlat.corner_radius_bottom_left": {
+   "set": {
+    "ok": 73
+   }
+  },
+  "StyleBoxFlat.corner_radius_bottom_right": {
+   "set": {
+    "ok": 73
+   }
+  },
+  "StyleBoxFlat.corner_radius_top_left": {
+   "set": {
+    "ok": 73
+   }
+  },
+  "StyleBoxFlat.corner_radius_top_right": {
+   "set": {
+    "ok": 73
+   }
+  },
+  "StyleBoxFlat.draw_center": {
+   "set": {
+    "ok": 73
+   }
+  },
+  "StyleBoxFlat.shadow_color": {
+   "set": {
+    "ok": 8
+   }
+  },
+  "StyleBoxFlat.shadow_size": {
+   "set": {
+    "ok": 8
+   }
+  },
+  "StyleBoxFlat.skew": {
+   "set": {
+    "ok": 7
+   }
+  },
+  "SubViewport.SubViewport": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "Texture2D.get_height": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Texture2D.get_image": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Texture2D.get_width": {
+   "call": {
+    "ok": 4
+   }
+  },
+  "TextureRect.TextureRect": {
+   "new": {
+    "ok": 3
+   }
+  },
+  "TextureRect.expand_mode": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "TextureRect.stretch_mode": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "TextureRect.texture": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "Theme.Theme": {
+   "new": {
+    "ok": 3
+   }
+  },
+  "Theme.default_font": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "Theme.default_font_size": {
+   "set": {
+    "ok": 3
+   }
+  },
+  "Theme.set_color": {
+   "call": {
+    "ok": 24
+   }
+  },
+  "Theme.set_constant": {
+   "call": {
+    "ok": 3
+   }
+  },
+  "Theme.set_font": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Theme.set_font_size": {
+   "call": {
+    "ok": 10
+   }
+  },
+  "Theme.set_stylebox": {
+   "call": {
+    "ok": 72
+   }
+  },
+  "Theme.set_type_variation": {
+   "call": {
+    "ok": 6
+   }
+  },
+  "TorusMesh.TorusMesh": {
+   "new": {
+    "ok": 2
+   }
+  },
+  "TorusMesh.inner_radius": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "TorusMesh.outer_radius": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "TorusMesh.ring_segments": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "TorusMesh.rings": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "VBoxContainer.VBoxContainer": {
+   "new": {
+    "ok": 41
+   }
+  },
+  "VehicleBody3D.VehicleBody3D": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "VehicleWheel3D.VehicleWheel3D": {
+   "new": {
+    "ok": 4
+   }
+  },
+  "VehicleWheel3D.damping_compression": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "VehicleWheel3D.damping_relaxation": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "VehicleWheel3D.is_in_contact": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "VehicleWheel3D.suspension_max_force": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "VehicleWheel3D.suspension_stiffness": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "VehicleWheel3D.suspension_travel": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "VehicleWheel3D.use_as_steering": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "VehicleWheel3D.use_as_traction": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "VehicleWheel3D.wheel_friction_slip": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "VehicleWheel3D.wheel_radius": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "VehicleWheel3D.wheel_rest_length": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "VehicleWheel3D.wheel_roll_influence": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "Viewport.get_camera_3d": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Viewport.get_visible_rect": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "VisualInstance3D.layers": {
+   "set": {
+    "ok": 47
+   }
+  },
+  "World3D.navigation_map": {
+   "get": {
+    "ok": 3
+   }
+  },
+  "WorldEnvironment.WorldEnvironment": {
+   "new": {
+    "ok": 9
+   }
+  },
+  "WorldEnvironment.environment": {
+   "set": {
+    "ok": 9
+   }
+  }
+ },
+ "sources": 3,
+ "unresolved": {
+  "call:CanvasLayer.close": 1,
+  "call:CanvasLayer.open": 1,
+  "call:CharacterBody3D.take_damage": 3,
+  "call:Node.apply_settings": 2,
+  "call:Node.boom": 1,
+  "call:Node.deferred_boom": 2,
+  "call:Node.make": 1,
+  "call:Node.make_lambda": 1,
+  "call:Node.take": 1,
+  "call:Node.thread_boom": 1,
+  "call:Node.warn": 1,
+  "call:Node3D.count": 5,
+  "call:Node3D.groan": 2,
+  "call:Node3D.heal": 1,
+  "call:Node3D.lateral": 76,
+  "call:Node3D.point": 8,
+  "call:Node3D.right": 4,
+  "call:Node3D.roar": 1,
+  "call:Node3D.skin": 1,
+  "call:Node3D.spawn": 2,
+  "call:Node3D.take_damage": 9,
+  "get:AnimatableBody3D.script": 5,
+  "get:Area3D.script": 15,
+  "get:Camera3D.script": 2,
+  "get:CanvasLayer.script": 1,
+  "get:CharacterBody3D.air_jumps": 2,
+  "get:CharacterBody3D.dead": 2,
+  "get:CharacterBody3D.frozen": 1,
+  "get:CharacterBody3D.health": 3,
+  "get:CharacterBody3D.rising": 5,
+  "get:CharacterBody3D.script": 24,
+  "get:Control.script": 6,
+  "get:Node.autopilot": 2,
+  "get:Node.counts": 1,
+  "get:Node.frames": 22,
+  "get:Node.gems": 2,
+  "get:Node.god_mode": 1,
+  "get:Node.grid": 1,
+  "get:Node.has_key": 2,
+  "get:Node.health": 1,
+  "get:Node.missing": 1,
+  "get:Node.nodes": 2,
+  "get:Node.run": 1,
+  "get:Node.score": 2,
+  "get:Node.script": 18,
+  "get:Node.seen": 2,
+  "get:Node.wave": 11,
+  "get:Node.won": 4,
+  "get:Node3D.cars": 1,
+  "get:Node3D.deaths": 1,
+  "get:Node3D.done": 1,
+  "get:Node3D.gems": 1,
+  "get:Node3D.gems_total": 1,
+  "get:Node3D.hp": 3,
+  "get:Node3D.jumps": 1,
+  "get:Node3D.last_source": 2,
+  "get:Node3D.open_keys": 1,
+  "get:Node3D.order": 1,
+  "get:Node3D.player": 5,
+  "get:Node3D.script": 45,
+  "get:Node3D.speed": 3,
+  "get:Node3D.spells": 1,
+  "get:Node3D.state": 70,
+  "get:Node3D.timer": 2,
+  "get:Node3D.wave": 1,
+  "get:StaticBody3D.is_open": 1,
+  "get:StaticBody3D.lit": 12,
+  "get:StaticBody3D.script": 5,
+  "get:VehicleBody3D.controls_enabled": 2,
+  "get:VehicleBody3D.driver": 7,
+  "get:VehicleBody3D.gear": 1,
+  "get:VehicleBody3D.index": 76,
+  "get:VehicleBody3D.position_in_race": 6,
+  "get:VehicleBody3D.progress": 5,
+  "get:VehicleBody3D.script": 11,
+  "get:VehicleBody3D.track": 4,
+  "set:AnimatableBody3D.delay": 4,
+  "set:AnimatableBody3D.key": 4,
+  "set:AnimatableBody3D.offset": 1,
+  "set:AnimatableBody3D.period": 1,
+  "set:AnimatableBody3D.script": 8,
+  "set:Area2D.script": 2,
+  "set:Area3D.index": 5,
+  "set:Area3D.keys": 5,
+  "set:Area3D.kind": 9,
+  "set:Area3D.lift_top": 1,
+  "set:Area3D.script": 11,
+  "set:Area3D.spells": 5,
+  "set:Camera3D.center": 2,
+  "set:Camera3D.script": 5,
+  "set:CanvasLayer.script": 11,
+  "set:CharacterBody2D.script": 1,
+  "set:CharacterBody3D.ai_aim": 5,
+  "set:CharacterBody3D.ai_cast": 5,
+  "set:CharacterBody3D.ai_dash": 2,
+  "set:CharacterBody3D.ai_jump": 3,
+  "set:CharacterBody3D.ai_jump_held": 4,
+  "set:CharacterBody3D.ai_move": 347,
+  "set:CharacterBody3D.anim_rate": 3,
+  "set:CharacterBody3D.attack_cooldown": 3,
+  "set:CharacterBody3D.attack_range": 3,
+  "set:CharacterBody3D.attack_windup": 3,
+  "set:CharacterBody3D.autopilot_path": 1,
+  "set:CharacterBody3D.color": 5,
+  "set:CharacterBody3D.cooldown": 2,
+  "set:CharacterBody3D.damage": 3,
+  "set:CharacterBody3D.demo": 7,
+  "set:CharacterBody3D.face_dir": 1,
+  "set:CharacterBody3D.home_radius": 5,
+  "set:CharacterBody3D.kind": 3,
+  "set:CharacterBody3D.mana": 3,
+  "set:CharacterBody3D.max_health": 3,
+  "set:CharacterBody3D.score_value": 3,
+  "set:CharacterBody3D.script": 10,
+  "set:CharacterBody3D.speed": 3,
+  "set:ColorRect.script": 1,
+  "set:Control.color": 6,
+  "set:Control.script": 11,
+  "set:Control.shape": 6,
+  "set:Node.a": 1,
+  "set:Node.autopilot": 3,
+  "set:Node.counts": 1,
+  "set:Node.grid": 1,
+  "set:Node.health": 1,
+  "set:Node.nodes": 3,
+  "set:Node.noisy": 2,
+  "set:Node.quality": 2,
+  "set:Node.script": 20,
+  "set:Node2D.script": 2,
+  "set:Node3D.bake_navigation": 1,
+  "set:Node3D.half_width": 1,
+  "set:Node3D.lifetime": 9,
+  "set:Node3D.lines": 1,
+  "set:Node3D.points": 1,
+  "set:Node3D.script": 40,
+  "set:Node3D.speed": 2,
+  "set:Node3D.speeds": 1,
+  "set:Node3D.spells": 2,
+  "set:Node3D.step": 1,
+  "set:OmniLight3D.script": 2,
+  "set:PanelContainer.script": 3,
+  "set:StaticBody3D.key": 2,
+  "set:StaticBody3D.script": 6,
+  "set:VehicleBody3D.driver": 1,
+  "set:VehicleBody3D.script": 1
+ }
+}
