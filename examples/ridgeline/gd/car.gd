@@ -23,6 +23,9 @@ signal finished_race(car: VehicleBody3D)
 @export var grip_assist := 2.4
 @export var front_slip := 3.4
 @export var rear_slip := 3.2
+## Roll stabiliser (per kg of mass): a spring and damper about the forward axis.
+@export var roll_stiffness := 30.0
+@export var roll_damping := 8.0
 
 const GEARS := [0.0, 13.0, 23.0, 33.0, 44.0, 56.0, 80.0]
 const WHEELBASE := 2.76
@@ -107,6 +110,7 @@ func _physics_process(delta: float) -> void:
 		braking = 1.0
 		handbrake = false
 	_apply_forces(delta)
+	_stabilize()
 	_track_progress()
 	_recover(delta)
 	_update_gauges()
@@ -181,6 +185,20 @@ func _apply_forces(delta: float) -> void:
 	for w in wheels:
 		if not w.use_as_steering:
 			w.wheel_friction_slip = rear_slip * (0.45 if handbrake else 1.0)
+
+
+func _stabilize() -> void:
+	# An arcade anti-roll bar. A rigid box on four raycast wheels has nothing that resists roll,
+	# so a barrier striking the body above the centre of mass tipped the car onto two wheels
+	# (up to about 55 degrees in glancing hits at 70-110 km/h; about 17 at most with this).
+	# It pulls the car back level and damps the roll rate. Upside down is left to _recover().
+	var up := global_basis.y
+	if up.y < 0.3:
+		return
+	var fwd := global_basis.z
+	var roll := up.cross(Vector3.UP).dot(fwd)      # sin(roll angle), signed
+	var rate := angular_velocity.dot(fwd)
+	apply_torque(fwd * (roll * roll_stiffness - rate * roll_damping) * mass)
 
 
 func _track_progress() -> void:

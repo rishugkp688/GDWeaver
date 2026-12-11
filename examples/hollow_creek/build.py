@@ -632,8 +632,8 @@ def _jersey(nav, name, x, z, rot):
 
 
 def _multimesh(parent, name, mesh, transforms, colors=None):
-    """The instance data is assigned as one `buffer`: headless Godot (which the SDK drives) drops
-    set_instance_transform()/set_instance_color(), but keeps and saves the buffer."""
+    """The instance data is assigned as one `buffer` (one round trip).
+    godot_sdk.geometry.multimesh() does the same from numpy arrays."""
     mm = gd.MultiMesh(transform_format=gd.MultiMesh.TRANSFORM_3D, use_colors=colors is not None, mesh=mesh)
     mm.instance_count = len(transforms)
     flat = []

@@ -34,6 +34,8 @@
   `godot --headless --path <proj> --check-only --script res://.godot_sdk/bridge.gd` (see HANDOFF.md).
 - Engine assumptions belong in tests, not comments. When an experiment disproves one, write
   it down in KNOWN_LIMITATIONS.md and CHANGELOG.md.
+- The wire protocol is versioned (`PROTOCOL` in `runtime.py` and the bridge). Change both
+  together, and keep the decoder accepting the older forms where it costs nothing.
 - Use status words precisely: implemented, verified, partial, unsupported, blocked, design-only.
 
 ## Where things are
@@ -46,3 +48,6 @@
 | Wire codec / transport / launcher | `variant.py`, `transport.py`, `engine.py` |
 | Bridge (GDScript, runs inside Godot) | `godot_sdk/bridge/godot_sdk_bridge.gd` |
 | Bindings generator and verifier | `generate.py`, `verify.py`, `bindings/` |
+| numpy helpers (meshes, terrain, MultiMesh, images, curves) | `godot_sdk/geometry.py` |
+| `gdweaver` command | `godot_sdk/cli.py` |
+| User documentation | `docs/` (update it with any user-visible change) |

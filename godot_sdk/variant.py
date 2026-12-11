@@ -1,4 +1,4 @@
-"""Godot value types with local math, and the wire codec (protocol 2).
+"""Godot value types with local math, and the wire codec (protocol 3).
 
 Value types (Vector3, Color, Transform3D, ...) are immutable Python values: setting a
 component raises ImmutableValue with the fix. Math runs locally; differential tests
@@ -6,14 +6,17 @@ check it against the engine.
 
 Wire format: ints "i:<decimal>", floats "d:<IEEE-754 bit pattern as int64>" (exact,
 including NaN, infinity and -0.0), strings "s:", StringName "sn:", NodePath "np:", structs
-and packed arrays {"type": T, "args": [...]} with every number tagged, PackedByteArray as
-base64, typed containers with element types, objects as handles {"$h": id}.
+{"type": T, "args": [...]} with every number tagged, numeric packed arrays {"type": T, "raw":
+base64 of little-endian values} (vector/colour arrays add "f": bytes per component),
+PackedByteArray as base64, typed containers with element types, objects as handles {"$h": id}.
 """
 from __future__ import annotations
 
 import base64
 import math
 import struct
+import sys
+from array import array
 from typing import Any, Callable, Iterable, NamedTuple
 
 from .errors import ImmutableValue, UnsupportedValue
@@ -256,6 +259,8 @@ class _Vec(_Value):
 
 class Vector2(_Vec):
     __slots__ = ("x", "y")
+    x: float
+    y: float
     _fields = ("x", "y")
 
     def __init__(self, x: float = 0.0, y: float = 0.0):
@@ -291,6 +296,8 @@ class Vector2(_Vec):
 
 class Vector2i(_Vec):
     __slots__ = ("x", "y")
+    x: int
+    y: int
     _fields = ("x", "y")
     _int_type = True
 
@@ -309,6 +316,9 @@ class Vector2i(_Vec):
 
 class Vector3(_Vec):
     __slots__ = ("x", "y", "z")
+    x: float
+    y: float
+    z: float
     _fields = ("x", "y", "z")
 
     def __init__(self, x: float = 0.0, y: float = 0.0, z: float = 0.0):
@@ -336,6 +346,9 @@ class Vector3(_Vec):
 
 class Vector3i(_Vec):
     __slots__ = ("x", "y", "z")
+    x: int
+    y: int
+    z: int
     _fields = ("x", "y", "z")
     _int_type = True
 
@@ -357,6 +370,10 @@ class Vector3i(_Vec):
 
 class Vector4(_Vec):
     __slots__ = ("x", "y", "z", "w")
+    x: float
+    y: float
+    z: float
+    w: float
     _fields = ("x", "y", "z", "w")
 
     def __init__(self, x: float = 0.0, y: float = 0.0, z: float = 0.0, w: float = 0.0):
@@ -370,6 +387,10 @@ class Vector4(_Vec):
 
 class Vector4i(_Vec):
     __slots__ = ("x", "y", "z", "w")
+    x: int
+    y: int
+    z: int
+    w: int
     _fields = ("x", "y", "z", "w")
     _int_type = True
 
@@ -396,6 +417,10 @@ Vector3.BACK = Vector3(0, 0, 1)  # type: ignore[attr-defined]
 class Color(_Vec):
     """Color(r, g, b, a=1.0) or Color("#rrggbb[aa]"). Components are 32-bit floats in Godot."""
     __slots__ = ("r", "g", "b", "a")
+    r: float
+    g: float
+    b: float
+    a: float
     _fields = ("r", "g", "b", "a")
 
     def __init__(self, r: Any = 0.0, g: float = 0.0, b: float = 0.0, a: float = 1.0):
@@ -441,6 +466,10 @@ class Color(_Vec):
 
 class Quaternion(_Value):
     __slots__ = ("x", "y", "z", "w")
+    x: float
+    y: float
+    z: float
+    w: float
     _fields = ("x", "y", "z", "w")
 
     def __init__(self, x: float = 0.0, y: float = 0.0, z: float = 0.0, w: float = 1.0):
@@ -488,6 +517,9 @@ class Quaternion(_Value):
 class Basis(_Value):
     """3x3 matrix stored as columns x, y, z, as Godot exposes them."""
     __slots__ = ("x", "y", "z")
+    x: Vector3
+    y: Vector3
+    z: Vector3
     _fields = ("x", "y", "z")
 
     def __init__(self, x: Any = None, y: Any = None, z: Any = None):
@@ -626,6 +658,8 @@ Basis.IDENTITY = Basis()  # type: ignore[attr-defined]
 
 class Transform3D(_Value):
     __slots__ = ("basis", "origin")
+    basis: Basis
+    origin: Vector3
     _fields = ("basis", "origin")
 
     def __init__(self, basis: Any = None, origin: Any = None):
@@ -682,6 +716,9 @@ Transform3D.IDENTITY = Transform3D()  # type: ignore[attr-defined]
 class Transform2D(_Value):
     """Columns x, y and origin, as Godot exposes them."""
     __slots__ = ("x", "y", "origin")
+    x: Vector2
+    y: Vector2
+    origin: Vector2
     _fields = ("x", "y", "origin")
 
     def __init__(self, x: Any = None, y: Any = None, origin: Any = None):
@@ -728,6 +765,8 @@ Transform2D.IDENTITY = Transform2D()  # type: ignore[attr-defined]
 class Rect2(_Value):
     """Rect2(position, size) or Rect2(x, y, width, height)."""
     __slots__ = ("position", "size")
+    position: Vector2
+    size: Vector2
     _fields = ("position", "size")
     _vec = Vector2
 
@@ -764,6 +803,8 @@ class Rect2i(Rect2):
 class Plane(_Value):
     """Plane(normal, d) or Plane(a, b, c, d)."""
     __slots__ = ("normal", "d")
+    normal: Vector3
+    d: float
     _fields = ("normal", "d")
 
     def __init__(self, *args: Any, normal: Any = None, d: float = 0.0):
@@ -784,6 +825,8 @@ class Plane(_Value):
 
 class AABB(_Value):
     __slots__ = ("position", "size")
+    position: Vector3
+    size: Vector3
     _fields = ("position", "size")
 
     def __init__(self, position: Any = None, size: Any = None):
@@ -800,6 +843,10 @@ class AABB(_Value):
 class Projection(_Value):
     """4x4 matrix as columns x, y, z, w (Vector4)."""
     __slots__ = ("x", "y", "z", "w")
+    x: Vector4
+    y: Vector4
+    z: Vector4
+    w: Vector4
     _fields = ("x", "y", "z", "w")
 
     def __init__(self, x: Any = None, y: Any = None, z: Any = None, w: Any = None):
@@ -888,23 +935,74 @@ class TypedDict(dict):
 
 
 class _Packed(list):
+    """Godot packed array. Accepts any iterable, including numpy arrays: gd.PackedVector3Array(
+    np_points) takes an (n, 3) array, gd.PackedFloat32Array(heights.ravel()) a flat one.
+    .to_numpy() gives a numpy array back. Numeric packed arrays travel as raw bytes."""
     __slots__ = ()
     _elem: Callable[[Any], Any] = staticmethod(lambda v: v)
+    _width = 0          # components per element for vector/colour arrays
+    _dtype = ""         # numpy dtype for to_numpy()
 
     def __init__(self, items: Iterable = ()):
+        if hasattr(items, "__array_interface__") or hasattr(items, "__array__"):
+            items = _from_numpy(items, self._width, type(self).__name__)
+            if self._width:
+                vt = _PACKED_FLAT[type(self).__name__][1]
+                super().__init__(_fast(vt, r) for r in items)
+                return
         super().__init__(self._elem(v) for v in items)
+
+    @classmethod
+    def _trusted(cls, items: list) -> Any:
+        """Build from values already of the right type (decoded from the wire)."""
+        out = cls.__new__(cls)
+        list.extend(out, items)
+        return out
+
+    def to_numpy(self) -> Any:
+        """A numpy copy: shape (n,) for number arrays, (n, components) for vectors and colours."""
+        import numpy as np
+        if self._width:
+            return np.array([e._tuple() for e in self], dtype=self._dtype or np.float64).reshape(-1, self._width)
+        return np.array(list(self), dtype=self._dtype or None)
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}({list.__repr__(self)})"
 
 
+def _fast(cls: Any, vals: Any) -> Any:
+    """A value type from components already known to be floats (decoded or from numpy)."""
+    o = object.__new__(cls)
+    for f, x in zip(cls._fields, vals):
+        object.__setattr__(o, f, x)
+    return o
+
+
+def _from_numpy(a: Any, width: int, what: str) -> list:
+    import numpy as np
+    arr = np.asarray(a)
+    if width:
+        if arr.ndim == 1 and arr.size % width == 0:
+            arr = arr.reshape(-1, width)
+        if arr.ndim != 2 or arr.shape[1] != width:
+            raise UnsupportedValue(f"{what} needs an (n, {width}) array, got shape {arr.shape}")
+        return arr.astype(np.float64).tolist()
+    if arr.ndim != 1:
+        arr = arr.ravel()
+    if np.issubdtype(arr.dtype, np.integer) or arr.dtype == np.bool_:
+        return [int(x) for x in arr.tolist()]
+    return [float(x) for x in arr.astype(np.float64).tolist()]
+
+
 class PackedInt32Array(_Packed):
     __slots__ = ()
+    _dtype = "int32"
     _elem = staticmethod(lambda v: _int(v, "element"))
 
 
 class PackedInt64Array(_Packed):
     __slots__ = ()
+    _dtype = "int64"
 
     @staticmethod
     def _elem(v):
@@ -917,11 +1015,13 @@ class PackedInt64Array(_Packed):
 
 class PackedFloat32Array(_Packed):
     __slots__ = ()
+    _dtype = "float32"
     _elem = staticmethod(lambda v: _num(v, "element"))
 
 
 class PackedFloat64Array(_Packed):
     __slots__ = ()
+    _dtype = "float64"
     _elem = staticmethod(lambda v: _num(v, "element"))
 
 
@@ -936,21 +1036,29 @@ def _bad_str(v):
 
 class PackedVector2Array(_Packed):
     __slots__ = ()
+    _dtype = "float32"
+    _width = 2
     _elem = staticmethod(lambda v: v if isinstance(v, Vector2) else Vector2(*v))
 
 
 class PackedVector3Array(_Packed):
     __slots__ = ()
+    _dtype = "float32"
+    _width = 3
     _elem = staticmethod(lambda v: v if isinstance(v, Vector3) else Vector3(*v))
 
 
 class PackedVector4Array(_Packed):
     __slots__ = ()
+    _dtype = "float32"
+    _width = 4
     _elem = staticmethod(lambda v: v if isinstance(v, Vector4) else Vector4(*v))
 
 
 class PackedColorArray(_Packed):
     __slots__ = ()
+    _dtype = "float32"
+    _width = 4
     _elem = staticmethod(lambda v: v if isinstance(v, Color) else Color(*v))
 
 
@@ -975,6 +1083,7 @@ class Opaque:
 class RID:
     """Godot RID: an id for a server-side resource. Round-trips to the same engine process only."""
     __slots__ = ("id",)
+    id: int
 
     def __init__(self, id: int = 0):
         object.__setattr__(self, "id", int(id))
@@ -1081,6 +1190,38 @@ _PACKED_FLAT = {"PackedVector2Array": (PackedVector2Array, Vector2, 2),
                 "PackedColorArray": (PackedColorArray, Color, 4)}
 
 
+_PACKED_CODE = {"PackedInt32Array": "i", "PackedInt64Array": "q",
+                "PackedFloat32Array": "f", "PackedFloat64Array": "d"}
+_SWAP = sys.byteorder != "little"
+
+
+def _raw(code: str, values: Any) -> str:
+    """Numbers -> base64 of little-endian machine values (protocol 3). float32 follows
+    IEEE rounding, as Godot's own conversion does; out-of-range values become infinity."""
+    a: array[Any] = array(code)
+    if code == "f":
+        try:
+            a.fromlist([float(x) for x in values])
+        except OverflowError:
+            a = array("f", [x if -3.4028234663852886e38 <= x <= 3.4028234663852886e38 or x != x
+                            else math.copysign(math.inf, x) for x in map(float, values)])
+    elif code == "d":
+        a.fromlist([float(x) for x in values])
+    else:
+        a.fromlist(list(values))
+    if _SWAP:
+        a.byteswap()
+    return base64.b64encode(a.tobytes()).decode("ascii")
+
+
+def _unraw(code: str, text: str) -> list:
+    a: array[Any] = array(code)
+    a.frombytes(base64.b64decode(text))
+    if _SWAP:
+        a.byteswap()
+    return a.tolist()
+
+
 def enc_int(v: int) -> str:
     if not INT64_MIN <= v <= INT64_MAX:
         raise UnsupportedValue(f"{v} does not fit Godot's signed 64-bit int")
@@ -1150,11 +1291,11 @@ def encode(value: Any, hook: Callable[[Any], Any] | None = None) -> Any:
         return {"type": "PackedStringArray", "args": list(value)}
     for name, cls in _PACKED_NUM.items():
         if isinstance(value, cls):
-            conv = enc_int if "Int" in name else (lambda x: enc_float(float(x)))
-            return {"type": name, "args": [conv(x) for x in value]}
+            return {"type": name, "raw": _raw(_PACKED_CODE[name], value)}
     for name, (cls, _vt, _w) in _PACKED_FLAT.items():
         if isinstance(value, cls):
-            return {"type": name, "args": [_enc_num(c) for e in value for c in e._tuple()]}
+            return {"type": name, "f": 4,
+                    "raw": _raw("f", [c for e in value for c in e._tuple()])}
     if isinstance(value, TypedArray):
         if value.of.builtin == 0:
             return [encode(v, hook) for v in value]
@@ -1230,11 +1371,18 @@ def decode(value: Any, hook: Callable[[dict], Any] | None = None) -> Any:
         if t == "PackedStringArray":
             return PackedStringArray(a)
         if t in _PACKED_NUM:
+            if "raw" in value:
+                return _PACKED_NUM[t]._trusted(_unraw(_PACKED_CODE[t], value["raw"]))
             return _PACKED_NUM[t]([dec_num(x) for x in a])
         if t in _PACKED_FLAT:
             cls, vt, w = _PACKED_FLAT[t]
-            nums = [dec_num(x) for x in a]
-            return cls(vt(*nums[i:i + w]) for i in range(0, len(nums), w))
+            if "raw" in value:
+                nums = _unraw("d" if int(value.get("f", 4)) == 8 else "f", value["raw"])
+            else:
+                nums = [dec_num(x) for x in a]
+            if len(nums) % w:
+                raise UnsupportedValue(f"{t} needs a multiple of {w} numbers")
+            return cls._trusted([_fast(vt, nums[i:i + w]) for i in range(0, len(nums), w)])
         raise UnsupportedValue(f"unknown wire type {t!r}")
     raise UnsupportedValue(f"unexpected wire value {value!r}")
 

@@ -229,6 +229,39 @@ def test_driving(project):
         assert sorted(c.vars.position_in_race for c in order) == [1, 2, 3, 4, 5, 6]
 
 
+def test_barrier_hits_stay_upright(project):
+    """Glancing barrier hits at speed do not tip the car (the roll stabiliser in car.gd). Before
+    it, 70 km/h at 15 degrees rolled the car about 50 degrees and 90 km/h at 25 degrees 54."""
+    worst = []
+    for kmh, angle in ((70, 15), (90, 25)):
+        for side in (1, -1):
+            with project.play("res://scenes/race.tscn") as game:
+                race = game.scene
+                player = race.vars.player
+                track = player.vars.track
+                for _ in range(30):
+                    game.seconds(0.5)
+                    if race.vars.state == 2:
+                        break
+                pt, nxt = track.point(40), track.point(41)
+                fwd = (nxt - pt).normalized()
+                heading = fwd.rotated(gd.Vector3(0, 1, 0), -math.radians(angle) * side)
+                player.global_transform = gd.Transform3D(gd.Basis.looking_at(-heading, gd.Vector3(0, 1, 0)),
+                                                         pt + track.right(40) * (3.5 * side) + gd.Vector3(0, 0.6, 0))
+                player.linear_velocity = heading * (kmh / 3.6)
+                player.angular_velocity = gd.Vector3()
+                game.press("accelerate")
+                lowest, hit = 1.0, False
+                for _ in range(40):
+                    game.seconds(0.05)
+                    lowest = min(lowest, player.global_basis.y.y)
+                    hit = hit or abs(track.lateral(player.global_position, player.vars.index)) > 9.5
+                game.release("accelerate")
+                assert hit, "the car should have reached the barrier"
+                worst.append(math.degrees(math.acos(max(-1.0, min(1.0, lowest)))))
+    assert max(worst) < 30, f"tilt in degrees per hit: {[round(w) for w in worst]}"
+
+
 def test_pause_and_settings(project):
     with project.play("res://scenes/race.tscn") as game:
         race = game.scene

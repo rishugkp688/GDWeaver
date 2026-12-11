@@ -1,11 +1,11 @@
 extends SceneTree
-## godot_sdk runtime bridge (protocol 2). Run with:
+## godot_sdk runtime bridge (protocol 3). Run with:
 ##   godot --headless --path <project> --script <absolute path outside the project>
 ## Trusted local development tool: listens on 127.0.0.1 only and requires the
 ## per-session token passed in the GODOT_SDK_TOKEN environment variable.
 ## The bridge is generic: it knows no engine classes, only the operations in _run_op.
 
-const PROTOCOL := 2
+const PROTOCOL := 3
 const CAPABILITIES := ["object", "resource.save", "scene.save", "script.attach",
 	"script.validate", "play", "input", "logger", "navigation.bake"]
 const MAX_FRAME := 64 * 1024 * 1024          # bytes per incoming or outgoing frame
@@ -85,6 +85,14 @@ var _main_thread := 0
 var _start_ms := 0
 var _startup_timeout_ms := 30000
 var OUT_CAP := 64 * 1024 * 1024   # unsent bytes before the client counts as dead
+# MultiMesh per-instance calls, redirected to `buffer` (see _mm_call). One MultiMesh is edited
+# at a time in a member variable, so a loop of set_instance_* calls in a batch edits it in place.
+var _mm: MultiMesh = null
+var _mm_buf := PackedFloat32Array()
+var _mm_dirty := false
+const MM_METHODS := ["set_instance_transform", "set_instance_transform_2d", "set_instance_color",
+	"set_instance_custom_data", "get_instance_transform", "get_instance_transform_2d",
+	"get_instance_color", "get_instance_custom_data"]
 
 
 func _initialize() -> void:
@@ -358,6 +366,12 @@ func _dispatch(req: Dictionary) -> void:
 
 
 func _run_batch(ops: Array) -> Dictionary:
+	var out: Dictionary = await _run_batch_ops(ops)
+	_mm_flush()
+	return out
+
+
+func _run_batch_ops(ops: Array) -> Dictionary:
 	var results: Array = []   # native values, for $r references
 	var encoded: Array = []
 	var warnings: Array = []
@@ -444,6 +458,8 @@ func _path_ok(op: Dictionary, path: String) -> bool:
 
 func _run_op(op: Dictionary, results: Array) -> Array:
 	var kind := str(op.get("op", ""))
+	if _mm != null and not (kind == "call" and str(op.get("method", "")) in MM_METHODS):
+		_mm_flush()
 	match kind:
 		"new":
 			var cls := str(op.get("class", ""))
@@ -468,6 +484,8 @@ func _run_op(op: Dictionary, results: Array) -> Array:
 			if not a[0]:
 				return a
 			var args: Array = a[1] if a[1] is Array else []
+			if t[1] is MultiMesh and method in MM_METHODS:
+				return _mm_call(t[1], method, args)
 			var res = t[1].callv(method, args)
 			if res is Object and res != null and not (res is RefCounted) and method in ["instantiate", "duplicate"]:
 				_created[res.get_instance_id()] = true
@@ -1091,9 +1109,11 @@ func _has_prop(o: Object, p: String) -> bool:
 
 
 # --- variants ------------------------------------------------------------------
-# Wire format (protocol 2): ints "i:<decimal>", floats "d:<int64 bit pattern>" (exact,
-# includes NaN and infinity), strings "s:", StringName "sn:", NodePath "np:"; structs and
-# packed arrays {"type", "args"} with every number tagged; PackedByteArray as base64;
+# Wire format (protocol 3): ints "i:<decimal>", floats "d:<int64 bit pattern>" (exact,
+# includes NaN and infinity), strings "s:", StringName "sn:", NodePath "np:"; structs
+# {"type", "args"} with every number tagged; numeric packed arrays {"type", "raw"} as base64 of
+# their little-endian bytes (vector and colour arrays add "f": bytes per component);
+# PackedByteArray as base64;
 # typed containers carry their element types; objects travel as handles {"$h": id}.
 
 func _wrap(o: Object) -> Dictionary:
@@ -1185,10 +1205,7 @@ func _enc(v):
 			# raw_to_base64 logs an engine error for empty input: encode that case directly.
 			return {"type": "PackedByteArray", "b64": Marshalls.raw_to_base64(v) if not v.is_empty() else ""}
 		TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY, TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_FLOAT64_ARRAY:
-			var out := []
-			for e in v:
-				out.append(_enc_num(e))
-			return {"type": type_string(typeof(v)), "args": out}
+			return {"type": type_string(typeof(v)), "raw": _b64(v.to_byte_array())}
 		TYPE_PACKED_STRING_ARRAY:
 			return {"type": "PackedStringArray", "args": Array(v)}
 		TYPE_RID:
@@ -1201,11 +1218,9 @@ func _enc(v):
 		TYPE_SIGNAL:
 			return {"type": "Signal", "opaque": str(v)}
 	if PACKED_FLAT.has(typeof(v)):
-		var out := []
-		for e in v:
-			for k in PACKED_FLAT[typeof(v)]:
-				out.append(_enc_num(e[k]))
-		return {"type": type_string(typeof(v)), "args": out}
+		# Colours are always 32-bit floats; vectors use real_t (64-bit in double builds).
+		var f := 4 if typeof(v) == TYPE_PACKED_COLOR_ARRAY or not OS.has_feature("double") else 8
+		return {"type": type_string(typeof(v)), "f": f, "raw": _b64(v.to_byte_array())}
 	if STRUCTS.has(typeof(v)):
 		var n = JSON.from_native(v)
 		var out := []
@@ -1325,6 +1340,8 @@ func _dec(v, results: Array):
 		if tid < 0:
 			_decode_error = "unknown type " + t
 			return null
+		if v.has("raw"):
+			return _dec_raw(tid, t, v)
 		var nums := []
 		for e in v.get("args", []):
 			nums.append(_dec_num(e))
@@ -1361,3 +1378,151 @@ func _dec(v, results: Array):
 		_decode_error = "unsupported type " + t
 		return null
 	return v  # null, bool
+
+
+func _b64(b: PackedByteArray) -> String:
+	# raw_to_base64 logs an engine error for empty input.
+	return Marshalls.raw_to_base64(b) if not b.is_empty() else ""
+
+
+func _dec_raw(tid: int, t: String, v: Dictionary):
+	var b := Marshalls.base64_to_raw(str(v["raw"])) if not str(v["raw"]).is_empty() else PackedByteArray()
+	match tid:
+		TYPE_PACKED_INT32_ARRAY:
+			return b.to_int32_array()
+		TYPE_PACKED_INT64_ARRAY:
+			return b.to_int64_array()
+		TYPE_PACKED_FLOAT32_ARRAY:
+			return b.to_float32_array()
+		TYPE_PACKED_FLOAT64_ARRAY:
+			return b.to_float64_array()
+	if not PACKED_FLAT.has(tid):
+		_decode_error = "%s cannot travel as raw bytes" % t
+		return null
+	var w: int = PACKED_FLAT[tid]
+	var f := int(v.get("f", 4))
+	if f != 4 and f != 8 or b.size() % (w * f) != 0:
+		_decode_error = "%s: %d bytes is not a whole number of %d x %d-byte elements" % [t, b.size(), w, f]
+		return null
+	var native := 4 if tid == TYPE_PACKED_COLOR_ARRAY or not OS.has_feature("double") else 8
+	if f == native:
+		match tid:
+			TYPE_PACKED_VECTOR2_ARRAY: return b.to_vector2_array()
+			TYPE_PACKED_VECTOR3_ARRAY: return b.to_vector3_array()
+			TYPE_PACKED_VECTOR4_ARRAY: return b.to_vector4_array()
+			TYPE_PACKED_COLOR_ARRAY: return b.to_color_array()
+	var nums = b.to_float32_array() if f == 4 else b.to_float64_array()
+	var out = type_convert([], tid)
+	for k in range(0, nums.size(), w):
+		match tid:
+			TYPE_PACKED_VECTOR2_ARRAY: out.append(Vector2(nums[k], nums[k + 1]))
+			TYPE_PACKED_VECTOR3_ARRAY: out.append(Vector3(nums[k], nums[k + 1], nums[k + 2]))
+			TYPE_PACKED_VECTOR4_ARRAY: out.append(Vector4(nums[k], nums[k + 1], nums[k + 2], nums[k + 3]))
+			TYPE_PACKED_COLOR_ARRAY: out.append(Color(nums[k], nums[k + 1], nums[k + 2], nums[k + 3]))
+	return out
+
+
+# --- MultiMesh instances ----------------------------------------------------------
+# The headless (dummy) renderer that sessions run on drops MultiMesh per-instance data:
+# set_instance_transform() and set_instance_color() do nothing and the scene saves no instances.
+# The `buffer` property is kept and saved, so instance calls from Python edit the buffer:
+# per instance 12 floats for a 3D transform (rows of [basis | origin]) or 8 for 2D, then 4 for
+# the colour and 4 for custom data when enabled. Instances never set are identity transforms,
+# white and zero custom data. Calls made by game scripts in a play session are not redirected.
+
+func _mm_layout(mm: MultiMesh) -> Array:
+	var t := 12 if mm.transform_format == MultiMesh.TRANSFORM_3D else 8
+	var c := 4 if mm.use_colors else 0
+	return [t + c + (4 if mm.use_custom_data else 0), t, t + c]
+
+
+func _mm_load(mm: MultiMesh) -> void:
+	if _mm == mm:
+		return
+	_mm_flush()
+	var lay := _mm_layout(mm)
+	var stride: int = lay[0]
+	var n := mm.instance_count
+	_mm_buf = mm.buffer
+	if _mm_buf.size() != n * stride:
+		_mm_buf = PackedFloat32Array()
+		_mm_buf.resize(n * stride)
+		for i in n:
+			var o := i * stride
+			if stride >= 12 and lay[1] == 12:
+				_mm_buf[o] = 1.0
+				_mm_buf[o + 5] = 1.0
+				_mm_buf[o + 10] = 1.0
+			else:
+				_mm_buf[o] = 1.0
+				_mm_buf[o + 5] = 1.0
+			if mm.use_colors:
+				for k in 4:
+					_mm_buf[o + lay[1] + k] = 1.0
+	_mm = mm
+	_mm_dirty = false
+
+
+func _mm_flush() -> void:
+	if _mm != null and _mm_dirty and is_instance_valid(_mm):
+		_mm.buffer = _mm_buf
+	_mm = null
+	_mm_buf = PackedFloat32Array()
+	_mm_dirty = false
+
+
+func _mm_call(mm: MultiMesh, method: String, args: Array) -> Array:
+	var is3d := mm.transform_format == MultiMesh.TRANSFORM_3D
+	var want := 2 if method.begins_with("set_") else 1
+	if args.size() != want or typeof(args[0]) != TYPE_INT:
+		return _fail("MultiMesh.%s expects %d argument(s), the first an instance index" % [method, want])
+	var i: int = args[0]
+	if i < 0 or i >= mm.instance_count:
+		return _fail("MultiMesh.%s: instance %d is out of range (instance_count is %d; set instance_count first)" % [
+			method, i, mm.instance_count])
+	if method.ends_with("_transform") and not is3d or method.ends_with("_2d") and is3d:
+		return _fail("MultiMesh.%s does not match transform_format %s" % [method, "TRANSFORM_3D" if is3d else "TRANSFORM_2D"])
+	if method.ends_with("_color") and not mm.use_colors:
+		return _fail("MultiMesh.%s needs use_colors = true (set it before instance_count)" % method)
+	if method.ends_with("_custom_data") and not mm.use_custom_data:
+		return _fail("MultiMesh.%s needs use_custom_data = true (set it before instance_count)" % method)
+	_mm_load(mm)
+	var lay := _mm_layout(mm)
+	var o: int = i * int(lay[0])
+	var v = args[1] if want == 2 else null
+	match method:
+		"set_instance_transform":
+			if typeof(v) != TYPE_TRANSFORM3D:
+				return _fail("MultiMesh.set_instance_transform expects a Transform3D")
+			var b: Basis = v.basis
+			var rows := [b.x.x, b.y.x, b.z.x, v.origin.x, b.x.y, b.y.y, b.z.y, v.origin.y,
+				b.x.z, b.y.z, b.z.z, v.origin.z]
+			for k in 12:
+				_mm_buf[o + k] = rows[k]
+		"set_instance_transform_2d":
+			if typeof(v) != TYPE_TRANSFORM2D:
+				return _fail("MultiMesh.set_instance_transform_2d expects a Transform2D")
+			var rows := [v.x.x, v.y.x, 0.0, v.origin.x, v.x.y, v.y.y, 0.0, v.origin.y]
+			for k in 8:
+				_mm_buf[o + k] = rows[k]
+		"set_instance_color", "set_instance_custom_data":
+			if typeof(v) != TYPE_COLOR:
+				return _fail("MultiMesh.%s expects a Color" % method)
+			var off: int = lay[1] if method == "set_instance_color" else lay[2]
+			_mm_buf[o + off] = v.r
+			_mm_buf[o + off + 1] = v.g
+			_mm_buf[o + off + 2] = v.b
+			_mm_buf[o + off + 3] = v.a
+		"get_instance_transform":
+			var r := _mm_buf.slice(o, o + 12)
+			return _ok(Transform3D(Vector3(r[0], r[4], r[8]), Vector3(r[1], r[5], r[9]),
+				Vector3(r[2], r[6], r[10]), Vector3(r[3], r[7], r[11])))
+		"get_instance_transform_2d":
+			var r := _mm_buf.slice(o, o + 8)
+			return _ok(Transform2D(Vector2(r[0], r[4]), Vector2(r[1], r[5]), Vector2(r[3], r[7])))
+		"get_instance_color", "get_instance_custom_data":
+			var off: int = lay[1] if method == "get_instance_color" else lay[2]
+			return _ok(Color(_mm_buf[o + off], _mm_buf[o + off + 1], _mm_buf[o + off + 2], _mm_buf[o + off + 3]))
+	if want == 2:
+		_mm_dirty = true
+	return _ok(null)

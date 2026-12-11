@@ -1,0 +1,271 @@
+"""The `gdweaver` command (also `python -m godot_sdk`).
+
+    gdweaver doctor                  check Python, Godot, numpy and a real session
+    gdweaver new my_game             a starter build script and its generated project
+    gdweaver play my_game/game       open the game in a window (stock Godot)
+    gdweaver edit my_game/game       open the project in the Godot editor
+    gdweaver run my_game/game        run headless for some frames and report errors
+    gdweaver import my_game/game     run Godot's import step for new or changed assets
+    gdweaver screenshot my_game/game --at 1 3 --out shots
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import platform
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from . import __version__, engine
+from .errors import GodotSDKError
+
+STARTER = '''"""Builds the Godot project in ./game from Python. Run it again after any change:
+
+    python build.py            # regenerate ./game (rebuilt from scratch every time)
+    gdweaver play game         # play it in stock Godot
+    gdweaver edit game         # or open it in the editor
+
+The generated folder is an ordinary Godot project: it does not need Python or godot_sdk.
+"""
+import shutil
+from pathlib import Path
+
+import godot_sdk as gd
+
+HERE = Path(__file__).resolve().parent
+GAME = HERE / "game"
+
+PLAYER = """extends CharacterBody3D
+@export var speed := 6.0
+
+func _physics_process(delta: float) -> void:
+\tvar input := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+\tvelocity.x = input.x * speed
+\tvelocity.z = input.y * speed
+\tif not is_on_floor():
+\t\tvelocity += get_gravity() * delta
+\tmove_and_slide()
+"""
+
+
+def build() -> None:
+    if GAME.exists():
+        shutil.rmtree(GAME)
+    with gd.open_project(GAME, create=True, name="{name}") as project:
+        root = gd.Node3D(name="Main")
+        ground = root.add(gd.StaticBody3D(name="Ground"))
+        ground.add(gd.CollisionShape3D(shape=gd.BoxShape3D(size=(30, 1, 30)), position=(0, -0.5, 0)))
+        grass = gd.StandardMaterial3D(albedo_color=gd.Color("#5a8f3c"))
+        ground.add(gd.MeshInstance3D(mesh=gd.BoxMesh(size=(30, 1, 30), material=grass), position=(0, -0.5, 0)))
+
+        player = root.add(gd.CharacterBody3D(name="Player", position=(0, 1, 0)))
+        player.add(gd.CollisionShape3D(shape=gd.CapsuleShape3D()))
+        player.add(gd.MeshInstance3D(mesh=gd.CapsuleMesh()))
+        player.script = project.scripts.create("res://player.gd", PLAYER)
+
+        root.add(gd.DirectionalLight3D(name="Sun", rotation_degrees=(-50, 30, 0), shadow_enabled=True))
+        root.add(gd.Camera3D(name="Camera", transform=gd.Transform3D(origin=(0, 9, 12)).looking_at((0, 0, 0))))
+        root.add(gd.WorldEnvironment(environment=gd.Environment(
+            background_mode=gd.Environment.BG_SKY, sky=gd.Sky(sky_material=gd.ProceduralSkyMaterial()))))
+
+        project.new_scene("res://main.tscn", root).save()
+        project.settings["application/run/main_scene"] = "res://main.tscn"
+
+        # A play-test inside the session: pressing right moves the player right.
+        with project.play() as game:
+            game.advance(10, physics=True)
+            x0 = game.find("Player").position.x
+            game.press("ui_right")
+            game.seconds(0.5)
+            game.release("ui_right")
+            assert game.find("Player").position.x > x0 + 1, "the player should move right"
+    print(f"built {{GAME}}")
+
+
+if __name__ == "__main__":
+    build()
+'''
+
+
+def _ok(msg: str) -> None:
+    print(f"  ok    {msg}")
+
+
+def _bad(msg: str, fix: str = "") -> None:
+    print(f"  FAIL  {msg}" + (f"\n        fix: {fix}" if fix else ""))
+
+
+def _warn(msg: str) -> None:
+    print(f"  note  {msg}")
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    print(f"gdweaver {__version__} (godot_sdk) on Python {platform.python_version()}, {platform.system()}")
+    failed = 0
+    if sys.version_info < (3, 10):
+        _bad("Python 3.10 or newer is needed", "use a newer Python")
+        failed += 1
+    else:
+        _ok(f"Python {platform.python_version()}")
+    try:
+        binary = engine.find_godot(args.godot)
+        source = "--godot" if args.godot else ("GODOT_BIN" if os.environ.get("GODOT_BIN") else "PATH")
+        _ok(f"Godot binary ({source}): {binary}")
+    except GodotSDKError as e:
+        _bad(str(e), "download Godot 4.6 (standard, not .NET) from godotengine.org and set "
+                     "GODOT_BIN=/path/to/Godot_v4.6-stable_...")
+        return 1
+    try:
+        v, full = engine.check_engine(binary)
+        _ok(f"Godot {full} is supported")
+    except GodotSDKError as e:
+        _bad(str(e), "use a Godot 4.6.x standard build")
+        return 1
+    try:
+        import numpy
+        _ok(f"numpy {numpy.__version__} (godot_sdk.geometry and numpy packed arrays)")
+    except ImportError:
+        _warn("numpy is not installed: godot_sdk.geometry needs it (pip install numpy)")
+    if sys.platform.startswith("linux") and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        _warn("no display found: screenshots and `gdweaver play` need one (authoring does not)")
+    else:
+        _ok("display available (screenshots and windowed play)")
+    _ok(f"cache folder: {engine.cache_dir()}")
+    if args.quick:
+        return failed
+    import godot_sdk as gd
+    t0 = time.monotonic()
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            with gd.open_project(Path(d) / "doctor", create=True, godot=binary) as project:
+                root = gd.Node3D(name="Main")
+                root.add(gd.MeshInstance3D(name="Box", mesh=gd.BoxMesh()))
+                project.new_scene("res://main.tscn", root).save()
+                project.settings["application/run/main_scene"] = "res://main.tscn"
+            r = engine.run_project(Path(d) / "doctor", frames=5, godot=binary)
+            if not r.ok:
+                raise GodotSDKError("the stock game did not run cleanly:\n" + r.output[-2000:])
+        _ok(f"session started, scene saved and run in stock Godot ({time.monotonic() - t0:.1f} s)")
+    except Exception as e:  # noqa: BLE001  (report anything, with its type)
+        _bad(f"a test session failed: {type(e).__name__}: {e}")
+        failed += 1
+    print("all good" if not failed else f"{failed} problem(s) found")
+    return 1 if failed else 0
+
+
+def cmd_new(args: argparse.Namespace) -> int:
+    d = Path(args.folder).resolve()
+    if d.exists() and any(d.iterdir()):
+        print(f"{d} is not empty; pick a new folder", file=sys.stderr)
+        return 1
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "build.py").write_text(STARTER.format(name=d.name))
+    print(f"created {d / 'build.py'}", flush=True)
+    if not args.no_build:
+        r = subprocess.run([sys.executable, str(d / "build.py")], cwd=d,
+                           env=dict(os.environ, **({"GODOT_BIN": args.godot} if args.godot else {})))
+        if r.returncode:
+            return r.returncode
+        print(f"next: edit {d / 'build.py'}, run it again, then `gdweaver play {d / 'game'}`")
+    return 0
+
+
+def _project(path: str) -> Path:
+    p = Path(path).resolve()
+    if not (p / "project.godot").exists():
+        raise SystemExit(f"no project.godot in {p}")
+    return p
+
+
+def cmd_play(args: argparse.Namespace) -> int:
+    binary = engine.find_godot(args.godot)
+    engine.check_engine(binary)
+    cmd = [binary, "--path", str(_project(args.project))] + ([args.scene] if args.scene else [])
+    if args.user_args:
+        cmd += ["--", *args.user_args]
+    return subprocess.call(cmd)
+
+
+def cmd_edit(args: argparse.Namespace) -> int:
+    binary = engine.find_godot(args.godot)
+    engine.check_engine(binary)
+    return subprocess.call([binary, "--editor", "--path", str(_project(args.project))])
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    r = engine.run_project(_project(args.project), scene=args.scene, frames=args.frames, godot=args.godot,
+                           user_args=args.user_args or ())
+    print(r.output.rstrip())
+    if r.errors:
+        print(f"\n{len(r.errors)} engine error(s)", file=sys.stderr)
+    return 0 if r.ok else 1
+
+
+def cmd_import(args: argparse.Namespace) -> int:
+    rep = engine.run_import(engine.find_godot(args.godot), _project(args.project), force=args.force)
+    if not rep.ran:
+        print("nothing to import" + ("" if not rep.errors else ":\n" + "\n".join(rep.errors)))
+    else:
+        print(f"imported in {rep.seconds:.1f} s" + ("" if not rep.errors else ":\n" + "\n".join(rep.errors)))
+    return 1 if rep.errors else 0
+
+
+def cmd_screenshot(args: argparse.Namespace) -> int:
+    shots = engine.screenshot(_project(args.project), args.at, args.out, scene=args.scene,
+                              resolution=args.resolution, overwrite=args.overwrite, godot=args.godot,
+                              user_args=tuple(args.user_args or ()))
+    for s in shots:
+        print(s)
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="gdweaver", description="Build and run Godot projects from Python.")
+    ap.add_argument("--version", action="version", version=f"gdweaver {__version__}")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    def add(name: str, fn, help: str) -> argparse.ArgumentParser:
+        p = sub.add_parser(name, help=help, description=help)
+        p.add_argument("--godot", help="Godot binary (default: GODOT_BIN, then godot/godot4 on PATH)")
+        p.set_defaults(fn=fn)
+        return p
+
+    p = add("doctor", cmd_doctor, "check that everything is set up, with a real test session")
+    p.add_argument("--quick", action="store_true", help="skip the test session")
+    p = add("new", cmd_new, "create a starter build.py in a new folder and build it")
+    p.add_argument("folder")
+    p.add_argument("--no-build", action="store_true", help="only write build.py")
+    for name, fn, help in (("play", cmd_play, "play a project in a window with stock Godot"),
+                           ("run", cmd_run, "run a project headless and report engine errors")):
+        p = add(name, fn, help)
+        p.add_argument("project")
+        p.add_argument("--scene", help="res:// scene to run instead of the main scene")
+        if name == "run":
+            p.add_argument("--frames", type=int, default=300)
+        p.add_argument("user_args", nargs="*", help="after --: arguments for the game")
+    p = add("edit", cmd_edit, "open a project in the Godot editor")
+    p.add_argument("project")
+    p = add("import", cmd_import, "run Godot's import step for new or changed assets")
+    p.add_argument("project")
+    p.add_argument("--force", action="store_true")
+    p = add("screenshot", cmd_screenshot, "PNG screenshots at game times (needs a display)")
+    p.add_argument("project")
+    p.add_argument("--at", type=float, nargs="+", required=True, help="game times in seconds")
+    p.add_argument("--out", default="screenshots")
+    p.add_argument("--scene")
+    p.add_argument("--resolution", default="1280x720")
+    p.add_argument("--overwrite", action="store_true")
+    p.add_argument("user_args", nargs="*", help="after --: arguments for the game")
+    args = ap.parse_args(argv)
+    try:
+        return int(args.fn(args) or 0)
+    except GodotSDKError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

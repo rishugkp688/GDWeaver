@@ -17,6 +17,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from .errors import ImportFailed, ImportTimeout, ProjectLocked, UnsupportedEngine
 
@@ -111,7 +112,7 @@ class ProjectLock:
         d = cache_dir() / "locks"
         d.mkdir(exist_ok=True)
         self.path = d / f"{digest}.lock"
-        self._fh = None
+        self._fh: Any = None
 
     def acquire(self) -> None:
         fh = open(self.path, "a+")

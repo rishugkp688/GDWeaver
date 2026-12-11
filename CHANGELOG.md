@@ -1,5 +1,55 @@
 # Changelog
 
+## Unreleased: ARCANE ASCENT platformer example
+
+### Added
+- `examples/arcane_ascent/`: a third-person low-poly 3D platformer with three spells (Firebolt,
+  Frost, Wind Dash), one level of floating islands, menus, HUD, pause and a summit screen.
+  The islands, rocks, clouds and crystals are numpy meshes (`islands.py`), and the build fails
+  if its jump model finds a gap on the route that can't be crossed. Test hooks: `--autopilot`
+  (follows a route of Marker3D nodes with metadata), `--god`, `--checkpoint=N`, `--capture=<dir>`.
+- `tests/test_benchmark_arcane_ascent.py` (9 tests).
+
+## 0.3.0.dev0: stability, Python data, docs and the gdweaver command
+
+### Added
+- `godot_sdk.geometry` (needs numpy): `array_mesh` (smooth or flat normals, UVs, colours,
+  several surfaces), `terrain` / `heightmap_mesh` / `heightmap_shape` (mesh plus a matching
+  HeightMapShape3D collider), `transforms` and `multimesh` (instances from arrays in one round
+  trip), `image` / `texture`, and `curve3d`. Tested in `tests/test_python_data.py`, including a
+  raycast check that the collider sits at the array's heights and an editor re-save.
+- Packed arrays accept numpy arrays and return them with `.to_numpy()`.
+- `project.import_files()` runs Godot's import step mid-session (no restart), and
+  `project.save_image(array_or_image, "res://x.png|.exr|.webp|.jpg")` writes, imports and
+  returns a Texture2D.
+- `project.settings.input_actions({"jump": ["Space", "joy:0"], ...})`: input actions from key,
+  mouse, joypad button and axis names.
+- `game.wait_for_navigation()`: waits until every navigation map has synced its regions.
+- The `gdweaver` command (`python -m godot_sdk`): `doctor` (checks the setup with a real
+  session), `new` (starter build script with a play-test), `play`, `edit`, `run`, `import`,
+  `screenshot`. Tested in `tests/test_cli.py`.
+- `examples/island/build.py`: fractal noise, thermal erosion, slope colours, rejection-sampled
+  forests and an EXR heightmap, play-tested; `tests/test_example_island.py`.
+- `docs/`: getting started, concepts, cookbook, Python data, testing and troubleshooting.
+- Optional dependency groups `numpy` and `dev` (now includes numpy).
+
+### Changed
+- Wire protocol 3: numeric packed arrays (int, float, vector and colour) travel as base64 of
+  their little-endian bytes instead of one tagged string per number. Decoding the old form is
+  still supported. Value types are built without re-validation when decoded, which makes
+  200,000-element arrays about twice as fast.
+- MultiMesh `set_instance_transform` / `_2d` / `_color` / `_custom_data` and their getters,
+  called from Python, edit the `buffer` (see KNOWN_LIMITATIONS). Before, they did nothing.
+
+### Fixed
+- `tests/test_navigation.py`: path queries waited a fixed 3 physics frames, and failed about one
+  run in three because Godot 4.6 syncs navigation maps asynchronously. They now wait for the
+  maps to sync, as does the stock-game path script (up to 120 frames). 8 of 8 runs passed.
+- RIDGELINE: glancing barrier hits tipped the car. A bench of 24 hits (50-110 km/h, 8-25
+  degrees, both sides) measured up to 54 degrees of roll (about 50 at 70 km/h and 15 degrees).
+  `car.gd` now has a roll stabiliser (a spring-damper about the forward axis, 30 and 8 per kg).
+  Worst case is now 17 degrees. `test_barrier_hits_stay_upright` checks four hits stay under 30.
+
 ## Unreleased: RIDGELINE racing example
 
 ### Added
@@ -23,10 +73,6 @@
   asked for far more than the 1.9 g the tyres are tuned for above about 27 m/s (now 0.02 rad).
   This made `test_driving` fail by chance at its braking check, with the car on its side.
   `test_driving` now checks that the car stays upright through a right-then-left steer.
-
-### Known
-- RIDGELINE: a glancing barrier hit at about 70 km/h still tilts the car 17-28 degrees before it
-  lands back on its wheels.
 
 ## Unreleased: day-to-day API (from the HOLLOW CREEK review)
 

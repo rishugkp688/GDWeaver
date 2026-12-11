@@ -8,7 +8,7 @@ play-tests of the result. What ends up on disk is an ordinary Godot project (`.t
 `.gd`, `project.godot`) that the stock editor opens and the stock binary runs, with no
 dependency on this package.
 
-> Status: **0.2 (M1)**: Godot 4.6, Linux, 237 tests passing against the real engine.
+> Status: **0.3 (dev)**: Godot 4.6, Linux, 264 tests passing against the real engine.
 > See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) before relying on it.
 
 ## Why this exists
@@ -56,7 +56,18 @@ reloaded and compared with what you authored; on any difference the old file is 
 a fresh token per session, passed through the environment. Godot runs with your user
 privileges, and anything the client sends runs with full engine access.
 
-## Documents
+## Documentation
+
+Start here:
+
+- [Getting started](docs/getting-started.md): install, `gdweaver doctor`, your first project in five minutes.
+- [Concepts](docs/concepts.md): sessions, proxies, value semantics, batches and the save checks.
+- [Cookbook](docs/cookbook.md): scenes, prefabs, materials, scripts, signals, input, UI, navigation and editing existing projects.
+- [Python data](docs/python-data.md): numpy to meshes, terrain, MultiMesh, images and curves; importing assets made by other libraries.
+- [Testing](docs/testing.md): play-tests from pytest, stock runs, screenshots, CI.
+- [Troubleshooting](docs/troubleshooting.md): every error, its cause and the fix.
+
+Reference:
 
 - [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md): what is partial, unsupported or design-only.
 - [TEST_RESULTS.md](TEST_RESULTS.md): exact commands and results.
@@ -69,8 +80,10 @@ privileges, and anything the client sends runs with full engine access.
 
 ## Install
 
-    python -m venv .venv && .venv/bin/pip install -e '.[dev]'
-    export GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64     # Godot 4.6 editor binary (other versions untested)
+    python -m venv .venv && .venv/bin/pip install -e '.[numpy]'    # or '.[dev]' to run the tests
+    export GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64        # Godot 4.6 editor binary (other versions untested)
+    gdweaver doctor                                                 # checks everything with a real session
+    gdweaver new my_game                                            # a starter build script, built and play-tested
 
 ## Quickstart (`examples/quickstart.py`, run by the test suite)
 
@@ -99,6 +112,28 @@ with gd.open_project("my_game", create=True) as project:
 ```
 
 Then run `godot --path my_game`. The game needs nothing from this package.
+
+## Python's libraries, Godot's engine
+
+Python's libraries compute the content, and Godot stores and runs it. `godot_sdk.geometry`
+turns numpy arrays into ordinary Godot resources, and packed arrays accept numpy directly:
+
+```python
+from godot_sdk import geometry as geo
+
+heights = erode(fbm_noise((257, 257)))                    # your numpy code
+level.add(geo.terrain(heights, cell_size=1.5, material=ground, colors=colours_from_slope(heights)))
+xf = geo.transforms(tree_positions, yaw=angles, scale=sizes)
+level.add(gd.MultiMeshInstance3D(multimesh=geo.multimesh(pine, xf)))   # 1,500 trees, one round trip
+tex = project.save_image(heights.astype("float32"), "res://terrain/height.exr")   # imported asset
+```
+
+Files written by other libraries (trimesh, Pillow, soundfile, ...) are imported mid-session
+with `project.import_files()`. `examples/island/build.py` generates an island with fractal
+noise, thermal erosion, slope-based colours and rejection-sampled forests, then play-tests it.
+See [Python data](docs/python-data.md).
+
+![island](docs/evidence/island.png)
 
 ## The 2D platformer benchmark
 
@@ -183,6 +218,35 @@ reset, rivals' progress, pause and quality presets).
 ![menu](docs/evidence/ridgeline_menu.png)
 ![race](docs/evidence/ridgeline_race.png)
 
+## ARCANE ASCENT: a 3D platformer with magic spells
+
+`python examples/arcane_ascent/build.py <new_folder>` generates a third-person low-poly
+platformer with one level, the Sky Isles at golden hour:
+- Gameplay: a young mage climbs from a meadow island over stepping stones, a ruined isle, a sky
+  lake, windy cliffs, a moving platform and an updraft to an old tower, then spirals up it to the
+  Dawn Crystal. Three spells are learned on the way: Firebolt (lights braziers that raise stones
+  from the clouds, burns slimes and sentinels), Frost (freezes ice rafts on the lake to cross on,
+  and enemies into blocks) and Wind Dash (an air dash across the widest chasm). It also has a
+  double jump, coyote time, jump buffering, variable jump height, crumbling stones, mana, four
+  hearts, checkpoints, 40 gems, a timer and a rank.
+- UI: a main menu over the level (how to play, settings), a HUD (hearts, mana, gems, timer,
+  spell slots, toasts), a pause menu and a summit screen. Settings and the best time are saved.
+  Keyboard and mouse or a gamepad.
+- Python does the parts that are awkward in Godot: the islands, rocks, clouds, trees and crystals
+  are numpy meshes (`examples/arcane_ascent/islands.py`), and the build checks its own layout
+  with a jump model, failing if any gap on the route can't be crossed with the moves the player
+  has at that point.
+
+`tests/test_benchmark_arcane_ascent.py` checks it: the layout check, a clean import, an unchanged
+editor re-save of all 26 scenes, and an autopilot run in the stock binary from the menu through
+the whole level to the summit screen, with real damage and no falls. It also starts a run from
+checkpoint 3, checks the jump model against the engine, and runs a scripted session (movement,
+the double jump, braziers and rising stones, killing a slime, the locked and then unlocked
+Frost, an ice raft to stand on, falling into the lake, the Wind Dash, gems and the finish).
+
+![menu](docs/evidence/arcane_ascent_menu.png)
+![lake](docs/evidence/arcane_ascent_lake.png)
+
 ## API overview
 
 | Area | API |
@@ -197,11 +261,16 @@ reset, rivals' progress, pause and quality presets).
 | Signals | `node.body_entered.connect(gd.Callable(target, "_method"))` (persistent, saved in the scene), `node.signal("custom")` |
 | Values | `Vector2/3/4(i)`, `Color`, `Transform2D/3D`, `Basis`, `Quaternion`, `Rect2`, `AABB`, `Plane`, `Projection`, packed arrays, `NodePath`, `StringName`, `RID`, `Callable` |
 | Batching | `with project.batch(): ...` runs all calls in one round trip; reads return refs that are filled in at commit |
-| Play-testing | `with project.play(scene, user_args=["--wave=5"]) as game:` then `advance`, `seconds`, `press`, `release`, `wait_for(obj, signal)`, `find`, `scene`. `user_args` are what game code reads from `OS.get_cmdline_user_args()`; new arguments restart the engine. Also `gd.open_project(..., user_args=...)` and `project.restart(user_args=...)` |
+| Play-testing | `with project.play(scene, user_args=["--wave=5"]) as game:` then `advance`, `seconds`, `press`, `release`, `wait_for(obj, signal)`, `wait_for_navigation()`, `find`, `scene`. `user_args` are what game code reads from `OS.get_cmdline_user_args()`; new arguments restart the engine. Also `gd.open_project(..., user_args=...)` and `project.restart(user_args=...)` |
 | Navigation | `region.bake_navigation_mesh()` / `bake_navigation_polygon()` while authoring: baked through a script-free copy, saved with the scene, identical to Godot's own bake |
 | Stock run | `project.run(frames=300, user_args=[...])` / `gd.run_project(path)`: the stock binary with no bridge |
 | Screenshots | `project.screenshot(scene, at_seconds=[0.5, 3], out_dir="shots", user_args=(...))`: PNGs at fixed game times from the stock binary (Movie Maker, fixed fps; needs a display and a GPU) |
 | Materials | `mesh_instance.make_material_unique(surface)` |
+| Input | `project.settings.input_actions({"jump": ["Space", "joy:0"], "fire": ["mouse:left"]})` |
+| Assets | `project.import_files()` imports files added mid-session; `project.save_image(array_or_image, "res://t.png")` writes, imports and returns a Texture2D |
+| numpy | `gd.PackedVector3Array(np_array)`, `.to_numpy()`; `godot_sdk.geometry`: `array_mesh`, `terrain`, `heightmap_mesh`/`_shape`, `transforms`, `multimesh`, `image`, `texture`, `curve3d` |
+| MultiMesh | `set_instance_transform/_2d/_color/_custom_data` work while authoring (written into `buffer`) |
+| Command line | `gdweaver doctor / new / play / edit / run / import / screenshot` (also `python -m godot_sdk`) |
 | UI layout | `control.set_anchors_preset(gd.Control.PRESET_FULL_RECT)` before or after parenting, under any parent; children of Containers need no `layout_mode` (Godot saves 2) |
 
 ### Value semantics (read this)
@@ -227,6 +296,8 @@ These cases are covered by VB-01…VB-07 and the extra scenarios in `tests/test_
 ## Layout
 
 - `godot_sdk/project.py`: authoring API (Project, Scene, Scripts, Settings, Game, node helpers).
+- `godot_sdk/geometry.py`: numpy to meshes, terrain, MultiMesh, images and curves.
+- `godot_sdk/cli.py`: the `gdweaver` command.
 - `godot_sdk/objects.py`: object proxies, generated classes, bound value views, signals, batches.
 - `godot_sdk/bindings/`: generated metadata (`v4_6.json.gz`), stubs (`v4_6.pyi`), report and verification results.
 - `godot_sdk/generate.py`: `python -m godot_sdk.generate --godot $GODOT_BIN` regenerates the bindings.

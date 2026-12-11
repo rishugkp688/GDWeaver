@@ -29,7 +29,7 @@ from .errors import (BatchError, BatchStateError, BridgeError, EngineError, Engi
 from .transport import Connection
 from .variant import Handle, NodePath
 
-PROTOCOL = 2
+PROTOCOL = 3
 
 
 class GodotWarning(UserWarning):

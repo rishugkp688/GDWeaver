@@ -1,4 +1,4 @@
-# Known limitations (0.2.0.dev0)
+# Known limitations (0.3.0.dev0)
 
 Status words: **verified** = tested against the real Godot 4.6 binary; **partial** = works
 for the tested cases, with known gaps; **unsupported** = refused with an error;
@@ -32,12 +32,19 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
   Not tested: inherited scenes (`[gd_scene ... inherits]`), scenes with editor-only metadata
   that does not round-trip, and scenes saved by much older Godot versions. Expect a refusal,
   not corruption.
-- **MultiMesh per-instance setters are lost while authoring (verified engine behaviour).**
-  The SDK drives Godot headless, and the dummy renderer does not keep MultiMesh instance data:
-  `set_instance_transform()` and `set_instance_color()` are silently dropped, `buffer` reads back
-  empty, and the scene saves `instance_count` with no instances. Assigning the whole `buffer`
-  (a PackedFloat32Array: 12 floats per transform, then 4 per colour) is kept and saved.
-  RIDGELINE and HOLLOW CREEK do this, and their tests check every saved MultiMesh.
+- **MultiMesh instance data (verified engine behaviour, handled).** The SDK drives Godot
+  headless, and the dummy renderer ignores `set_instance_transform()`, `set_instance_color()` and
+  `set_instance_custom_data()`. Called from Python, these are redirected into the MultiMesh
+  `buffer`, which Godot keeps and saves. Instances never set are identity transforms, white,
+  with zero custom data. GDScript that calls them in a headless play session still loses them.
+  Tested in `tests/test_python_data.py`, including a stock-binary run that reads the instances.
+- **Embedded ImageTexture is not stable under an editor re-save (verified engine behaviour).**
+  The editor gives the texture's Image a new sub-resource id on every save. `geometry.texture()`
+  makes such a texture. Use `project.save_image()` (an imported PNG/EXR) for projects people
+  also edit in the editor.
+- **Navigation maps sync asynchronously (verified engine behaviour).** In Godot 4.6, path
+  queries in the first frames of a scene return nothing. In play-tests, call
+  `game.wait_for_navigation()` first. A fixed 3-frame wait made a test fail about one run in three.
 - **Unsupported: removing nodes that come from an instanced scene.** The save is refused,
   with an explanation. Godot's own format can express it, but it was not verified.
 - **Unsupported: silent edits to imported resources.** Changing a material or mesh owned by an
@@ -45,7 +52,9 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
   to persist as a surface override and to run in stock Godot.
 - **Partial: no editor-mode operations.** UIDs, moving or renaming files with reference
   fix-ups, and `EditorInterface` are not available. Importing runs `godot --editor --import`
-  as a subprocess.
+  as a subprocess, also mid-session with `project.import_files()`. A file imported mid-session
+  is referenced by path without its `uid=`, because the running session loaded its UID cache at
+  startup. Godot resolves it by path, and the editor adds the UID on its next save.
 - **Settings are written per call.** Each `settings[...] =` or `update()` saves
   `project.godot` immediately, guarded by a diff check. Settings writes are not part of a
   scene-save transaction.
@@ -96,6 +105,16 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
   itself is immediate; only the call is deferred, and objects created in the same uncommitted
   batch have no script methods yet.
 
+## Python data
+
+- **numpy is optional.** Packed arrays accept numpy arrays when numpy is installed;
+  `godot_sdk.geometry` requires it.
+- **32-bit data.** `PackedFloat32Array`, vector and colour arrays are rounded to float32 when
+  sent, which is the precision Godot stores them at. Double-precision Godot builds are untested.
+- **Large arrays cost Python objects.** 200,000 Vector3 values take about 0.4 s to build from
+  numpy and 0.3 s to send; a 257 x 257 terrain is a 6 MB text scene (save meshes as `.res`
+  for compact binary files).
+
 ## Generated bindings
 
 - **Partial verification.** All 944 runtime classes are name-checked against ClassDB, and
@@ -104,8 +123,9 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
   BINDING_COVERAGE.md for the 16 classes that fail and why; all of these are expected by the engine.
 - **3 methods are unsupported** because they take native pointers.
 - **Typing:** the `.pyi` stubs type-check cleanly with mypy, and a deliberately wrong user
-  script gets the expected errors. The package internals still have about 184 loose-typing
-  mypy errors, which do not affect users.
+  script gets the expected errors. The package internals have 48 loose-typing mypy
+  errors (down from about 190), mostly in the dynamically built proxy classes and the bindings
+  verifier. They do not affect users.
 - **Bound value views are unhashable.** Use `.copy()` to get a hashable value. Outside
   `project.batch()`, each component write is one round trip.
 

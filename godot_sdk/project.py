@@ -85,7 +85,7 @@ class Project:
         self._import = import_assets
         self._timeout = timeout
         self._s: ProxySession | None = None
-        self._token = None
+        self._token: Any = None
         self._singletons: dict[str, GodotObject] = {}
         self.scripts = Scripts(self)
         self.settings = Settings(self)
@@ -285,6 +285,39 @@ class Project:
 
     def orphans(self) -> dict:
         return self.session._one("orphans")
+
+    # assets -------------------------------------------------------------------------------
+    def import_files(self, *, force: bool = False) -> engine.ImportReport:
+        """Run Godot's import step for asset files added or changed while the session is open
+        (PNG, EXR, glTF, WAV, fonts, ...), without restarting. Afterwards project.load() returns
+        the imported resource. Raises ImportFailed with Godot's messages if an asset fails."""
+        self.session  # the project must be open
+        return engine.run_import(engine.find_godot(self._godot), self.path, strict=True, force=force)
+
+    def save_image(self, image: Any, path: str, *, overwrite: bool = False) -> GodotObject:
+        """Write an image file into the project, import it and return the imported Texture2D.
+
+        image: a gd.Image or a numpy array (see godot_sdk.geometry.image). The extension picks
+        the format: .png (8-bit), .exr (float data such as heightmaps), .webp or .jpg. Unlike an
+        embedded ImageTexture, the result is an ordinary imported asset, which the editor
+        re-saves unchanged."""
+        writers = {"png": "save_png", "exr": "save_exr", "webp": "save_webp", "jpg": "save_jpg",
+                   "jpeg": "save_jpg"}
+        ext = path.rsplit(".", 1)[-1].lower() if "." in path else ""
+        if ext not in writers:
+            raise ValueError(f"save_image: {path} needs one of the extensions .{', .'.join(writers)}")
+        if not objects.is_godot_instance(image, "Image"):
+            from .geometry import image as to_image
+            image = to_image(image)
+        target = self.abspath(path)
+        if target.exists() and not overwrite:
+            raise FileConflict(f"{path} already exists; pass overwrite=True to replace it")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        err = getattr(image, writers[ext])(str(target))
+        if err != 0 or not target.exists():
+            raise GodotSDKError(f"Image.{writers[ext]}({path}) failed with error {err}")
+        self.import_files()
+        return self.load(path, cache="replace")
 
 
 def _user_args(args: Any) -> tuple[str, ...]:
@@ -553,6 +586,26 @@ class Settings:
             raise KeyError(key)
         self._write({key: None})
 
+    def input_actions(self, actions: dict[str, Any], *, deadzone: float = 0.5) -> None:
+        """Define input actions in one save, from short names:
+
+            project.settings.input_actions({
+                "jump": ["Space", "W", "joy:0"],
+                "fire": ["mouse:left", "Ctrl"],
+                "steer_left": ["A", "Left", "axis:0-"],
+            })
+
+        A name is a key ("A", "Space", "Left", "F1", "Ctrl", "Escape": any gd.KEY_* name, matched
+        by physical position like the editor's default), "mouse:left|right|middle|wheel_up|
+        wheel_down", "joy:<button index>" or "axis:<axis index>+|-". InputEvent objects are
+        used as they are. Play sessions see the new actions immediately."""
+        values = {}
+        for name, events in actions.items():
+            if isinstance(events, (str, GodotObject)):
+                events = [events]
+            values[f"input/{name}"] = {"deadzone": float(deadzone), "events": [_input_event(e) for e in events]}
+        self._write(values)
+
     def _write(self, values: dict[str, Any]) -> None:
         s = self.p.session
         f = self.p.path / "project.godot"
@@ -575,6 +628,38 @@ class Settings:
         if any(k.startswith("input/") for k in values):
             # InputMap reads actions at startup; reload so play-tests see new actions now.
             s.call(self.p.InputMap, "load_from_project_settings")
+
+
+_KEY_ALIASES = {"ctrl": "CTRL", "control": "CTRL", "esc": "ESCAPE", "return": "ENTER", "del": "DELETE",
+                "pgup": "PAGEUP", "pgdn": "PAGEDOWN", "up": "UP", "down": "DOWN", "left": "LEFT", "right": "RIGHT"}
+_MOUSE = {"left": 1, "right": 2, "middle": 3, "wheel_up": 4, "wheel_down": 5}
+
+
+def _input_event(spec: Any) -> Any:
+    if isinstance(spec, GodotObject):
+        return spec
+    if not isinstance(spec, str) or not spec:
+        raise ValueError(f"input event must be a name such as 'Space' or an InputEvent, got {spec!r}")
+    kind, _, arg = spec.partition(":")
+    if arg and kind == "mouse":
+        if arg not in _MOUSE:
+            raise ValueError(f"unknown mouse button {arg!r}; use one of {', '.join(_MOUSE)}")
+        return get_class("InputEventMouseButton")(button_index=_MOUSE[arg])
+    if arg and kind == "joy":
+        return get_class("InputEventJoypadButton")(button_index=int(arg))
+    if arg and kind == "axis":
+        if arg[-1:] not in "+-" or not arg[:-1].isdigit():
+            raise ValueError(f"axis events look like 'axis:0+' or 'axis:1-', got {spec!r}")
+        return get_class("InputEventJoypadMotion")(axis=int(arg[:-1]), axis_value=1.0 if arg[-1] == "+" else -1.0)
+    name = _KEY_ALIASES.get(spec.lower(), spec.upper())
+    try:
+        code = objects.global_constant("KEY_" + name)
+    except AttributeError:
+        enum: Any = objects._global_enums().get("Key")
+        keys = [k[4:] for k in enum.__members__] if enum is not None else []
+        m = difflib.get_close_matches(name, keys, n=1)
+        raise ValueError(f"unknown key {spec!r}" + (f"; did you mean {m[0].title()!r}?" if m else "")) from None
+    return get_class("InputEventKey")(physical_keycode=int(code))
 
 
 _KEY_LINE = re.compile(r"^([A-Za-z0-9_./\-]+)=")
@@ -679,6 +764,48 @@ class Game:
     def wait_for(self, obj: GodotObject, signal: str, timeout_frames: int = 600) -> list:
         """Advance until `obj` emits `signal`; returns its arguments."""
         return self.p.session._one("await_signal", obj, signal, timeout_frames, True)
+
+    def wait_for_navigation(self, max_frames: int = 120) -> int:
+        """Advance physics frames until every navigation map (2D and 3D) has synced its regions.
+
+        Godot 4.6 syncs regions and maps asynchronously by default, so a path query right after
+        a scene starts comes back empty for a few frames. A map counts as ready once all of its
+        regions have synced and the map has rebuilt after that (or, with synchronous maps, has
+        stayed unchanged for 3 frames). Returns the frames advanced; raises GodotSDKError if a
+        map is not ready after max_frames."""
+        s = self.p.session
+        servers = [self.p.NavigationServer3D, self.p.NavigationServer2D]
+        ready_at: dict[tuple[int, Any], tuple[int, int]] = {}   # map -> (map id, frame) when regions synced
+        for frame in range(1, max_frames + 1):
+            self.advance(1, physics=True)
+            b = s.batch()
+            maps = [b.call(srv, "get_maps") for srv in servers]
+            b.commit()
+            b = s.batch()
+            q = []
+            for k, (srv, r) in enumerate(zip(servers, maps)):
+                for m in r.value:
+                    q.append((k, m, b.call(srv, "map_get_iteration_id", m), b.call(srv, "map_get_regions", m)))
+            b.commit()
+            b = s.batch()
+            regs = [[b.call(servers[k], "region_get_iteration_id", rg) for rg in rr.value] for k, _, _, rr in q]
+            b.commit()
+            done = True
+            for (k, m, mid, _), rids in zip(q, regs):
+                key = (k, m.id if hasattr(m, "id") else m)
+                map_id = int(mid.value)
+                if map_id <= 0 or not all(int(r.value) > 0 for r in rids):
+                    ready_at.pop(key, None)
+                    done = False
+                    continue
+                if not rids:
+                    continue
+                first = ready_at.setdefault(key, (map_id, frame))
+                if not (map_id > first[0] or frame - first[1] >= 3):
+                    done = False
+            if done:
+                return frame
+        raise GodotSDKError(f"navigation maps were still syncing after {max_frames} physics frames")
 
     def press(self, action: str, strength: float = 1.0) -> None:
         self.p.session.call(self.p.Input, "action_press", variant.StringName(action), float(strength))

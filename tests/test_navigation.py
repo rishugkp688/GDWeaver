@@ -34,7 +34,8 @@ PATHFINDER = '''extends Node3D
 var frames := 0
 func _physics_process(_delta: float) -> void:
 	frames += 1
-	if frames == 5:
+	# Navigation maps sync asynchronously: ask until a path appears, for at most 2 seconds.
+	if frames >= 5 and frames <= 120:
 		var region: NavigationRegion3D = $Holder/Nav
 		var a := region.to_global(Vector3(-3, 0, -6))
 		var b := region.to_global(Vector3(-3, 0, 6))
@@ -42,6 +43,9 @@ func _physics_process(_delta: float) -> void:
 		var length := 0.0
 		for i in range(1, path.size()):
 			length += path[i - 1].distance_to(path[i])
+		if path.is_empty() and frames < 120:
+			return
+		frames = 1000
 		print("PATH points=%d length=%.2f polygons=%d" % [path.size(), length,
 			region.navigation_mesh.get_polygon_count()])
 '''
@@ -87,7 +91,7 @@ def _level(project, trap: bool = True) -> tuple:
 
 def _path_length(project, game, region_path: str) -> tuple[int, float]:
     s = project.session
-    game.advance(3, physics=True)                         # let the navigation map sync
+    game.wait_for_navigation()                            # Godot 4.6 syncs maps asynchronously
     live = game.scene.find(region_path)
     a = s.call(live, "to_global", gd.Vector3(-3, 0, -6))
     b = s.call(live, "to_global", gd.Vector3(-3, 0, 6))
@@ -155,7 +159,7 @@ def test_prebaked_mesh_used_by_stock_game(project):
     with project.play("res://level.tscn") as game:
         points, length = _path_length(project, game, "Nav")
     assert points > 2 and length > 15                     # around the wall, not straight through (12)
-    r = project.run("res://level.tscn", frames=30)
+    r = project.run("res://level.tscn", frames=150)
     assert r.ok, r.output
     m = re.search(r"PATH points=(\d+) length=([\d.]+) polygons=(\d+)", r.output)
     assert m, r.output

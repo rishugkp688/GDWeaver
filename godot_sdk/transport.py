@@ -117,12 +117,12 @@ class Connection:
                 raise ProtocolError(f"reply id {reply.get('id')!r} does not match request {rid}"
                                     + (f": bridge said {err.get('message')}" if err else ""))
             if "error" in reply:
-                e = reply["error"] or {}
-                code = int(e.get("code", -1))
+                rerr = reply["error"] or {}
+                code = int(rerr.get("code", -1))
                 cls = AuthenticationError if code == -32001 else BridgeError
                 if code in (-32001, -32002):
-                    self._shutdown(e.get("message", "rejected"))
-                raise cls(code, e.get("message", ""), e.get("data"))
+                    self._shutdown(rerr.get("message", "rejected"))
+                raise cls(code, rerr.get("message", ""), rerr.get("data"))
             if "result" not in reply:
                 self._shutdown("bad reply")
                 raise ProtocolError("reply has neither result nor error")

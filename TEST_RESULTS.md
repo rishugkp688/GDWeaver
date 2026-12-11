@@ -1,4 +1,4 @@
-# Test results (0.2.0.dev0)
+# Test results (0.3.0.dev0)
 
 ## Environment
 
@@ -9,6 +9,31 @@
 ## Full suite
 
     GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64 .venv/bin/python -m pytest -v -rs
+
+**273 passed, 0 skipped, 0 failed** in 397 s (2026-12-11, with `GODOT_SDK_VISUAL_TESTS=1`), after
+adding the ARCANE ASCENT example and its 9 tests; no SDK code changed. The previous full run:
+**264 passed, 0 skipped, 0 failed** in 491 s, with `GODOT_SDK_VISUAL_TESTS=1` on a machine with
+a display (Wayland), after the 0.3 changes (protocol 3, MultiMesh redirection, geometry helpers,
+CLI, the navigation wait and the RIDGELINE roll stabiliser). The run before the last edits
+(input actions, typing fixes and docs) gave 261 passed, 0 failed.
+
+The baseline run before these changes stopped at 1 failure in 148 tests:
+`test_bake_mesh_geometry_with_csg` found no navigation path. Rerunning that test alone passed
+2 of 3 times. The cause is Godot 4.6's asynchronous navigation-map sync: the test queried after a
+fixed 3 physics frames, and the map was sometimes still empty (traced frame by frame: region
+iteration 0 at frame 1, map rebuilt with it at frame 3). A first fix that waited for the map's
+iteration id to stop changing made it worse (it returned while the map was still empty). The
+fix in `game.wait_for_navigation()` waits until every region has synced and the map has
+rebuilt after that. `tests/test_navigation.py` then passed 8 of 8 runs.
+
+RIDGELINE barrier hits, measured with a bench script (player car placed 3.5 m from the centre
+line at 50/70/90/110 km/h, heading 8/15/25 degrees into the barrier, both sides, throttle held,
+peak tilt over 2 s): before, up to 54 degrees (about 50 at 70 km/h and 15 degrees). With the roll
+stabiliser at 8/3 per kg, up to 42. At 20/6, up to 22. At 30/8 (shipped), up to 17. All of the
+tilt was roll; pitch stayed under 8 degrees. `test_barrier_hits_stay_upright` checks 70/15 and
+90/25 on both sides stay under 30 degrees, and that the car reached the barrier.
+
+Earlier notes (0.2):
 
 **237 passed, 0 skipped, 0 failed** in 278 s and again in 277 s (two full runs in a row), with
 `GODOT_SDK_VISUAL_TESTS=1` on a machine with a display (Wayland), after the HOLLOW CREEK MultiMesh fix
@@ -49,7 +74,7 @@ The older full log, from before tests/test_dx.py was added, is in `docs/evidence
 
 | File | Tests | Result | What it covers |
 | --- | ---: | --- | --- |
-| test_unit.py | 49 | passed | Codec and transport against a fake bridge (no engine) |
+| test_unit.py | 53 | passed | Codec (including raw packed arrays, float32 rounding and numpy input) and transport against a fake bridge (no engine) |
 | test_acceptance.py | 16 | passed | AT-01…AT-15, including AT-02 capability gating, AT-13 editor re-save stability and AT-15 export |
 | test_hardening.py | 42 | passed | B-01…B-09 and scene ownership |
 | test_objects.py | 30 | passed | OL-01…OL-07, VB-01…VB-07 and the extra value-semantics scenarios, batches, NotInSceneTree |
@@ -58,11 +83,16 @@ The older full log, from before tests/test_dx.py was added, is in `docs/evidence
 | test_benchmark_platformer.py | 6 | passed | Platformer generated, imported, re-saved unchanged by the editor, won by autopilot in stock Godot, play-tested |
 | test_benchmark_dungeon.py | 7 | passed | 3D dungeon generated, autopilot route checked, imported, 7 scenes re-saved unchanged by the editor, cleared by autopilot in stock Godot (5 gems, key, door, 2 slimes, exit), play-tested |
 | test_benchmark_hollow_creek.py | 8 | passed | 3D zombie shooter generated with a pre-baked navmesh (identical to a runtime bake), no unexpected build warnings, play-tested with `user_args`, imported, 18 scenes re-saved unchanged by the editor, autopilot wins waves 5-6 in stock Godot, play-tested (movement, headshot kill, damage, death screen) |
-| test_benchmark_ridgeline.py | 8 | passed | 3D racing game: track geometry limits, no unexpected build warnings, every saved MultiMesh carries its instance buffer, imported, 8 scenes re-saved unchanged by the editor, autopilot finishes a 2-lap race to the results screen in stock Godot, play-tested (start lights, throttle, steering, braking, reset, rivals racing, pause, quality presets) |
+| test_benchmark_arcane_ascent.py | 9 | passed | 3D spell platformer: the build's jump-reachability check (and that it rejects a too-wide chasm), the jump model checked against the engine, no unexpected build warnings, MultiMesh buffers saved, imported, 26 scenes re-saved unchanged by the editor, autopilot runs menu -> summit screen in stock Godot with real damage and no falls, start at checkpoint 3, play-tested (movement, double jump, braziers raising stones, slime kill, locked/unlocked Frost, ice raft, falling in the lake, Wind Dash, gems, finish) |
+| test_benchmark_ridgeline.py | 9 | passed | 3D racing game: glancing barrier hits stay upright, track geometry limits, no unexpected build warnings, every saved MultiMesh carries its instance buffer, imported, 8 scenes re-saved unchanged by the editor, autopilot finishes a 2-lap race to the results screen in stock Godot, play-tested (start lights, throttle, steering, braking, reset, rivals racing, pause, quality presets) |
 | test_dx.py | 11 | passed | Script methods on proxies (arguments, defaults, keywords, inherited, batch, play), `scripts.deferred()` (out-of-order preloads, unsaved-preload report, real errors kept), screenshot refusal and pixel-checked screenshots at game times (window test, opt-in) |
 | test_layout.py | 8 | passed | Control layout modes in every parent context: no false warnings, saved `layout_mode` values, editor re-save unchanged, stock run, runtime layout, reparenting, opened-scene edits, warnings that remain for real mistakes |
 | test_navigation.py | 9 | passed | Baking navigation while authoring: no game code runs, nothing left behind, same mesh as Godot's own bake of the saved scene in a running game (colliders, instanced sub-scenes, CSG, groups, region as root, 2D), path around a wall in the stock game, an unbaked control, errors and warnings |
 | test_user_args.py | 6 | passed | `user_args` for play sessions (autoload sees them at startup, spaces and `=` kept, same args do not restart, new args restart with an accurate warning, empty list clears), `open_project`/`restart`, stock runs, type checks |
+| test_python_data.py | 11 | passed | Packed arrays through the engine (exact int64/float64, float32 rounding, 50,000 vectors), numpy properties, MultiMesh instance calls kept and saved and read by the stock binary, 2D and defaults, refusals, `save_image` (PNG, EXR), terrain collider at the array's heights (raycasts), mesh normals and validation, MultiMesh helper, images, curves, editor re-save of a generated scene |
+| test_example_island.py | 3 | passed | numpy island built and play-tested, stock run with no errors, editor re-save unchanged |
+| test_cli.py | 5 | passed | `gdweaver doctor` (real session; missing binary), `new` builds a starter that runs, `run` reports engine errors, `import` |
+| test_qol.py | 3 | passed | `input_actions` from names (keys, mouse, joypad, axes, suggestions), `import_files` of a glTF mid-session, `wait_for_navigation` |
 | test_examples.py | 2 | passed | Quickstart, and the Movie Maker capture test (window test, opt-in with `GODOT_SDK_VISUAL_TESTS=1`) |
 
 The two window tests (`test_capture_frames_experimental`, `test_screenshot_at_times`) ran and
@@ -81,6 +111,7 @@ passed in this run. In a run without `GODOT_SDK_VISUAL_TESTS=1` they are skipped
 | Platformer in a stock window | Movie Maker, 150 frames | frames 29 and 129 inspected: HUD 0/5 then 1/5, player, platforms and coins drawn (`docs/evidence/`) |
 | HOLLOW CREEK in a stock window | `godot --path <game> -- --autopilot --capture=<dir>` | menu, settings, how-to, pause, HUD and win screens inspected (`docs/evidence/hollow_creek_*.png`) |
 | RIDGELINE in a stock window | `godot --path <game> -- --autopilot --laps=2 --capture=<dir>` | menu, garage, race setup, all three cameras, HUD and results inspected; 55-60 fps on High (GTX 1650) (`docs/evidence/ridgeline_*.png`) |
+| ARCANE ASCENT in a stock window | `godot --path <game> -- --autopilot --capture=<dir>` | menu, how-to, settings, braziers, lake rafts, dash, updraft, spiral, checkpoints and summit screens inspected; 59 fps average (GTX 1650) (`docs/evidence/arcane_ascent_*.png`) |
 | Movie Maker headless | `godot --headless --write-movie ...` | **crash (segfault) in Godot 4.6**; recorded as an engine limitation |
 
 ## Engine assumptions

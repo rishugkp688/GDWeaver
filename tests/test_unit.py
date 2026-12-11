@@ -1,7 +1,7 @@
 """Tests that run without Godot: variant codec, value math, framing, and the client
 against a fake bridge.
 
-The fake bridge speaks protocol 2 like godot_sdk_bridge.gd, so the client side (handshake,
+The fake bridge speaks protocol 3 like godot_sdk_bridge.gd, so the client side (handshake,
 batching, $r references, error propagation, protocol checks, shutdown) is exercised.
 It proves nothing about Godot itself; the engine tests do that.
 """
@@ -78,11 +78,59 @@ def test_packed_int64_exact():
 
 def test_packed_round_trips():
     for value in [v.PackedByteArray(b"\x00\x01\xff" * 100), v.PackedFloat32Array([0.5, 1.25]),
-                  v.PackedVector3Array([(1, 2, 3), (4, 5, 6)]), v.PackedColorArray([v.Color("#ff000080")]),
-                  v.PackedStringArray(["a", "", "🦊"]), v.PackedInt32Array([-(2 ** 31), 2 ** 31 - 1])]:
+                  v.PackedVector3Array([(1, 2, 3), (4, 5, 6)]), v.PackedColorArray([v.Color(1, 0, 0, 0.5)]),
+                  v.PackedStringArray(["a", "", "🦊"]), v.PackedInt32Array([-(2 ** 31), 2 ** 31 - 1]),
+                  v.PackedFloat64Array([0.1, -0.0, 1e300]), v.PackedVector2Array([]),
+                  v.PackedVector4Array([(1, 2, 3, 4)])]:
         back = v.decode(wire(value))
         assert type(back) is type(value) and back == value
     assert v.encode(v.PackedByteArray(b"abc")) == {"type": "PackedByteArray", "b64": "YWJj"}
+
+
+def f32(x: float) -> float:
+    return struct.unpack("<f", struct.pack("<f", x))[0]
+
+
+def test_packed_numbers_travel_as_little_endian_bytes():
+    assert v.encode(v.PackedInt32Array([1, -2])) == {
+        "type": "PackedInt32Array", "raw": "AQAAAP7///8="}          # 01 00 00 00 fe ff ff ff
+    w = v.encode(v.PackedVector3Array([(1, 2, 3)]))
+    assert w["f"] == 4 and struct.unpack("<3f", __import__("base64").b64decode(w["raw"])) == (1, 2, 3)
+    assert v.encode(v.PackedFloat32Array([])) == {"type": "PackedFloat32Array", "raw": ""}
+
+
+def test_packed_float32_rounds_like_godot():
+    """Float32, vector and colour arrays are 32-bit in Godot: the codec rounds the same way
+    (round to nearest even), so the engine receives exactly the value it would have stored."""
+    back = v.decode(wire(v.PackedColorArray([v.Color("#ff000080")])))
+    assert back[0].a == f32(128 / 255)
+    back = v.decode(wire(v.PackedFloat32Array([0.1, 1e39, -1e39, float("nan")])))
+    assert back[0] == f32(0.1) and back[1] == math.inf and back[2] == -math.inf and math.isnan(back[3])
+
+
+def test_packed_decodes_tagged_numbers_too():
+    """The protocol 2 form (every number tagged) is still accepted."""
+    assert v.decode({"type": "PackedFloat32Array", "args": ["i:1", v.enc_float(0.5)]}) == [1, 0.5]
+    assert v.decode({"type": "PackedVector2Array", "args": ["i:1", "i:2"]}) == [v.Vector2(1, 2)]
+    with pytest.raises(UnsupportedValue):
+        v.decode({"type": "PackedVector3Array", "f": 4, "raw": "AAAAAA=="})   # 1 float, not 3
+
+
+def test_packed_arrays_from_numpy():
+    np = pytest.importorskip("numpy")
+    pts = np.arange(12, dtype=np.float32).reshape(4, 3)
+    a = v.PackedVector3Array(pts)
+    assert a[1] == v.Vector3(3, 4, 5) and len(a) == 4
+    assert v.PackedVector3Array(pts.ravel()) == a              # flat input is reshaped
+    assert (a.to_numpy() == pts).all() and a.to_numpy().shape == (4, 3)
+    assert v.PackedInt32Array(np.array([1, 2], dtype=np.int64)) == [1, 2]
+    f = v.PackedFloat32Array(np.linspace(0, 1, 5))
+    assert f == [0, 0.25, 0.5, 0.75, 1] and f.to_numpy().dtype == np.float32
+    assert v.PackedColorArray(np.ones((2, 4))) == [v.Color(1, 1, 1, 1)] * 2
+    with pytest.raises(UnsupportedValue, match=r"\(n, 3\)"):
+        v.PackedVector3Array(np.zeros((2, 2)))
+    with pytest.raises(UnsupportedValue):
+        v.PackedInt32Array(np.array([2 ** 40]))
 
 
 def test_structs_round_trip():
@@ -225,7 +273,7 @@ class FakeBridge(threading.Thread):
             if not authed:
                 if method == "hello" and params.get("token") == self.TOKEN:
                     authed = True
-                    self._send(c, {"id": rid, "result": {"role": "runtime", "protocol": 2,
+                    self._send(c, {"id": rid, "result": {"role": "runtime", "protocol": 3,
                                "engine": {"major": 4, "minor": 6, "patch": 0},
                                "capabilities": ["object", "scene.save"], "diagnostics": []}})
                     continue
@@ -298,7 +346,7 @@ def fake():
 
 def _session(fb, timeout: float = 5) -> Session:
     conn = Connection("127.0.0.1", fb.port, timeout=timeout)
-    info = conn.call("hello", {"token": FakeBridge.TOKEN, "protocol": 2})
+    info = conn.call("hello", {"token": FakeBridge.TOKEN, "protocol": 3})
     return Session(conn, info)
 
 

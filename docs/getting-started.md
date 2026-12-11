@@ -1,0 +1,97 @@
+# Getting started
+
+GDWeaver builds Godot 4.6 projects from Python. You write a build script; running it produces
+an ordinary Godot project that the stock editor opens and the stock binary runs. This page
+takes you from install to a playable game in about five minutes.
+
+## 1. Install
+
+You need Python 3.10+ and the **standard** (not .NET) Godot 4.6 editor binary from
+[godotengine.org](https://godotengine.org/download).
+
+```bash
+python -m venv .venv
+.venv/bin/pip install -e '.[numpy]'          # numpy is optional; godot_sdk.geometry needs it
+export GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64
+```
+
+The Godot binary is found from, in order: the `godot=` argument, the `GODOT_BIN` environment
+variable, then `godot` or `godot4` on `PATH`.
+
+## 2. Check the setup
+
+```bash
+gdweaver doctor
+```
+
+`doctor` checks Python, the Godot binary and its version, numpy, the display (needed only
+for screenshots and windowed play), and then starts a real session, saves a scene and runs it
+in stock Godot. Every failed check prints the fix. `gdweaver doctor --quick` skips the session.
+
+## 3. Your first project
+
+```bash
+gdweaver new my_game
+```
+
+This writes `my_game/build.py` and runs it, which generates `my_game/game/`: a scene with
+ground, a capsule player you can walk with the arrow keys, a light, a camera and a sky. The
+script ends with a play-test that presses a key and checks that the player moved.
+
+```bash
+gdweaver play my_game/game        # play it in a window
+gdweaver edit my_game/game        # or open it in the Godot editor
+```
+
+## 4. The workflow
+
+The build script is the source of truth; the generated folder is build output.
+
+1. Edit `build.py`.
+2. Run `python build.py`. It rebuilds `game/` from scratch and play-tests it.
+3. Play or open the result.
+
+A minimal build script:
+
+```python
+import godot_sdk as gd
+
+with gd.open_project("game", create=True) as project:      # starts a headless Godot
+    root = gd.Node3D(name="Main")
+    root.add(gd.MeshInstance3D(name="Box", mesh=gd.BoxMesh(), position=(0, 1, 0)))
+    root.add(gd.Camera3D(transform=gd.Transform3D(origin=(0, 2, 5)).looking_at((0, 1, 0))))
+    project.new_scene("res://main.tscn", root).save()        # Godot saves, reloads and compares
+    project.settings["application/run/main_scene"] = "res://main.tscn"
+```
+
+Everything you create is a real Godot object living in that engine process. `gd.Node3D`,
+`gd.BoxMesh` and the other 942 classes are generated from Godot's own API, with the same
+property and method names as in GDScript and the docs. Your IDE autocompletes them from the
+bundled `.pyi` stubs.
+
+## 5. Where to go next
+
+- [Concepts](concepts.md): sessions, proxies, value semantics, saving, and the safety checks.
+- [Cookbook](cookbook.md): scenes, resources, scripts, signals, input, UI, navigation and
+  editing existing projects, as short recipes.
+- [Python data](python-data.md): numpy arrays to meshes, terrain, MultiMesh forests, images and
+  curves, and importing assets made by other Python libraries.
+- [Testing](testing.md): play-testing from pytest, stock-binary runs, screenshots and CI.
+- [Troubleshooting](troubleshooting.md): every error type, what causes it and the fix.
+- The examples: `examples/island` (numpy terrain), `examples/platformer`, `examples/dungeon`,
+  `examples/hollow_creek` (FPS), `examples/ridgeline` (racing) and `examples/arcane_ascent`
+  (a 3D platformer with spells).
+
+## Command reference
+
+| Command | What it does |
+| --- | --- |
+| `gdweaver doctor [--quick]` | Check the setup, with a real session unless `--quick` |
+| `gdweaver new <folder>` | Write a starter `build.py` and build it (`--no-build` to only write) |
+| `gdweaver play <project> [--scene res://x.tscn] [-- args]` | Play in a window with stock Godot |
+| `gdweaver edit <project>` | Open the Godot editor |
+| `gdweaver run <project> [--frames N]` | Run headless; exit code 1 on any engine error |
+| `gdweaver import <project> [--force]` | Run Godot's import step for new or changed assets |
+| `gdweaver screenshot <project> --at 1 3 [--out dir]` | PNGs at game times (needs a display) |
+
+`python -m godot_sdk ...` is the same command. Every command takes `--godot <binary>`.

@@ -91,8 +91,8 @@ def cyl(parent, name, r, h, pos, mat, rot=(0, 0, 0), seg=16, top=None, **kw):
 
 
 def multimesh(parent, name, mesh, transforms, colors=None, shadow=True):
-    """MultiMesh from xf() tuples. The instance data is assigned as one `buffer`: headless
-    Godot (which the SDK drives) drops set_instance_transform(), but keeps and saves the buffer."""
+    """MultiMesh from xf() tuples. The instance data is assigned as one `buffer` (one round
+    trip). godot_sdk.geometry.multimesh() does the same from numpy arrays."""
     mm = gd.MultiMesh(transform_format=gd.MultiMesh.TRANSFORM_3D, use_colors=colors is not None, mesh=mesh)
     mm.instance_count = len(transforms)
     flat = []

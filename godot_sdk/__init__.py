@@ -26,7 +26,7 @@ from .variant import (AABB, RID, Basis, Callable, Color, Handle, NodePath, Packe
                       Transform2D, Transform3D, TypedArray, TypedDict, Vector2, Vector2i, Vector3,
                       Vector3i, Vector4, Vector4i)
 
-__version__ = "0.2.0.dev0"
+__version__ = "0.3.0.dev0"
 
 if TYPE_CHECKING:
     from .bindings.v4_6 import *  # noqa: F401,F403  (generated stubs)
