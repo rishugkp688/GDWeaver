@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased: RIDGELINE racing example
+
+### Added
+- `examples/ridgeline/`: a 3D arcade racing game (track, terrain, trees and cars generated as
+  meshes, five AI rivals, menus, HUD, results) and `tests/test_benchmark_ridgeline.py` (8 tests).
+
+### Found
+- MultiMesh `set_instance_transform()`/`set_instance_color()` do nothing in the headless
+  authoring engine; assigning `buffer` works and saves (KNOWN_LIMITATIONS.md).
+- Godot shader includes: a local variable in an included function that shares its name with a
+  uniform of the including shader resolves to the uniform, so the GPU compile fails. The
+  RIDGELINE include prefixes its locals.
+
+### Fixed
+- HOLLOW CREEK: all seven of its MultiMeshes were saved empty, not only the fence posts: the
+  outer forest (299 pines and 57 round trees, five MultiMeshes), 900 grass tufts and 96
+  fence posts. `_multimesh()` now assigns `buffer`, and `test_generated_files`
+  checks that each saved buffer holds `instance_count` instances.
+- RIDGELINE: the car rolled over under full steering lock. Its centre of mass was too high for
+  its grip (y = 0.36, now 0.15), and the speed-limited steering angle had a 0.07 rad floor that
+  asked for far more than the 1.9 g the tyres are tuned for above about 27 m/s (now 0.02 rad).
+  This made `test_driving` fail by chance at its braking check, with the car on its side.
+  `test_driving` now checks that the car stays upright through a right-then-left steer.
+
+### Known
+- RIDGELINE: a glancing barrier hit at about 70 km/h still tilts the car 17-28 degrees before it
+  lands back on its wheels.
+
 ## Unreleased: day-to-day API (from the HOLLOW CREEK review)
 
 ### Added

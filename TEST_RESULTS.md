@@ -10,8 +10,28 @@
 
     GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64 .venv/bin/python -m pytest -v -rs
 
-**229 passed, 0 skipped, 0 failed** in 215 s, run with `GODOT_SDK_VISUAL_TESTS=1` on a machine with a
-display (Wayland). Without that variable the two window tests are skipped: 227 passed, 2 skipped.
+**237 passed, 0 skipped, 0 failed** in 278 s and again in 277 s (two full runs in a row), with
+`GODOT_SDK_VISUAL_TESTS=1` on a machine with a display (Wayland), after the HOLLOW CREEK MultiMesh fix
+and the RIDGELINE roll-over fix (2026-12-11). Without that variable the two window tests are skipped.
+
+Between those fixes, two full runs gave 236 passed, 1 failed: `test_driving` (RIDGELINE) at its
+braking check. Braking was not the cause. Logging the car showed it had rolled onto its side
+before the brakes went on: at about 21 m/s, full left lock lifted both left wheels within 0.2 s;
+the car crossed the road on two wheels, climbed the barrier and slid on its side, where neither
+the wheel brakes nor the grounded-only brake force act. The roll came from a centre of mass set
+too high (y = 0.36) for tyres that hold about 1.9 g, and from a 0.07 rad floor on the speed-limited
+steering angle, which above about 27 m/s let full lock ask for more than 1.9 g (about 5 g at
+45 m/s). The car was on the edge of tipping, and its speed when the test steered varies from run
+to run with the random start-light delay (20.9-22.6 m/s in the logged runs), so the outcome varied;
+the earlier passing runs were not logged.
+
+A bench script (full lock for 0.6 s from 12 to 45 m/s, rivals removed) measured peak roll of
+18-169 degrees with wheels lifting at every speed before the fix, and 2.5-3.7 degrees with all four
+wheels down after it (centre of mass y = 0.15, steering floor 0.02 rad). `test_driving` now asserts
+that the car stays within about 11 degrees of upright through a right-then-left steer (it measured
+21 degrees on the old car), and turns right first, because the player starts left of the centre
+line and the old left turn ran it into the barrier before the braking check. Its other assertions
+are unchanged. After the fix: the RIDGELINE file passed 6 of 6 runs, and both full runs passed.
 
 One earlier full run on the same code had 1 failure: `test_stock_game_autopilot_wins_without_sdk`
 (HOLLOW CREEK in the stock binary). Its output was not kept. It did not happen again in the next
@@ -38,6 +58,7 @@ The older full log, from before tests/test_dx.py was added, is in `docs/evidence
 | test_benchmark_platformer.py | 6 | passed | Platformer generated, imported, re-saved unchanged by the editor, won by autopilot in stock Godot, play-tested |
 | test_benchmark_dungeon.py | 7 | passed | 3D dungeon generated, autopilot route checked, imported, 7 scenes re-saved unchanged by the editor, cleared by autopilot in stock Godot (5 gems, key, door, 2 slimes, exit), play-tested |
 | test_benchmark_hollow_creek.py | 8 | passed | 3D zombie shooter generated with a pre-baked navmesh (identical to a runtime bake), no unexpected build warnings, play-tested with `user_args`, imported, 18 scenes re-saved unchanged by the editor, autopilot wins waves 5-6 in stock Godot, play-tested (movement, headshot kill, damage, death screen) |
+| test_benchmark_ridgeline.py | 8 | passed | 3D racing game: track geometry limits, no unexpected build warnings, every saved MultiMesh carries its instance buffer, imported, 8 scenes re-saved unchanged by the editor, autopilot finishes a 2-lap race to the results screen in stock Godot, play-tested (start lights, throttle, steering, braking, reset, rivals racing, pause, quality presets) |
 | test_dx.py | 11 | passed | Script methods on proxies (arguments, defaults, keywords, inherited, batch, play), `scripts.deferred()` (out-of-order preloads, unsaved-preload report, real errors kept), screenshot refusal and pixel-checked screenshots at game times (window test, opt-in) |
 | test_layout.py | 8 | passed | Control layout modes in every parent context: no false warnings, saved `layout_mode` values, editor re-save unchanged, stock run, runtime layout, reparenting, opened-scene edits, warnings that remain for real mistakes |
 | test_navigation.py | 9 | passed | Baking navigation while authoring: no game code runs, nothing left behind, same mesh as Godot's own bake of the saved scene in a running game (colliders, instanced sub-scenes, CSG, groups, region as root, 2D), path around a wall in the stock game, an unbaked control, errors and warnings |
@@ -59,6 +80,7 @@ passed in this run. In a run without `GODOT_SDK_VISUAL_TESTS=1` they are skipped
 | Legacy low-level example | `python examples/poc.py <copy of fixture>` | saved `res://main.tscn`, 59 ops, 0 orphans after free |
 | Platformer in a stock window | Movie Maker, 150 frames | frames 29 and 129 inspected: HUD 0/5 then 1/5, player, platforms and coins drawn (`docs/evidence/`) |
 | HOLLOW CREEK in a stock window | `godot --path <game> -- --autopilot --capture=<dir>` | menu, settings, how-to, pause, HUD and win screens inspected (`docs/evidence/hollow_creek_*.png`) |
+| RIDGELINE in a stock window | `godot --path <game> -- --autopilot --laps=2 --capture=<dir>` | menu, garage, race setup, all three cameras, HUD and results inspected; 55-60 fps on High (GTX 1650) (`docs/evidence/ridgeline_*.png`) |
 | Movie Maker headless | `godot --headless --write-movie ...` | **crash (segfault) in Godot 4.6**; recorded as an engine limitation |
 
 ## Engine assumptions

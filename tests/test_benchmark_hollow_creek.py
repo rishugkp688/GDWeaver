@@ -74,7 +74,16 @@ def test_generated_files(game_dir):
     world = (game_dir / "scenes/world.tscn").read_text()
     assert 'path="res://materials/asphalt.tres"' in world          # shared materials, not copies
     assert world.count('groups=["spawn_points"]') == 12
-    assert "MultiMesh" in world
+    # Every MultiMesh carries its instances (headless Godot drops set_instance_transform()):
+    # five forest layers, the grass tufts and the fence posts.
+    blocks = world.split('[sub_resource type="MultiMesh"')[1:]
+    assert len(blocks) == 7
+    for b in blocks:
+        head = b.split("\n[")[0]
+        count = int(head.split("instance_count = ")[1].split("\n")[0])
+        floats = head.split("buffer = PackedFloat32Array(")[1].split(")")[0].count(",") + 1
+        per = 12 + (4 if "use_colors = true" in head else 0)
+        assert count > 0 and floats == count * per, head[:200]
     game = (game_dir / "scenes/game.tscn").read_text()
     for scene in ("world", "player", "ui/hud", "ui/pause_menu", "ui/game_over"):
         assert f'path="res://scenes/{scene}.tscn"' in game, scene

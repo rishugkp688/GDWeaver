@@ -8,7 +8,7 @@ play-tests of the result. What ends up on disk is an ordinary Godot project (`.t
 `.gd`, `project.godot`) that the stock editor opens and the stock binary runs, with no
 dependency on this package.
 
-> Status: **0.2 (M1)**: Godot 4.6, Linux, 229 tests passing against the real engine.
+> Status: **0.2 (M1)**: Godot 4.6, Linux, 237 tests passing against the real engine.
 > See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) before relying on it.
 
 ## Why this exists
@@ -155,6 +155,33 @@ the victory screen, and a scripted session (movement, a headshot kill, damage, t
 
 ![menu](docs/evidence/hollow_creek_menu.png)
 ![gameplay](docs/evidence/hollow_creek_play.png)
+
+## RIDGELINE: a 3D racing game
+
+`python examples/ridgeline/build.py <new_folder>` generates an arcade circuit racer with one
+track, a 1.8 km mountain circuit at golden hour:
+- Gameplay: six cars, with you starting fifth against five AI rivals that brake for corners from a
+  baked speed profile, take the inside line and steer around traffic. Arcade VehicleBody3D handling:
+  an engine curve, drag, downforce, grip assist, steering limited by speed, a handbrake for slides,
+  and tyre smoke. Races are 1, 2, 3 or 5 laps with live positions, lap timing, wrong-way warnings
+  and automatic or manual resets.
+- UI: a 3D main menu with an orbiting showcase car, race setup (laps, rival pace), a garage with
+  eight paints, video settings (quality presets, fullscreen, FPS) and controls. In the race there
+  is a HUD (position, lap, timing, standings, minimap, drawn speedometer, start lights), three
+  cameras, a pause menu and a results table. Settings, best lap and wins are saved.
+- Engine features: the track, kerbs, verges, barriers, terrain with snow-capped mountains, the
+  lake, trees and the car bodies are meshes generated in Python (`examples/ridgeline/trackgen.py`)
+  and saved as ArrayMeshes. Custom shaders for the sky with clouds, asphalt, kerbs, terrain,
+  foliage, water and car paint share a `.gdshaderinc`. It also uses MultiMesh forests and crowds,
+  ACES tonemapping, volumetric fog, SSAO, SSIL, SSR, glow, Jolt physics, and gamepad support.
+
+`tests/test_benchmark_ridgeline.py` checks it: track geometry, a clean import, an unchanged
+editor re-save of all 8 scenes, an autopilot race in the stock binary from the menu through two
+laps to the results screen, and scripted driving (start lights, throttle, steering, braking,
+reset, rivals' progress, pause and quality presets).
+
+![menu](docs/evidence/ridgeline_menu.png)
+![race](docs/evidence/ridgeline_race.png)
 
 ## API overview
 

@@ -32,6 +32,12 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
   Not tested: inherited scenes (`[gd_scene ... inherits]`), scenes with editor-only metadata
   that does not round-trip, and scenes saved by much older Godot versions. Expect a refusal,
   not corruption.
+- **MultiMesh per-instance setters are lost while authoring (verified engine behaviour).**
+  The SDK drives Godot headless, and the dummy renderer does not keep MultiMesh instance data:
+  `set_instance_transform()` and `set_instance_color()` are silently dropped, `buffer` reads back
+  empty, and the scene saves `instance_count` with no instances. Assigning the whole `buffer`
+  (a PackedFloat32Array: 12 floats per transform, then 4 per colour) is kept and saved.
+  RIDGELINE and HOLLOW CREEK do this, and their tests check every saved MultiMesh.
 - **Unsupported: removing nodes that come from an instanced scene.** The save is refused,
   with an explanation. Godot's own format can express it, but it was not verified.
 - **Unsupported: silent edits to imported resources.** Changing a material or mesh owned by an
