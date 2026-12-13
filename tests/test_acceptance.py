@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from godot_sdk import engine
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "examples"))
 
@@ -54,7 +56,7 @@ def built(tmp_path_factory):
 def test_at01_handshake(built):
     s = built["session"]
     assert s.info["role"] == "runtime"
-    assert s.engine_version >= (4, 6, 0)
+    assert s.engine_version[:2] in engine.SUPPORTED_MINORS
     assert {"scene.save", "script.attach", "play"} <= set(s.capabilities)
 
 

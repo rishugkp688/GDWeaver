@@ -7,7 +7,7 @@
   "call:Node.get_name": "stale handle 26256344503 (Node3D was freed or released)",
   "call:Node3D.look_at": "engine error: Node not inside tree. Use look_at_from_position() instead.",
   "call:Object.call": "engine error: Error calling method from 'callv': 'Node3D::call': Method not found.",
-  "get:Node.name": "stale handle 29360129476 (Node3D was freed or released)",
+  "get:Node.name": "stale handle 29225911748 (Node3D was freed or released)",
   "get:Node3D.position": "stale handle 26256344503 (Node3D was freed or released)",
   "set:Node3D.position": "stale handle 26256344503 (Node3D was freed or released)"
  },
@@ -23,9 +23,344 @@
     "ok": 7
    }
   },
-  "Area2D.Area2D": {
+  "Animation.Animation": {
+   "new": {
+    "ok": 7
+   }
+  },
+  "Animation.add_track": {
+   "call": {
+    "ok": 14
+   }
+  },
+  "Animation.bezier_track_get_key_out_handle": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Animation.bezier_track_insert_key": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "Animation.bezier_track_interpolate": {
+   "call": {
+    "ok": 8
+   }
+  },
+  "Animation.get_track_count": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Animation.length": {
+   "get": {
+    "ok": 1
+   },
+   "set": {
+    "ok": 7
+   }
+  },
+  "Animation.loop_mode": {
+   "get": {
+    "ok": 2
+   },
+   "set": {
+    "ok": 5
+   }
+  },
+  "Animation.method_track_get_name": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Animation.method_track_get_params": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Animation.position_track_insert_key": {
+   "call": {
+    "ok": 4
+   }
+  },
+  "Animation.position_track_interpolate": {
+   "call": {
+    "ok": 8
+   }
+  },
+  "Animation.rotation_track_insert_key": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "Animation.rotation_track_interpolate": {
+   "call": {
+    "ok": 8
+   }
+  },
+  "Animation.scale_track_insert_key": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "Animation.scale_track_interpolate": {
+   "call": {
+    "ok": 8
+   }
+  },
+  "Animation.track_get_interpolation_type": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Animation.track_get_key_time": {
+   "call": {
+    "ok": 4
+   }
+  },
+  "Animation.track_get_key_value": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Animation.track_get_path": {
+   "call": {
+    "ok": 8
+   }
+  },
+  "Animation.track_get_type": {
+   "call": {
+    "ok": 8
+   }
+  },
+  "Animation.track_insert_key": {
+   "call": {
+    "ok": 20
+   }
+  },
+  "Animation.track_set_interpolation_type": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Animation.track_set_path": {
+   "call": {
+    "ok": 14
+   }
+  },
+  "Animation.value_track_get_update_mode": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Animation.value_track_interpolate": {
+   "call": {
+    "ok": 16
+   }
+  },
+  "Animation.value_track_set_update_mode": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "AnimationLibrary.AnimationLibrary": {
+   "new": {
+    "ok": 2
+   }
+  },
+  "AnimationLibrary.add_animation": {
+   "call": {
+    "ok": 7
+   }
+  },
+  "AnimationMixer.active": {
+   "set": {
+    "ok": 45
+   }
+  },
+  "AnimationMixer.add_animation_library": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "AnimationMixer.callback_mode_process": {
+   "get": {
+    "ok": 1
+   },
+   "set": {
+    "ok": 5
+   }
+  },
+  "AnimationMixer.get_animation": {
+   "call": {
+    "ok": 4
+   }
+  },
+  "AnimationMixer.get_animation_list": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "AnimationMixer.get_root_motion_position": {
+   "call": {
+    "ok": 70
+   }
+  },
+  "AnimationMixer.root_motion_track": {
+   "get": {
+    "ok": 1
+   },
+   "set": {
+    "ok": 1
+   }
+  },
+  "AnimationNodeAnimation.AnimationNodeAnimation": {
+   "new": {
+    "ok": 7
+   }
+  },
+  "AnimationNodeAnimation.animation": {
+   "set": {
+    "ok": 7
+   }
+  },
+  "AnimationNodeBlend2.AnimationNodeBlend2": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "AnimationNodeBlendSpace1D.AnimationNodeBlendSpace1D": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "AnimationNodeBlendSpace1D.add_blend_point": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "AnimationNodeBlendTree.AnimationNodeBlendTree": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "AnimationNodeBlendTree.add_node": {
+   "call": {
+    "ok": 3
+   }
+  },
+  "AnimationNodeBlendTree.connect_node": {
+   "call": {
+    "ok": 3
+   }
+  },
+  "AnimationNodeStateMachine.AnimationNodeStateMachine": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "AnimationNodeStateMachine.add_node": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "AnimationNodeStateMachine.add_transition": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "AnimationNodeStateMachinePlayback.get_current_node": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "AnimationNodeStateMachinePlayback.get_travel_path": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "AnimationNodeStateMachinePlayback.travel": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "AnimationNodeStateMachineTransition.AnimationNodeStateMachineTransition": {
+   "new": {
+    "ok": 2
+   }
+  },
+  "AnimationNodeStateMachineTransition.advance_mode": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "AnimationNodeStateMachineTransition.xfade_time": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "AnimationPlayer.AnimationPlayer": {
+   "new": {
+    "ok": 2
+   }
+  },
+  "AnimationPlayer.autoplay": {
+   "get": {
+    "ok": 1
+   },
+   "set": {
+    "ok": 1
+   }
+  },
+  "AnimationPlayer.current_animation_position": {
+   "get": {
+    "ok": 3
+   }
+  },
+  "AnimationPlayer.is_playing": {
+   "call": {
+    "ok": 3
+   }
+  },
+  "AnimationPlayer.pause": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "AnimationPlayer.play": {
+   "call": {
+    "ok": 10
+   }
+  },
+  "AnimationPlayer.seek": {
+   "call": {
+    "ok": 14
+   }
+  },
+  "AnimationPlayer.stop": {
+   "call": {
+    "ok": 14
+   }
+  },
+  "AnimationTree.AnimationTree": {
    "new": {
     "ok": 4
+   }
+  },
+  "AnimationTree.anim_player": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "AnimationTree.tree_root": {
+   "set": {
+    "ok": 4
+   }
+  },
+  "Area2D.Area2D": {
+   "new": {
+    "ok": 5
    }
   },
   "Area3D.Area3D": {
@@ -55,10 +390,10 @@
   },
   "BaseMaterial3D.albedo_color": {
    "get": {
-    "ok": 5
+    "ok": 6
    },
    "set": {
-    "ok": 57
+    "ok": 60
    }
   },
   "BaseMaterial3D.billboard_mode": {
@@ -124,6 +459,16 @@
     "ok": 4
    }
   },
+  "BoneAttachment3D.BoneAttachment3D": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "BoneAttachment3D.bone_name": {
+   "set": {
+    "ok": 1
+   }
+  },
   "BoxContainer.alignment": {
    "set": {
     "ok": 55
@@ -131,7 +476,7 @@
   },
   "BoxMesh.BoxMesh": {
    "new": {
-    "ok": 10652
+    "ok": 10655
    }
   },
   "BoxMesh.size": {
@@ -139,17 +484,17 @@
     "ok": 3
    },
    "set": {
-    "ok": 639
+    "ok": 641
    }
   },
   "BoxShape3D.BoxShape3D": {
    "new": {
-    "ok": 1047
+    "ok": 1048
    }
   },
   "BoxShape3D.size": {
    "set": {
-    "ok": 1042
+    "ok": 1043
    }
   },
   "Button.Button": {
@@ -377,6 +722,11 @@
     "ok": 3
    }
   },
+  "CanvasItem.get_world_2d": {
+   "call": {
+    "ok": 1
+   }
+  },
   "CanvasItem.material": {
    "set": {
     "ok": 13
@@ -457,12 +807,12 @@
   },
   "CharacterBody2D.CharacterBody2D": {
    "new": {
-    "ok": 1
+    "ok": 2
    }
   },
   "CharacterBody2D.is_on_floor": {
    "call": {
-    "ok": 2
+    "ok": 3
    }
   },
   "CharacterBody3D.CharacterBody3D": {
@@ -500,12 +850,12 @@
   },
   "CircleShape2D.CircleShape2D": {
    "new": {
-    "ok": 3
+    "ok": 4
    }
   },
   "CircleShape2D.radius": {
    "set": {
-    "ok": 3
+    "ok": 4
    }
   },
   "CollisionObject3D.collision_layer": {
@@ -520,12 +870,12 @@
   },
   "CollisionShape2D.CollisionShape2D": {
    "new": {
-    "ok": 12
+    "ok": 14
    }
   },
   "CollisionShape2D.shape": {
    "set": {
-    "ok": 12
+    "ok": 14
    }
   },
   "CollisionShape3D.CollisionShape3D": {
@@ -850,7 +1200,7 @@
   },
   "Engine.physics_ticks_per_second": {
    "get": {
-    "ok": 249
+    "ok": 248
    }
   },
   "Environment.Environment": {
@@ -1089,6 +1439,11 @@
   },
   "GDScript.GDScript": {
    "new": {
+    "ok": 2
+   }
+  },
+  "GDScript.new": {
+   "call": {
     "ok": 1
    }
   },
@@ -1103,6 +1458,14 @@
    },
    "set": {
     "ok": 1
+   }
+  },
+  "GeometryInstance3D.material_override": {
+   "get": {
+    "ok": 1
+   },
+   "set": {
+    "ok": 2
    }
   },
   "GeometryInstance3D.set_instance_shader_parameter": {
@@ -1175,6 +1538,64 @@
     "ok": 15
    }
   },
+  "GridMap.GridMap": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "GridMap.cell_size": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "GridMap.get_cell_item": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "GridMap.get_cell_item_basis": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "GridMap.get_orthogonal_index_from_basis": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "GridMap.get_used_cells": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "GridMap.get_used_cells_by_item": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "GridMap.local_to_map": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "GridMap.map_to_local": {
+   "call": {
+    "ok": 4
+   }
+  },
+  "GridMap.mesh_library": {
+   "get": {
+    "ok": 3
+   },
+   "set": {
+    "ok": 1
+   }
+  },
+  "GridMap.set_cell_item": {
+   "call": {
+    "ok": 25
+   }
+  },
   "HBoxContainer.HBoxContainer": {
    "new": {
     "ok": 23
@@ -1227,7 +1648,7 @@
   },
   "Image.create_from_data": {
    "call_static": {
-    "ok": 8
+    "ok": 9
    }
   },
   "Image.get_format": {
@@ -1262,7 +1683,7 @@
   },
   "Image.save_png": {
    "call": {
-    "ok": 2
+    "ok": 3
    }
   },
   "ImageTexture.create_from_image": {
@@ -1355,6 +1776,11 @@
   "InputMap.load_from_project_settings": {
    "call": {
     "ok": 8
+   }
+  },
+  "JavaObject.JavaObject": {
+   "new": {
+    "ok": 1
    }
   },
   "Label.Label": {
@@ -1512,7 +1938,7 @@
   },
   "MeshInstance3D.MeshInstance3D": {
    "new": {
-    "ok": 1008
+    "ok": 1011
    }
   },
   "MeshInstance3D.get_active_material": {
@@ -1525,12 +1951,47 @@
     "ok": 5
    },
    "set": {
-    "ok": 1007
+    "ok": 1008
    }
   },
   "MeshInstance3D.set_surface_override_material": {
    "call": {
     "ok": 2
+   }
+  },
+  "MeshLibrary.MeshLibrary": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "MeshLibrary.create_item": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "MeshLibrary.get_item_list": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "MeshLibrary.get_item_name": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "MeshLibrary.set_item_mesh": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "MeshLibrary.set_item_name": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "MeshLibrary.set_item_shapes": {
+   "call": {
+    "ok": 1
    }
   },
   "MultiMesh.MultiMesh": {
@@ -1730,10 +2191,15 @@
   },
   "NavigationPolygon.NavigationPolygon": {
    "new": {
-    "ok": 1
+    "ok": 2
    }
   },
   "NavigationPolygon.add_outline": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "NavigationPolygon.add_polygon": {
    "call": {
     "ok": 1
    }
@@ -1745,7 +2211,7 @@
   },
   "NavigationPolygon.get_polygon": {
    "call": {
-    "ok": 12
+    "ok": 13
    }
   },
   "NavigationPolygon.get_polygon_count": {
@@ -1759,6 +2225,14 @@
    }
   },
   "NavigationPolygon.parsed_geometry_type": {
+   "set": {
+    "ok": 1
+   }
+  },
+  "NavigationPolygon.vertices": {
+   "get": {
+    "ok": 1
+   },
    "set": {
     "ok": 1
    }
@@ -1796,17 +2270,37 @@
   },
   "NavigationServer2D.get_maps": {
    "call": {
-    "ok": 10
+    "ok": 11
+   }
+  },
+  "NavigationServer2D.map_get_iteration_id": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "NavigationServer2D.map_get_path": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "NavigationServer2D.map_get_regions": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "NavigationServer2D.region_get_iteration_id": {
+   "call": {
+    "ok": 184
    }
   },
   "NavigationServer3D.get_maps": {
    "call": {
-    "ok": 9
+    "ok": 10
    }
   },
   "NavigationServer3D.map_get_iteration_id": {
    "call": {
-    "ok": 8
+    "ok": 7
    }
   },
   "NavigationServer3D.map_get_path": {
@@ -1816,12 +2310,12 @@
   },
   "NavigationServer3D.map_get_regions": {
    "call": {
-    "ok": 8
+    "ok": 7
    }
   },
   "NavigationServer3D.region_get_iteration_id": {
    "call": {
-    "ok": 8
+    "ok": 7
    }
   },
   "Node.Node": {
@@ -1832,7 +2326,7 @@
   "Node.add_child": {
    "call": {
     "failed": 1,
-    "ok": 3456
+    "ok": 3474
    }
   },
   "Node.add_to_group": {
@@ -1842,7 +2336,7 @@
   },
   "Node.find_child": {
    "call": {
-    "ok": 100
+    "ok": 175
    }
   },
   "Node.find_children": {
@@ -1862,7 +2356,7 @@
   },
   "Node.get_children": {
    "call": {
-    "ok": 3
+    "ok": 4
    }
   },
   "Node.get_name": {
@@ -1898,16 +2392,16 @@
   },
   "Node.is_inside_tree": {
    "call": {
-    "ok": 13
+    "ok": 14
    }
   },
   "Node.name": {
    "get": {
     "failed": 3,
-    "ok": 20
+    "ok": 21
    },
    "set": {
-    "ok": 3285
+    "ok": 3309
    }
   },
   "Node.process_mode": {
@@ -1935,7 +2429,7 @@
   },
   "Node.scene_file_path": {
    "get": {
-    "ok": 1
+    "ok": 2
    }
   },
   "Node.unique_name_in_owner": {
@@ -1945,20 +2439,30 @@
   },
   "Node2D.Node2D": {
    "new": {
-    "ok": 6
+    "ok": 7
    }
   },
   "Node2D.position": {
    "get": {
-    "ok": 6
+    "ok": 8
    },
    "set": {
-    "ok": 21
+    "ok": 23
+   }
+  },
+  "Node2D.to_global": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "Node2D.to_local": {
+   "call": {
+    "ok": 16
    }
   },
   "Node3D.Node3D": {
    "new": {
-    "ok": 235
+    "ok": 241
    }
   },
   "Node3D.basis": {
@@ -1968,7 +2472,7 @@
   },
   "Node3D.get_world_3d": {
    "call": {
-    "ok": 3
+    "ok": 4
    }
   },
   "Node3D.global_basis": {
@@ -1978,7 +2482,7 @@
   },
   "Node3D.global_position": {
    "get": {
-    "ok": 81
+    "ok": 87
    },
    "set": {
     "ok": 1
@@ -1990,6 +2494,9 @@
    }
   },
   "Node3D.global_transform": {
+   "get": {
+    "ok": 3
+   },
    "set": {
     "ok": 4
    }
@@ -2002,16 +2509,16 @@
   "Node3D.position": {
    "get": {
     "failed": 1,
-    "ok": 86
+    "ok": 121
    },
    "set": {
     "failed": 1,
-    "ok": 3069
+    "ok": 3070
    }
   },
   "Node3D.rotation": {
    "get": {
-    "ok": 4
+    "ok": 13
    },
    "set": {
     "ok": 2195
@@ -2024,7 +2531,7 @@
   },
   "Node3D.scale": {
    "get": {
-    "ok": 2
+    "ok": 11
    },
    "set": {
     "ok": 57
@@ -2055,7 +2562,7 @@
   },
   "Node3D.visible": {
    "get": {
-    "ok": 3
+    "ok": 12
    },
    "set": {
     "ok": 8
@@ -2129,7 +2636,7 @@
   },
   "PackedScene.instantiate": {
    "call": {
-    "ok": 137
+    "ok": 142
    }
   },
   "Panel.Panel": {
@@ -2172,6 +2679,11 @@
     "ok": 3
    }
   },
+  "PhysicsRayQueryParameters3D.create": {
+   "call_static": {
+    "ok": 3
+   }
+  },
   "PlaneMesh.PlaneMesh": {
    "new": {
     "ok": 1
@@ -2205,7 +2717,7 @@
     "ok": 2
    },
    "set": {
-    "ok": 936
+    "ok": 937
    }
   },
   "PrismMesh.PrismMesh": {
@@ -2298,6 +2810,16 @@
     "ok": 139
    }
   },
+  "PropertyTweener.set_ease": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "PropertyTweener.set_trans": {
+   "call": {
+    "ok": 2
+   }
+  },
   "QuadMesh.QuadMesh": {
    "new": {
     "ok": 11
@@ -2369,12 +2891,25 @@
   },
   "RectangleShape2D.RectangleShape2D": {
    "new": {
-    "ok": 9
+    "ok": 10
    }
   },
   "RectangleShape2D.size": {
    "set": {
-    "ok": 9
+    "ok": 10
+   }
+  },
+  "RenderSceneBuffersConfiguration.RenderSceneBuffersConfiguration": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "RenderSceneBuffersConfiguration.fsr_sharpness": {
+   "get": {
+    "ok": 1
+   },
+   "set": {
+    "ok": 1
    }
   },
   "Resource.Resource": {
@@ -2394,7 +2929,7 @@
   },
   "Resource.resource_path": {
    "get": {
-    "ok": 4
+    "ok": 11
    },
    "set": {
     "ok": 6
@@ -2470,12 +3005,17 @@
   },
   "SceneTree.change_scene_to_file": {
    "call": {
-    "ok": 43
+    "ok": 55
+   }
+  },
+  "SceneTree.create_tween": {
+   "call": {
+    "ok": 1
    }
   },
   "SceneTree.current_scene": {
    "get": {
-    "ok": 106
+    "ok": 186
    }
   },
   "SceneTree.paused": {
@@ -2490,7 +3030,7 @@
   },
   "SceneTree.unload_current_scene": {
    "call": {
-    "ok": 43
+    "ok": 55
    }
   },
   "Script.get_script_method_list": {
@@ -2500,17 +3040,17 @@
   },
   "Script.get_script_property_list": {
    "call": {
-    "ok": 108
+    "ok": 109
    }
   },
   "Script.reload": {
    "call": {
-    "ok": 110
+    "ok": 114
    }
   },
   "Script.source_code": {
    "set": {
-    "ok": 109
+    "ok": 113
    }
   },
   "Shader.Shader": {
@@ -2546,6 +3086,71 @@
   "ShaderMaterial.shader": {
    "set": {
     "ok": 139
+   }
+  },
+  "Skeleton3D.Skeleton3D": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "Skeleton3D.add_bone": {
+   "call": {
+    "ok": 3
+   }
+  },
+  "Skeleton3D.get_bone_count": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Skeleton3D.get_bone_global_pose": {
+   "call": {
+    "ok": 3
+   }
+  },
+  "Skeleton3D.get_bone_name": {
+   "call": {
+    "ok": 3
+   }
+  },
+  "Skeleton3D.get_bone_parent": {
+   "call": {
+    "ok": 3
+   }
+  },
+  "Skeleton3D.get_bone_pose_position": {
+   "call": {
+    "ok": 9
+   }
+  },
+  "Skeleton3D.get_bone_pose_rotation": {
+   "call": {
+    "ok": 9
+   }
+  },
+  "Skeleton3D.get_bone_pose_scale": {
+   "call": {
+    "ok": 8
+   }
+  },
+  "Skeleton3D.get_bone_rest": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Skeleton3D.set_bone_parent": {
+   "call": {
+    "ok": 3
+   }
+  },
+  "Skeleton3D.set_bone_pose_position": {
+   "call": {
+    "ok": 3
+   }
+  },
+  "Skeleton3D.set_bone_rest": {
+   "call": {
+    "ok": 3
    }
   },
   "Sky.Sky": {
@@ -2640,7 +3245,7 @@
   },
   "StandardMaterial3D.StandardMaterial3D": {
    "new": {
-    "ok": 62
+    "ok": 65
    }
   },
   "StaticBody2D.StaticBody2D": {
@@ -2843,6 +3448,312 @@
     "ok": 6
    }
   },
+  "TileData.add_collision_polygon": {
+   "call": {
+    "ok": 17
+   }
+  },
+  "TileData.get_collision_polygon_points": {
+   "call": {
+    "ok": 16
+   }
+  },
+  "TileData.get_collision_polygons_count": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileData.get_custom_data": {
+   "call": {
+    "ok": 18
+   }
+  },
+  "TileData.get_navigation_polygon": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileData.get_terrain_peering_bit": {
+   "call": {
+    "ok": 64
+   }
+  },
+  "TileData.set_collision_polygon_points": {
+   "call": {
+    "ok": 17
+   }
+  },
+  "TileData.set_custom_data": {
+   "call": {
+    "ok": 18
+   }
+  },
+  "TileData.set_navigation_polygon": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileData.set_terrain_peering_bit": {
+   "call": {
+    "ok": 32
+   }
+  },
+  "TileData.terrain": {
+   "set": {
+    "ok": 16
+   }
+  },
+  "TileData.terrain_set": {
+   "set": {
+    "ok": 16
+   }
+  },
+  "TileMapLayer.TileMapLayer": {
+   "new": {
+    "ok": 9
+   }
+  },
+  "TileMapLayer.erase_cell": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileMapLayer.get_cell_alternative_tile": {
+   "call": {
+    "ok": 101
+   }
+  },
+  "TileMapLayer.get_cell_atlas_coords": {
+   "call": {
+    "ok": 151
+   }
+  },
+  "TileMapLayer.get_cell_source_id": {
+   "call": {
+    "ok": 154
+   }
+  },
+  "TileMapLayer.get_cell_tile_data": {
+   "call": {
+    "ok": 2
+   }
+  },
+  "TileMapLayer.get_used_cells": {
+   "call": {
+    "ok": 6
+   }
+  },
+  "TileMapLayer.get_used_rect": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileMapLayer.local_to_map": {
+   "call": {
+    "ok": 36
+   }
+  },
+  "TileMapLayer.map_to_local": {
+   "call": {
+    "ok": 43
+   }
+  },
+  "TileMapLayer.set_cell": {
+   "call": {
+    "ok": 102
+   }
+  },
+  "TileMapLayer.set_cells_terrain_connect": {
+   "call": {
+    "ok": 6
+   }
+  },
+  "TileMapLayer.set_cells_terrain_path": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileMapLayer.tile_map_data": {
+   "get": {
+    "ok": 3
+   }
+  },
+  "TileMapLayer.tile_set": {
+   "set": {
+    "ok": 9
+   }
+  },
+  "TileSet.TileSet": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "TileSet.add_custom_data_layer": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileSet.add_navigation_layer": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileSet.add_physics_layer": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileSet.add_source": {
+   "call": {
+    "ok": 3
+   }
+  },
+  "TileSet.add_terrain": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileSet.add_terrain_set": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileSet.get_custom_data_layer_name": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileSet.get_custom_data_layer_type": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileSet.get_custom_data_layers_count": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileSet.get_navigation_layers_count": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileSet.get_physics_layers_count": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileSet.get_source": {
+   "call": {
+    "ok": 3
+   }
+  },
+  "TileSet.get_source_count": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileSet.get_source_id": {
+   "call": {
+    "ok": 3
+   }
+  },
+  "TileSet.get_terrain_name": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileSet.get_terrain_set_mode": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileSet.get_terrain_sets_count": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileSet.set_custom_data_layer_name": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileSet.set_custom_data_layer_type": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileSet.set_terrain_color": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileSet.set_terrain_name": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileSet.set_terrain_set_mode": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileSet.tile_size": {
+   "get": {
+    "ok": 1
+   },
+   "set": {
+    "ok": 1
+   }
+  },
+  "TileSetAtlasSource.TileSetAtlasSource": {
+   "new": {
+    "ok": 2
+   }
+  },
+  "TileSetAtlasSource.create_tile": {
+   "call": {
+    "ok": 18
+   }
+  },
+  "TileSetAtlasSource.get_tile_data": {
+   "call": {
+    "ok": 36
+   }
+  },
+  "TileSetAtlasSource.texture": {
+   "get": {
+    "ok": 1
+   },
+   "set": {
+    "ok": 2
+   }
+  },
+  "TileSetAtlasSource.texture_region_size": {
+   "set": {
+    "ok": 2
+   }
+  },
+  "TileSetScenesCollectionSource.TileSetScenesCollectionSource": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "TileSetScenesCollectionSource.create_scene_tile": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileSetScenesCollectionSource.get_scene_tile_scene": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "TileSetSource.get_tiles_count": {
+   "call": {
+    "ok": 1
+   }
+  },
   "TorusMesh.TorusMesh": {
    "new": {
     "ok": 2
@@ -2866,6 +3777,26 @@
   "TorusMesh.rings": {
    "set": {
     "ok": 1
+   }
+  },
+  "Tween.interpolate_value": {
+   "call_static": {
+    "ok": 2
+   }
+  },
+  "Tween.is_running": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Tween.set_process_mode": {
+   "call": {
+    "ok": 1
+   }
+  },
+  "Tween.tween_property": {
+   "call": {
+    "ok": 2
    }
   },
   "VBoxContainer.VBoxContainer": {
@@ -2958,6 +3889,16 @@
     "ok": 47
    }
   },
+  "World2D.navigation_map": {
+   "get": {
+    "ok": 1
+   }
+  },
+  "World3D.direct_space_state": {
+   "get": {
+    "ok": 1
+   }
+  },
   "World3D.navigation_map": {
    "get": {
     "ok": 3
@@ -2971,6 +3912,27 @@
   "WorldEnvironment.environment": {
    "set": {
     "ok": 9
+   }
+  },
+  "XRPose.XRPose": {
+   "new": {
+    "ok": 1
+   }
+  },
+  "XRPose.linear_velocity": {
+   "get": {
+    "ok": 1
+   },
+   "set": {
+    "ok": 1
+   }
+  },
+  "XRPose.transform": {
+   "get": {
+    "ok": 1
+   },
+   "set": {
+    "ok": 1
    }
   }
  },
@@ -2997,7 +3959,598 @@
   "call:Node3D.skin": 1,
   "call:Node3D.spawn": 2,
   "call:Node3D.take_damage": 9,
+  "call:Object.intersect_ray": 3,
+  "call:RefCounted.e0": 12,
+  "call:RefCounted.e1": 12,
+  "call:RefCounted.e10": 12,
+  "call:RefCounted.e100": 12,
+  "call:RefCounted.e101": 12,
+  "call:RefCounted.e102": 12,
+  "call:RefCounted.e103": 12,
+  "call:RefCounted.e104": 12,
+  "call:RefCounted.e105": 12,
+  "call:RefCounted.e106": 12,
+  "call:RefCounted.e107": 2,
+  "call:RefCounted.e108": 12,
+  "call:RefCounted.e109": 12,
+  "call:RefCounted.e11": 12,
+  "call:RefCounted.e110": 12,
+  "call:RefCounted.e111": 12,
+  "call:RefCounted.e112": 12,
+  "call:RefCounted.e113": 12,
+  "call:RefCounted.e114": 12,
+  "call:RefCounted.e115": 12,
+  "call:RefCounted.e116": 12,
+  "call:RefCounted.e117": 12,
+  "call:RefCounted.e118": 12,
+  "call:RefCounted.e119": 12,
+  "call:RefCounted.e12": 12,
+  "call:RefCounted.e120": 12,
+  "call:RefCounted.e121": 12,
+  "call:RefCounted.e122": 12,
+  "call:RefCounted.e123": 12,
+  "call:RefCounted.e124": 12,
+  "call:RefCounted.e125": 12,
+  "call:RefCounted.e126": 12,
+  "call:RefCounted.e127": 12,
+  "call:RefCounted.e128": 12,
+  "call:RefCounted.e129": 12,
+  "call:RefCounted.e13": 12,
+  "call:RefCounted.e130": 2,
+  "call:RefCounted.e131": 12,
+  "call:RefCounted.e132": 12,
+  "call:RefCounted.e133": 12,
+  "call:RefCounted.e134": 12,
+  "call:RefCounted.e135": 12,
+  "call:RefCounted.e136": 12,
+  "call:RefCounted.e137": 12,
+  "call:RefCounted.e138": 12,
+  "call:RefCounted.e139": 12,
+  "call:RefCounted.e14": 12,
+  "call:RefCounted.e140": 12,
+  "call:RefCounted.e141": 12,
+  "call:RefCounted.e142": 12,
+  "call:RefCounted.e143": 12,
+  "call:RefCounted.e144": 12,
+  "call:RefCounted.e145": 12,
+  "call:RefCounted.e146": 12,
+  "call:RefCounted.e147": 12,
+  "call:RefCounted.e148": 12,
+  "call:RefCounted.e149": 12,
+  "call:RefCounted.e15": 12,
+  "call:RefCounted.e150": 12,
+  "call:RefCounted.e151": 12,
+  "call:RefCounted.e152": 12,
+  "call:RefCounted.e153": 2,
+  "call:RefCounted.e154": 12,
+  "call:RefCounted.e155": 12,
+  "call:RefCounted.e156": 12,
+  "call:RefCounted.e157": 12,
+  "call:RefCounted.e158": 12,
+  "call:RefCounted.e159": 12,
+  "call:RefCounted.e16": 12,
+  "call:RefCounted.e160": 12,
+  "call:RefCounted.e161": 12,
+  "call:RefCounted.e162": 12,
+  "call:RefCounted.e163": 12,
+  "call:RefCounted.e164": 12,
+  "call:RefCounted.e165": 12,
+  "call:RefCounted.e166": 12,
+  "call:RefCounted.e167": 12,
+  "call:RefCounted.e168": 12,
+  "call:RefCounted.e169": 1,
+  "call:RefCounted.e17": 12,
+  "call:RefCounted.e170": 1,
+  "call:RefCounted.e171": 1,
+  "call:RefCounted.e172": 1,
+  "call:RefCounted.e173": 1,
+  "call:RefCounted.e174": 1,
+  "call:RefCounted.e175": 1,
+  "call:RefCounted.e176": 1,
+  "call:RefCounted.e177": 1,
+  "call:RefCounted.e178": 1,
+  "call:RefCounted.e179": 1,
+  "call:RefCounted.e18": 2,
+  "call:RefCounted.e180": 1,
+  "call:RefCounted.e181": 1,
+  "call:RefCounted.e182": 1,
+  "call:RefCounted.e183": 1,
+  "call:RefCounted.e184": 12,
+  "call:RefCounted.e185": 12,
+  "call:RefCounted.e186": 12,
+  "call:RefCounted.e187": 12,
+  "call:RefCounted.e188": 12,
+  "call:RefCounted.e189": 12,
+  "call:RefCounted.e19": 12,
+  "call:RefCounted.e190": 12,
+  "call:RefCounted.e191": 12,
+  "call:RefCounted.e192": 2,
+  "call:RefCounted.e193": 2,
+  "call:RefCounted.e194": 12,
+  "call:RefCounted.e195": 12,
+  "call:RefCounted.e196": 12,
+  "call:RefCounted.e197": 12,
+  "call:RefCounted.e198": 12,
+  "call:RefCounted.e199": 12,
+  "call:RefCounted.e2": 12,
+  "call:RefCounted.e20": 12,
+  "call:RefCounted.e200": 1,
+  "call:RefCounted.e201": 1,
+  "call:RefCounted.e202": 1,
+  "call:RefCounted.e203": 1,
+  "call:RefCounted.e204": 1,
+  "call:RefCounted.e205": 1,
+  "call:RefCounted.e206": 1,
+  "call:RefCounted.e207": 1,
+  "call:RefCounted.e208": 12,
+  "call:RefCounted.e209": 12,
+  "call:RefCounted.e21": 3,
+  "call:RefCounted.e210": 12,
+  "call:RefCounted.e211": 2,
+  "call:RefCounted.e212": 12,
+  "call:RefCounted.e213": 12,
+  "call:RefCounted.e214": 12,
+  "call:RefCounted.e215": 3,
+  "call:RefCounted.e216": 12,
+  "call:RefCounted.e217": 3,
+  "call:RefCounted.e218": 3,
+  "call:RefCounted.e219": 3,
+  "call:RefCounted.e22": 12,
+  "call:RefCounted.e220": 3,
+  "call:RefCounted.e221": 3,
+  "call:RefCounted.e222": 3,
+  "call:RefCounted.e223": 12,
+  "call:RefCounted.e224": 12,
+  "call:RefCounted.e225": 12,
+  "call:RefCounted.e226": 12,
+  "call:RefCounted.e227": 12,
+  "call:RefCounted.e228": 12,
+  "call:RefCounted.e229": 12,
+  "call:RefCounted.e23": 12,
+  "call:RefCounted.e230": 12,
+  "call:RefCounted.e231": 12,
+  "call:RefCounted.e232": 12,
+  "call:RefCounted.e233": 3,
+  "call:RefCounted.e234": 12,
+  "call:RefCounted.e235": 12,
+  "call:RefCounted.e236": 3,
+  "call:RefCounted.e237": 6,
+  "call:RefCounted.e238": 6,
+  "call:RefCounted.e239": 6,
+  "call:RefCounted.e24": 3,
+  "call:RefCounted.e240": 6,
+  "call:RefCounted.e241": 6,
+  "call:RefCounted.e242": 6,
+  "call:RefCounted.e243": 12,
+  "call:RefCounted.e244": 6,
+  "call:RefCounted.e245": 6,
+  "call:RefCounted.e246": 6,
+  "call:RefCounted.e247": 6,
+  "call:RefCounted.e248": 6,
+  "call:RefCounted.e249": 6,
+  "call:RefCounted.e25": 3,
+  "call:RefCounted.e250": 4,
+  "call:RefCounted.e251": 4,
+  "call:RefCounted.e252": 4,
+  "call:RefCounted.e253": 4,
+  "call:RefCounted.e254": 4,
+  "call:RefCounted.e255": 4,
+  "call:RefCounted.e256": 1,
+  "call:RefCounted.e257": 1,
+  "call:RefCounted.e258": 1,
+  "call:RefCounted.e259": 1,
+  "call:RefCounted.e26": 12,
+  "call:RefCounted.e260": 1,
+  "call:RefCounted.e261": 1,
+  "call:RefCounted.e262": 1,
+  "call:RefCounted.e263": 1,
+  "call:RefCounted.e264": 1,
+  "call:RefCounted.e265": 1,
+  "call:RefCounted.e266": 1,
+  "call:RefCounted.e267": 1,
+  "call:RefCounted.e268": 1,
+  "call:RefCounted.e269": 1,
+  "call:RefCounted.e27": 12,
+  "call:RefCounted.e270": 1,
+  "call:RefCounted.e271": 1,
+  "call:RefCounted.e272": 1,
+  "call:RefCounted.e273": 1,
+  "call:RefCounted.e274": 1,
+  "call:RefCounted.e275": 1,
+  "call:RefCounted.e276": 1,
+  "call:RefCounted.e277": 1,
+  "call:RefCounted.e278": 1,
+  "call:RefCounted.e279": 1,
+  "call:RefCounted.e28": 12,
+  "call:RefCounted.e280": 1,
+  "call:RefCounted.e281": 1,
+  "call:RefCounted.e282": 1,
+  "call:RefCounted.e283": 1,
+  "call:RefCounted.e284": 1,
+  "call:RefCounted.e285": 1,
+  "call:RefCounted.e286": 1,
+  "call:RefCounted.e287": 1,
+  "call:RefCounted.e288": 1,
+  "call:RefCounted.e289": 1,
+  "call:RefCounted.e29": 12,
+  "call:RefCounted.e290": 1,
+  "call:RefCounted.e291": 1,
+  "call:RefCounted.e292": 1,
+  "call:RefCounted.e293": 1,
+  "call:RefCounted.e294": 1,
+  "call:RefCounted.e295": 1,
+  "call:RefCounted.e296": 1,
+  "call:RefCounted.e297": 1,
+  "call:RefCounted.e298": 1,
+  "call:RefCounted.e299": 1,
+  "call:RefCounted.e3": 12,
+  "call:RefCounted.e30": 12,
+  "call:RefCounted.e300": 1,
+  "call:RefCounted.e301": 1,
+  "call:RefCounted.e302": 1,
+  "call:RefCounted.e303": 1,
+  "call:RefCounted.e304": 1,
+  "call:RefCounted.e305": 1,
+  "call:RefCounted.e306": 1,
+  "call:RefCounted.e307": 1,
+  "call:RefCounted.e308": 1,
+  "call:RefCounted.e309": 1,
+  "call:RefCounted.e31": 12,
+  "call:RefCounted.e310": 1,
+  "call:RefCounted.e311": 1,
+  "call:RefCounted.e312": 1,
+  "call:RefCounted.e313": 1,
+  "call:RefCounted.e314": 1,
+  "call:RefCounted.e315": 1,
+  "call:RefCounted.e316": 1,
+  "call:RefCounted.e317": 1,
+  "call:RefCounted.e318": 1,
+  "call:RefCounted.e319": 1,
+  "call:RefCounted.e32": 12,
+  "call:RefCounted.e320": 1,
+  "call:RefCounted.e321": 1,
+  "call:RefCounted.e322": 1,
+  "call:RefCounted.e323": 1,
+  "call:RefCounted.e324": 1,
+  "call:RefCounted.e325": 1,
+  "call:RefCounted.e326": 1,
+  "call:RefCounted.e327": 1,
+  "call:RefCounted.e328": 1,
+  "call:RefCounted.e329": 1,
+  "call:RefCounted.e33": 12,
+  "call:RefCounted.e330": 1,
+  "call:RefCounted.e331": 1,
+  "call:RefCounted.e332": 1,
+  "call:RefCounted.e333": 1,
+  "call:RefCounted.e334": 1,
+  "call:RefCounted.e335": 1,
+  "call:RefCounted.e336": 1,
+  "call:RefCounted.e337": 1,
+  "call:RefCounted.e338": 1,
+  "call:RefCounted.e339": 1,
+  "call:RefCounted.e34": 12,
+  "call:RefCounted.e340": 1,
+  "call:RefCounted.e341": 1,
+  "call:RefCounted.e342": 1,
+  "call:RefCounted.e343": 1,
+  "call:RefCounted.e344": 1,
+  "call:RefCounted.e345": 1,
+  "call:RefCounted.e346": 1,
+  "call:RefCounted.e347": 1,
+  "call:RefCounted.e348": 1,
+  "call:RefCounted.e349": 1,
+  "call:RefCounted.e35": 12,
+  "call:RefCounted.e350": 1,
+  "call:RefCounted.e351": 1,
+  "call:RefCounted.e352": 1,
+  "call:RefCounted.e353": 1,
+  "call:RefCounted.e354": 1,
+  "call:RefCounted.e355": 1,
+  "call:RefCounted.e356": 1,
+  "call:RefCounted.e357": 1,
+  "call:RefCounted.e358": 1,
+  "call:RefCounted.e359": 1,
+  "call:RefCounted.e36": 12,
+  "call:RefCounted.e360": 1,
+  "call:RefCounted.e361": 1,
+  "call:RefCounted.e362": 1,
+  "call:RefCounted.e363": 1,
+  "call:RefCounted.e364": 1,
+  "call:RefCounted.e365": 1,
+  "call:RefCounted.e366": 1,
+  "call:RefCounted.e367": 1,
+  "call:RefCounted.e368": 1,
+  "call:RefCounted.e369": 1,
+  "call:RefCounted.e37": 12,
+  "call:RefCounted.e370": 1,
+  "call:RefCounted.e371": 1,
+  "call:RefCounted.e372": 1,
+  "call:RefCounted.e373": 1,
+  "call:RefCounted.e374": 1,
+  "call:RefCounted.e375": 1,
+  "call:RefCounted.e376": 1,
+  "call:RefCounted.e377": 1,
+  "call:RefCounted.e378": 1,
+  "call:RefCounted.e379": 1,
+  "call:RefCounted.e38": 12,
+  "call:RefCounted.e380": 1,
+  "call:RefCounted.e381": 1,
+  "call:RefCounted.e382": 1,
+  "call:RefCounted.e383": 1,
+  "call:RefCounted.e384": 1,
+  "call:RefCounted.e385": 1,
+  "call:RefCounted.e386": 1,
+  "call:RefCounted.e387": 1,
+  "call:RefCounted.e388": 1,
+  "call:RefCounted.e389": 1,
+  "call:RefCounted.e39": 12,
+  "call:RefCounted.e390": 1,
+  "call:RefCounted.e391": 1,
+  "call:RefCounted.e392": 1,
+  "call:RefCounted.e393": 1,
+  "call:RefCounted.e394": 1,
+  "call:RefCounted.e395": 1,
+  "call:RefCounted.e396": 1,
+  "call:RefCounted.e397": 1,
+  "call:RefCounted.e398": 1,
+  "call:RefCounted.e399": 1,
+  "call:RefCounted.e4": 12,
+  "call:RefCounted.e40": 12,
+  "call:RefCounted.e400": 1,
+  "call:RefCounted.e401": 1,
+  "call:RefCounted.e402": 1,
+  "call:RefCounted.e403": 1,
+  "call:RefCounted.e404": 1,
+  "call:RefCounted.e405": 1,
+  "call:RefCounted.e406": 1,
+  "call:RefCounted.e407": 1,
+  "call:RefCounted.e408": 1,
+  "call:RefCounted.e409": 1,
+  "call:RefCounted.e41": 12,
+  "call:RefCounted.e410": 1,
+  "call:RefCounted.e411": 1,
+  "call:RefCounted.e412": 1,
+  "call:RefCounted.e413": 1,
+  "call:RefCounted.e414": 1,
+  "call:RefCounted.e415": 1,
+  "call:RefCounted.e416": 1,
+  "call:RefCounted.e417": 1,
+  "call:RefCounted.e418": 1,
+  "call:RefCounted.e419": 1,
+  "call:RefCounted.e42": 12,
+  "call:RefCounted.e420": 1,
+  "call:RefCounted.e421": 1,
+  "call:RefCounted.e422": 1,
+  "call:RefCounted.e423": 1,
+  "call:RefCounted.e424": 1,
+  "call:RefCounted.e425": 1,
+  "call:RefCounted.e426": 1,
+  "call:RefCounted.e427": 1,
+  "call:RefCounted.e428": 1,
+  "call:RefCounted.e429": 1,
+  "call:RefCounted.e43": 12,
+  "call:RefCounted.e430": 1,
+  "call:RefCounted.e431": 1,
+  "call:RefCounted.e432": 1,
+  "call:RefCounted.e433": 1,
+  "call:RefCounted.e434": 1,
+  "call:RefCounted.e435": 1,
+  "call:RefCounted.e436": 1,
+  "call:RefCounted.e437": 1,
+  "call:RefCounted.e438": 1,
+  "call:RefCounted.e439": 1,
+  "call:RefCounted.e44": 12,
+  "call:RefCounted.e440": 1,
+  "call:RefCounted.e441": 1,
+  "call:RefCounted.e442": 1,
+  "call:RefCounted.e443": 1,
+  "call:RefCounted.e444": 1,
+  "call:RefCounted.e445": 1,
+  "call:RefCounted.e446": 1,
+  "call:RefCounted.e447": 1,
+  "call:RefCounted.e448": 1,
+  "call:RefCounted.e449": 1,
+  "call:RefCounted.e45": 12,
+  "call:RefCounted.e450": 1,
+  "call:RefCounted.e451": 1,
+  "call:RefCounted.e452": 1,
+  "call:RefCounted.e453": 1,
+  "call:RefCounted.e454": 1,
+  "call:RefCounted.e455": 1,
+  "call:RefCounted.e456": 1,
+  "call:RefCounted.e457": 1,
+  "call:RefCounted.e458": 1,
+  "call:RefCounted.e459": 1,
+  "call:RefCounted.e46": 12,
+  "call:RefCounted.e460": 1,
+  "call:RefCounted.e461": 1,
+  "call:RefCounted.e462": 1,
+  "call:RefCounted.e463": 1,
+  "call:RefCounted.e464": 1,
+  "call:RefCounted.e465": 1,
+  "call:RefCounted.e466": 1,
+  "call:RefCounted.e467": 1,
+  "call:RefCounted.e468": 1,
+  "call:RefCounted.e469": 1,
+  "call:RefCounted.e47": 12,
+  "call:RefCounted.e470": 1,
+  "call:RefCounted.e471": 1,
+  "call:RefCounted.e472": 1,
+  "call:RefCounted.e473": 1,
+  "call:RefCounted.e474": 1,
+  "call:RefCounted.e475": 1,
+  "call:RefCounted.e476": 1,
+  "call:RefCounted.e477": 1,
+  "call:RefCounted.e478": 1,
+  "call:RefCounted.e479": 1,
+  "call:RefCounted.e48": 2,
+  "call:RefCounted.e480": 1,
+  "call:RefCounted.e481": 1,
+  "call:RefCounted.e482": 1,
+  "call:RefCounted.e483": 1,
+  "call:RefCounted.e484": 1,
+  "call:RefCounted.e485": 1,
+  "call:RefCounted.e486": 1,
+  "call:RefCounted.e487": 1,
+  "call:RefCounted.e488": 1,
+  "call:RefCounted.e489": 1,
+  "call:RefCounted.e49": 12,
+  "call:RefCounted.e490": 1,
+  "call:RefCounted.e491": 1,
+  "call:RefCounted.e492": 1,
+  "call:RefCounted.e493": 1,
+  "call:RefCounted.e494": 1,
+  "call:RefCounted.e495": 1,
+  "call:RefCounted.e496": 1,
+  "call:RefCounted.e497": 1,
+  "call:RefCounted.e498": 1,
+  "call:RefCounted.e499": 1,
+  "call:RefCounted.e5": 12,
+  "call:RefCounted.e50": 12,
+  "call:RefCounted.e500": 1,
+  "call:RefCounted.e501": 1,
+  "call:RefCounted.e502": 1,
+  "call:RefCounted.e503": 1,
+  "call:RefCounted.e504": 1,
+  "call:RefCounted.e505": 1,
+  "call:RefCounted.e506": 1,
+  "call:RefCounted.e507": 1,
+  "call:RefCounted.e508": 12,
+  "call:RefCounted.e509": 12,
+  "call:RefCounted.e51": 3,
+  "call:RefCounted.e510": 12,
+  "call:RefCounted.e511": 12,
+  "call:RefCounted.e512": 12,
+  "call:RefCounted.e513": 12,
+  "call:RefCounted.e514": 12,
+  "call:RefCounted.e515": 3,
+  "call:RefCounted.e516": 3,
+  "call:RefCounted.e517": 12,
+  "call:RefCounted.e518": 12,
+  "call:RefCounted.e519": 12,
+  "call:RefCounted.e52": 12,
+  "call:RefCounted.e520": 12,
+  "call:RefCounted.e521": 12,
+  "call:RefCounted.e522": 12,
+  "call:RefCounted.e523": 12,
+  "call:RefCounted.e524": 12,
+  "call:RefCounted.e525": 12,
+  "call:RefCounted.e526": 12,
+  "call:RefCounted.e527": 12,
+  "call:RefCounted.e528": 3,
+  "call:RefCounted.e529": 12,
+  "call:RefCounted.e53": 12,
+  "call:RefCounted.e530": 12,
+  "call:RefCounted.e531": 12,
+  "call:RefCounted.e532": 12,
+  "call:RefCounted.e533": 12,
+  "call:RefCounted.e534": 12,
+  "call:RefCounted.e535": 3,
+  "call:RefCounted.e536": 12,
+  "call:RefCounted.e537": 12,
+  "call:RefCounted.e538": 24,
+  "call:RefCounted.e539": 3,
+  "call:RefCounted.e54": 3,
+  "call:RefCounted.e540": 1,
+  "call:RefCounted.e541": 1,
+  "call:RefCounted.e542": 12,
+  "call:RefCounted.e543": 12,
+  "call:RefCounted.e544": 24,
+  "call:RefCounted.e545": 12,
+  "call:RefCounted.e546": 1,
+  "call:RefCounted.e547": 1,
+  "call:RefCounted.e548": 1,
+  "call:RefCounted.e549": 12,
+  "call:RefCounted.e55": 3,
+  "call:RefCounted.e550": 12,
+  "call:RefCounted.e551": 1,
+  "call:RefCounted.e552": 1,
+  "call:RefCounted.e553": 1,
+  "call:RefCounted.e554": 1,
+  "call:RefCounted.e555": 1,
+  "call:RefCounted.e556": 1,
+  "call:RefCounted.e557": 1,
+  "call:RefCounted.e558": 1,
+  "call:RefCounted.e559": 1,
+  "call:RefCounted.e56": 12,
+  "call:RefCounted.e560": 1,
+  "call:RefCounted.e561": 1,
+  "call:RefCounted.e562": 1,
+  "call:RefCounted.e563": 1,
+  "call:RefCounted.e564": 1,
+  "call:RefCounted.e565": 1,
+  "call:RefCounted.e566": 1,
+  "call:RefCounted.e567": 1,
+  "call:RefCounted.e568": 1,
+  "call:RefCounted.e569": 1,
+  "call:RefCounted.e57": 12,
+  "call:RefCounted.e570": 1,
+  "call:RefCounted.e571": 1,
+  "call:RefCounted.e572": 1,
+  "call:RefCounted.e573": 1,
+  "call:RefCounted.e574": 1,
+  "call:RefCounted.e575": 1,
+  "call:RefCounted.e576": 1,
+  "call:RefCounted.e577": 1,
+  "call:RefCounted.e578": 1,
+  "call:RefCounted.e579": 1,
+  "call:RefCounted.e58": 12,
+  "call:RefCounted.e580": 1,
+  "call:RefCounted.e581": 1,
+  "call:RefCounted.e582": 1,
+  "call:RefCounted.e583": 1,
+  "call:RefCounted.e584": 1,
+  "call:RefCounted.e585": 1,
+  "call:RefCounted.e586": 1,
+  "call:RefCounted.e59": 12,
+  "call:RefCounted.e6": 12,
+  "call:RefCounted.e60": 12,
+  "call:RefCounted.e61": 12,
+  "call:RefCounted.e62": 12,
+  "call:RefCounted.e63": 12,
+  "call:RefCounted.e64": 12,
+  "call:RefCounted.e65": 12,
+  "call:RefCounted.e66": 12,
+  "call:RefCounted.e67": 12,
+  "call:RefCounted.e68": 12,
+  "call:RefCounted.e69": 12,
+  "call:RefCounted.e7": 12,
+  "call:RefCounted.e70": 12,
+  "call:RefCounted.e71": 12,
+  "call:RefCounted.e72": 12,
+  "call:RefCounted.e73": 12,
+  "call:RefCounted.e74": 12,
+  "call:RefCounted.e75": 12,
+  "call:RefCounted.e76": 12,
+  "call:RefCounted.e77": 12,
+  "call:RefCounted.e78": 2,
+  "call:RefCounted.e79": 12,
+  "call:RefCounted.e8": 12,
+  "call:RefCounted.e80": 12,
+  "call:RefCounted.e81": 3,
+  "call:RefCounted.e82": 12,
+  "call:RefCounted.e83": 12,
+  "call:RefCounted.e84": 3,
+  "call:RefCounted.e85": 3,
+  "call:RefCounted.e86": 12,
+  "call:RefCounted.e87": 12,
+  "call:RefCounted.e88": 12,
+  "call:RefCounted.e89": 12,
+  "call:RefCounted.e9": 12,
+  "call:RefCounted.e90": 12,
+  "call:RefCounted.e91": 12,
+  "call:RefCounted.e92": 12,
+  "call:RefCounted.e93": 12,
+  "call:RefCounted.e94": 12,
+  "call:RefCounted.e95": 12,
+  "call:RefCounted.e96": 12,
+  "call:RefCounted.e97": 12,
+  "call:RefCounted.e98": 12,
+  "call:RefCounted.e99": 12,
   "get:AnimatableBody3D.script": 5,
+  "get:AnimationTree.parameters/blend_position": 1,
+  "get:AnimationTree.parameters/mix/blend_amount": 1,
+  "get:AnimationTree.parameters/playback": 1,
   "get:Area3D.script": 15,
   "get:Camera3D.script": 2,
   "get:CanvasLayer.script": 1,
@@ -3027,18 +4580,20 @@
   "get:Node3D.cars": 1,
   "get:Node3D.deaths": 1,
   "get:Node3D.done": 1,
+  "get:Node3D.finished": 1,
   "get:Node3D.gems": 1,
   "get:Node3D.gems_total": 1,
+  "get:Node3D.hits": 1,
   "get:Node3D.hp": 3,
   "get:Node3D.jumps": 1,
   "get:Node3D.last_source": 2,
   "get:Node3D.open_keys": 1,
   "get:Node3D.order": 1,
   "get:Node3D.player": 5,
-  "get:Node3D.script": 45,
+  "get:Node3D.script": 46,
   "get:Node3D.speed": 3,
   "get:Node3D.spells": 1,
-  "get:Node3D.state": 70,
+  "get:Node3D.state": 68,
   "get:Node3D.timer": 2,
   "get:Node3D.wave": 1,
   "get:StaticBody3D.is_open": 1,
@@ -3057,6 +4612,8 @@
   "set:AnimatableBody3D.offset": 1,
   "set:AnimatableBody3D.period": 1,
   "set:AnimatableBody3D.script": 8,
+  "set:AnimationTree.parameters/blend_position": 5,
+  "set:AnimationTree.parameters/mix/blend_amount": 2,
   "set:Area2D.script": 2,
   "set:Area3D.index": 5,
   "set:Area3D.keys": 5,
@@ -3067,7 +4624,7 @@
   "set:Camera3D.center": 2,
   "set:Camera3D.script": 5,
   "set:CanvasLayer.script": 11,
-  "set:CharacterBody2D.script": 1,
+  "set:CharacterBody2D.script": 2,
   "set:CharacterBody3D.ai_aim": 5,
   "set:CharacterBody3D.ai_cast": 5,
   "set:CharacterBody3D.ai_dash": 2,
@@ -3104,13 +4661,15 @@
   "set:Node.noisy": 2,
   "set:Node.quality": 2,
   "set:Node.script": 20,
-  "set:Node2D.script": 2,
+  "set:Node2D.script": 3,
   "set:Node3D.bake_navigation": 1,
+  "set:Node3D.finished": 1,
   "set:Node3D.half_width": 1,
+  "set:Node3D.hits": 1,
   "set:Node3D.lifetime": 9,
   "set:Node3D.lines": 1,
   "set:Node3D.points": 1,
-  "set:Node3D.script": 40,
+  "set:Node3D.script": 41,
   "set:Node3D.speed": 2,
   "set:Node3D.speeds": 1,
   "set:Node3D.spells": 2,

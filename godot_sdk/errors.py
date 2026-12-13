@@ -206,3 +206,20 @@ class SharedResourceEdit(GodotSDKError):
 
 class FileConflict(GodotSDKError):
     """Refusing to overwrite a file that already exists with different content."""
+
+
+class UnsavedChanges(GodotSDKError):
+    """A restart would lose work that exists only in the running engine. `.report` is the
+    project.unsaved() report that lists it."""
+
+    def __init__(self, action: str, report: Any):
+        super().__init__(
+            f"{action} would lose work that is not saved:\n{report}\n"
+            "Save it first (scene.save(), project.save(resource, path)), free what you do not need, "
+            "or pass discard_unsaved=True to drop it.")
+        self.report = report
+
+
+class ScriptInUse(GodotSDKError):
+    """An overwrite would change what a script extends so that the nodes and scenes using it
+    can no longer take it. Nothing was written."""

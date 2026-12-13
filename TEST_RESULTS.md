@@ -10,7 +10,50 @@
 
     GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64 .venv/bin/python -m pytest -v -rs
 
-**279 passed, 0 skipped, 0 failed** in 399 s (2026-12-12, with `GODOT_SDK_VISUAL_TESTS=1` and
+**338 passed, 0 skipped, 0 failed** on Godot 4.6-stable (406 s) and **338 passed, 0 skipped,
+0 failed** on Godot 4.5.1-stable (476 s), back to back on 2026-12-12 with
+`GODOT_SDK_VISUAL_TESTS=1` and `-rfEs`, after adding `tests/test_session_state.py` (15 tests:
+`project.unsaved()` and restart refusal, settings and script rollback, inherited scenes, the
+scene cache after a save), the `v4_5` bindings and the fixes they led to (CHANGELOG). Breaking
+each fix on purpose failed the tests that cover it: no cache refresh after a save (2 tests), no
+check for nodes that reappear (2), no inheritance check (1), no in-memory settings rollback (2),
+no `extends` guard (1), no script restore (1), no instance-root refusal (1), no scene diff in
+`unsaved()` (1). The first 4.5.1 run, before the fixes, had 7 failures and 2 errors: INT64_MIN
+encoded as `--9223372036854775808` by 4.5's `"%d"`, new projects written as 4.6 (rewritten by
+4.5), and three tests that assumed 4.6. The baseline before these changes gave 323 passed on
+4.6.
+
+The run before: **323 passed, 0 skipped, 0 failed** in 399 s (2026-12-12, with `GODOT_SDK_VISUAL_TESTS=1` and
+`GODOT_SDK_LEDGER` set, run with `-rfEs` so a failure would be named), after adding the
+animation lab (`tests/test_lab_animation.py`, 11 tests), the tile world lab
+(`tests/test_lab_tiles.py`, 15 tests), `test_saved_resource_is_referenced_not_copied` and
+`test_variant_type_and_operator_constants`, and the fixes they led to (`project.save` path
+ownership, `gd.TYPE_*`/`gd.OP_*`, the Quaternion/Basis constructor overloads). A second full run
+without the ledger also gave 323 passed, 0 failed (401 s). Each lab file passed 3 runs in a row
+on its own. Deliberately broken versions failed as they should:
+swapped terrain peering bits (5 tile tests fail), a navigable wall tile (2), a solid GridMap
+post (1), no root-motion track and no discrete update mode (4 animation tests). Ledger numbers
+from this run: 261 of 14,462 generated methods invoked (was 128), 347 of 3,973 writable
+properties set, 125 of 835 instantiable classes created, 161 of 944 classes with a member
+exercised. The baseline before these changes gave 295 passed, 0 failed; the bridge `save`
+change was made while it ran, so its later tests used the new bridge.
+
+The run before: **295 passed, 0 skipped, 0 failed** in 400 s (2026-12-12, with `GODOT_SDK_VISUAL_TESTS=1`), after
+adding `tests/test_math_parity.py` (5 tests) and the local value-math fixes it led to (CHANGELOG,
+"Changed" and "Fixed"). The run just before it, on the same tree with `GODOT_SDK_LEDGER` set,
+gave 294 passed and **1 failed**; that test passed when rerun on its own, and the run did not
+record its name, so it is an unidentified flake (the suspect is
+test_stock_game_autopilot_wins_without_sdk, seen once before). That ledger run is the source
+of the BINDING_COVERAGE.md numbers before the labs.
+
+The run before: **290 passed, 0 skipped, 0 failed** in 396 s (2026-12-12, with `GODOT_SDK_VISUAL_TESTS=1` and
+`GODOT_SDK_LEDGER` set), after adding the property write round trip to the verifier,
+`tests/test_roundtrip.py` (11 tests), the property-type corrections in the generator and the
+bridge `props` fix. The verifier sweep inside test_roundtrip is kept out of the ledger
+(`ledger.paused()`). Ledger numbers from this run: 127 of 14,462 generated methods invoked,
+325 of 3,973 writable properties set, 107 of 835 instantiable classes created.
+
+The run before: **279 passed, 0 skipped, 0 failed** in 399 s (2026-12-12, with `GODOT_SDK_VISUAL_TESTS=1` and
 `GODOT_SDK_LEDGER` set), after adding the usage ledger, `tests/test_ledger.py` (6 tests) and the
 singleton proxy fix. Before those changes the same tree gave 271 passed and 2 skipped (the two
 visual tests, without `GODOT_SDK_VISUAL_TESTS`). That ledger run is the source of the
@@ -85,8 +128,8 @@ The older full log, from before tests/test_dx.py was added, is in `docs/evidence
 | test_acceptance.py | 16 | passed | AT-01…AT-15, including AT-02 capability gating, AT-13 editor re-save stability and AT-15 export |
 | test_hardening.py | 42 | passed | B-01…B-09 and scene ownership |
 | test_objects.py | 30 | passed | OL-01…OL-07, VB-01…VB-07 and the extra value-semantics scenarios, batches, NotInSceneTree |
-| test_bindings.py | 23 | passed | Generated metadata, lazy import, class factory, defaults, coercion, stubs, BG-04 mypy |
-| test_authoring.py | 12 | passed | Scripts, settings, scene open/edit/save, signals in stock Godot, play-testing, embedded-copy and group refusal, imported-material guard (M-01/M-02/M-09/M-10) |
+| test_bindings.py | 24 | passed | Generated metadata, TYPE_*/OP_* constants, lazy import, class factory, defaults, coercion, stubs, BG-04 mypy |
+| test_authoring.py | 13 | passed | Scripts, settings, scene open/edit/save, saved resources referenced (not copied) by later scenes, signals in stock Godot, play-testing, embedded-copy and group refusal, imported-material guard (M-01/M-02/M-09/M-10) |
 | test_benchmark_platformer.py | 6 | passed | Platformer generated, imported, re-saved unchanged by the editor, won by autopilot in stock Godot, play-tested |
 | test_benchmark_dungeon.py | 7 | passed | 3D dungeon generated, autopilot route checked, imported, 7 scenes re-saved unchanged by the editor, cleared by autopilot in stock Godot (5 gems, key, door, 2 slimes, exit), play-tested |
 | test_benchmark_hollow_creek.py | 8 | passed | 3D zombie shooter generated with a pre-baked navmesh (identical to a runtime bake), no unexpected build warnings, play-tested with `user_args`, imported, 18 scenes re-saved unchanged by the editor, autopilot wins waves 5-6 in stock Godot, play-tested (movement, headshot kill, damage, death screen) |
@@ -95,12 +138,16 @@ The older full log, from before tests/test_dx.py was added, is in `docs/evidence
 | test_dx.py | 11 | passed | Script methods on proxies (arguments, defaults, keywords, inherited, batch, play), `scripts.deferred()` (out-of-order preloads, unsaved-preload report, real errors kept), screenshot refusal and pixel-checked screenshots at game times (window test, opt-in) |
 | test_layout.py | 8 | passed | Control layout modes in every parent context: no false warnings, saved `layout_mode` values, editor re-save unchanged, stock run, runtime layout, reparenting, opened-scene edits, warnings that remain for real mistakes |
 | test_navigation.py | 9 | passed | Baking navigation while authoring: no game code runs, nothing left behind, same mesh as Godot's own bake of the saved scene in a running game (colliders, instanced sub-scenes, CSG, groups, region as root, 2D), path around a wall in the stock game, an unbaked control, errors and warnings |
-| test_user_args.py | 6 | passed | `user_args` for play sessions (autoload sees them at startup, spaces and `=` kept, same args do not restart, new args restart with an accurate warning, empty list clears), `open_project`/`restart`, stock runs, type checks |
+| test_session_state.py | 15 | passed | `project.unsaved()` (scenes by content, opened scenes, trees, saved .tres, in-memory settings), restart refusal and `discard_unsaved`, settings rollback (refused write, read-only project.godot), script `extends` guard (live users, saved scene), failed script write restored, inherited scenes (create, base changes reach it, open/edit/save, three levels, stock run, removed/renamed nodes refused, inheritance checked), instance root refused, scene cache refreshed after save |
+| test_user_args.py | 6 | passed | `user_args` for play sessions (autoload sees them at startup, spaces and `=` kept, same args do not restart, new args restart, and refuse with `UnsavedChanges` while work is unsaved, empty list clears), `open_project`/`restart`, stock runs, type checks |
+| test_math_parity.py | 5 | passed | Local value math against the engine: 3,139 results (every public method, operator, constructor and constant of the 16 value types, random float32-exact inputs plus ties, gimbal-lock bases and thresholds) agree within 2e-5 of the result's size; every member has a case; no member Godot's builtin lacks; refusals match Godot's; int/float promotion |
 | test_python_data.py | 11 | passed | Packed arrays through the engine (exact int64/float64, float32 rounding, 50,000 vectors), numpy properties, MultiMesh instance calls kept and saved and read by the stock binary, 2D and defaults, refusals, `save_image` (PNG, EXR), terrain collider at the array's heights (raycasts), mesh normals and validation, MultiMesh helper, images, curves, editor re-save of a generated scene |
 | test_example_island.py | 3 | passed | numpy island built and play-tested, stock run with no errors, editor re-save unchanged |
 | test_cli.py | 5 | passed | `gdweaver doctor` (real session; missing binary), `new` builds a starter that runs, `run` reports engine errors, `import` |
 | test_qol.py | 3 | passed | `input_actions` from names (keys, mouse, joypad, axes, suggestions), `import_files` of a glTF mid-session, `wait_for_navigation` |
 | test_examples.py | 2 | passed | Quickstart, and the Movie Maker capture test (window test, opt-in with `GODOT_SDK_VISUAL_TESTS=1`) |
+| test_lab_animation.py | 11 | passed | Animation lab: every track type after a reload (value linear/cubic/discrete, bezier, bone position/rotation/scale, method), values at seek times against the tracks' interpolation and the keys, BoneAttachment3D, method calls and `animation_finished` in time, loop and ping-pong, BlendSpace1D and Blend2 values, state machine travel, root motion total, Tween sequence, authoring-time playback saved (engine fact), stock run |
+| test_lab_tiles.py | 15 | passed | Tile world lab: TileSet after a reload (layers, terrain set, 16 peering-bit tiles, collision and navigation polygons, custom data, scene source), scenes reference the saved .tres, cells and coordinates, terrain solver on 5 shapes and a path, falling body lands on tiles, navigation path round the wall, scene tiles as nodes, GridMap reload and ray collision, stock run |
 
 The two window tests (`test_capture_frames_experimental`, `test_screenshot_at_times`) ran and
 passed in this run. In a run without `GODOT_SDK_VISUAL_TESTS=1` they are skipped, and a skip is
@@ -111,7 +158,7 @@ passed in this run. In a run without `GODOT_SDK_VISUAL_TESTS=1` they are skipped
 | Check | Command | Result |
 | --- | --- | --- |
 | Bridge compiles (check-only) | `godot --headless --path <proj> --check-only --script res://.godot_sdk/bridge.gd` | exit 0, no errors |
-| Bindings vs engine | `python -m godot_sdk.verify` | 944/944 classes name-verified; 791/807 instantiable classes created with all 17,887 property reads. The 16 failures are engine-expected (BINDING_COVERAGE.md). |
+| Bindings vs engine | `python -m godot_sdk.verify` (15 s) | 944/944 classes name-verified; 792/807 instantiable classes created, every property read, then freed. The 15 failures are engine-expected (BINDING_COVERAGE.md). Write round trip: 3,647 of 3,973 read-write properties match on every class tested, 70 adjusted or unchanged, 51 refused with an engine error, 205 not written (no test value, or on no creatable class). 16,968 writes, 0 crashes. |
 | Stub typing | part of test_bindings (BG-04) | stubs: 0 errors; good script passes; bad script gets the expected errors |
 | Wheel contents | `pip wheel . && unzip -l` | bridge, `v4_6.json.gz`, `v4_6.pyi`, report, `py.typed` included |
 | Legacy low-level example | `python examples/poc.py <copy of fixture>` | saved `res://main.tscn`, 59 ops, 0 orphans after free |
@@ -136,6 +183,11 @@ Verified (each by a test or an experiment named here):
   (test_settings_only_edited_lines_change).
 - Re-packing an unchanged scene is byte-identical except for random ext_resource ids and `unique_id`.
 - `ClassDB.class_call_static` works for true static methods.
+- An AnimationPlayer outside a tree applies its tracks on `play()` + `seek(t, true)`, `stop()`
+  does not undo it, and the values are saved (test_playing_while_authoring_is_saved).
+- The first physics tick after `play()` applies time 0 without advancing (test_playback_in_time_calls_methods_and_finishes, test_loop_modes).
+- TileMapLayer terrain functions (`set_cells_terrain_connect`/`_path`) work on a layer that is
+  not in a tree (test_terrain_connect_matches_neighbours).
 
 Disproved or corrected:
 
@@ -143,4 +195,8 @@ Disproved or corrected:
 - `Control.set_anchors_preset` from code does **not** match what the editor saves: the editor also
   switches `layout_mode` and the grow directions. The SDK helper does both, and the editor re-save test passes.
 - Movie Maker does **not** work with `--headless` in 4.6 (crash).
+- `ResourceSaver.save()` does **not** give a resource of no file the saved path (flags 0), so
+  scenes embedded copies of resources saved with `project.save()`. The bridge now takes the path
+  over (test_saved_resource_is_referenced_not_copied).
+- A finished Tween is still `is_valid()` a few ticks after `finished` (the lab checks `is_running()`).
 - Groups added without `persistent=true` are dropped on save. This is engine behaviour, now caught.

@@ -8,7 +8,7 @@ play-tests of the result. What ends up on disk is an ordinary Godot project (`.t
 `.gd`, `project.godot`) that the stock editor opens and the stock binary runs, with no
 dependency on this package.
 
-> Status: **0.3 (dev)**: Godot 4.6, Linux, 264 tests passing against the real engine.
+> Status: **0.4 (dev)**: Godot 4.6 and 4.5, Linux, 338 tests passing against the real engine (each version).
 > See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) before relying on it.
 
 ## Why this exists
@@ -81,7 +81,7 @@ Reference:
 ## Install
 
     python -m venv .venv && .venv/bin/pip install -e '.[numpy]'    # or '.[dev]' to run the tests
-    export GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64        # Godot 4.6 editor binary (other versions untested)
+    export GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64        # Godot 4.6 or 4.5 editor binary (others are refused)
     gdweaver doctor                                                 # checks everything with a real session
     gdweaver new my_game                                            # a starter build script, built and play-tested
 
@@ -299,7 +299,7 @@ These cases are covered by VB-01…VB-07 and the extra scenarios in `tests/test_
 - `godot_sdk/geometry.py`: numpy to meshes, terrain, MultiMesh, images and curves.
 - `godot_sdk/cli.py`: the `gdweaver` command.
 - `godot_sdk/objects.py`: object proxies, generated classes, bound value views, signals, batches.
-- `godot_sdk/bindings/`: generated metadata (`v4_6.json.gz`), stubs (`v4_6.pyi`), report and verification results.
+- `godot_sdk/bindings/`: generated metadata (`v4_6.json.gz`, `v4_5.json.gz`), stubs (`v4_6.pyi`, `v4_5.pyi`), report and verification results.
 - `godot_sdk/generate.py`: `python -m godot_sdk.generate --godot $GODOT_BIN` regenerates the bindings.
 - `godot_sdk/verify.py`: `python -m godot_sdk.verify` checks the bindings against the engine and writes BINDING_COVERAGE.md.
 - `godot_sdk/runtime.py`, `transport.py`, `variant.py`, `engine.py`: the low-level session, wire protocol, codec and launcher. These are still usable directly; see `examples/poc.py`.

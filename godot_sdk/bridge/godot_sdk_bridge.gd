@@ -27,7 +27,7 @@ const OP_CAPABILITY := {
 	"tree": "object", "load": "object", "release": "object", "free": "object",
 	"save": "resource.save", "save_scene": "scene.save", "validate_script": "script.validate",
 	"wait_frames": "play", "flush": "play", "await_signal": "play", "node_info": "object",
-	"orphans": "object", "bake_navigation": "navigation.bake",
+	"orphans": "object", "bake_navigation": "navigation.bake", "script_users": "object",
 }
 
 
@@ -580,7 +580,11 @@ func _run_op(op: Dictionary, results: Array) -> Array:
 			if not t[0]:
 				return t
 			var out := []
-			for d in t[1].get_property_list():
+			var plist = t[1].get_property_list()
+			if not plist is Array:
+				# JavaObject outside Android returns null; iterating it stops the batch with no reply.
+				return _fail("%s.get_property_list() returned %s, not an Array" % [t[1].get_class(), type_string(typeof(plist))])
+			for d in plist:
 				out.append({"name": d["name"], "type": d["type"], "class_name": str(d["class_name"]),
 					"usage": d["usage"], "hint": d["hint"], "hint_string": d["hint_string"]})
 			return _ok(out)
@@ -613,13 +617,20 @@ func _run_op(op: Dictionary, results: Array) -> Array:
 			var path := str(op.get("path", ""))
 			if not _path_ok(op, path):
 				return _fail("refusing to save outside res://: " + path)
-			var e := ResourceSaver.save(t[1], path)
+			var res: Resource = t[1]
+			var e := ResourceSaver.save(res, path)
 			if e != OK:
 				return _fail("save %s failed: %s" % [path, error_string(e)])
 			var back := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
-			if back == null or back.get_class() != t[1].get_class():
-				return _fail("save %s: the file does not load back as %s" % [path, t[1].get_class()])
-			return _ok(path)
+			if back == null or back.get_class() != res.get_class():
+				return _fail("save %s: the file does not load back as %s" % [path, res.get_class()])
+			# Like the editor's Save: a resource of no file becomes this file's resource, so the
+			# scenes saved later reference it instead of embedding a copy. A resource that already
+			# belongs to another file (or is a sub-resource of one) is saved as a copy and keeps
+			# its path. take_over_path replaces an older cached load of the same file.
+			if res.resource_path.is_empty() or res.resource_path == path:
+				res.take_over_path(path)
+			return _ok(res.resource_path if res.resource_path == path else "")
 		"save_scene":
 			return _save_scene(op, results)
 		"validate_script":
@@ -655,14 +666,41 @@ func _run_op(op: Dictionary, results: Array) -> Array:
 		"orphans":
 			var cnt := 0
 			var unsaved := 0
+			var ids := []
+			var names := []
 			for id in _created.keys():
 				var o = instance_from_id(id)
 				if o is Node and o.get_parent() == null:
 					cnt += 1
 					if not _saved_roots.has(id):
 						unsaved += 1
+						ids.append(str(id))
+						names.append(str(o.name) if str(o.name) != "" else o.get_class())
 			return _ok({"created_unparented": cnt, "unsaved_roots": unsaved, "handles": _handles.size(),
+				"unsaved_root_ids": ids, "unsaved_root_names": names,
 				"orphan_nodes": int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))})
+		"script_users":
+			# Live objects whose script is the one at `path`: every object Python holds, the
+			# trees they are in, and the running tree.
+			var path := str(op.get("path", ""))
+			var seen := {}
+			var users := []
+			var tops := [get_root()]
+			for id in _handles.keys():
+				var o = instance_from_id(id)
+				if o == null:
+					continue
+				if o is Node:
+					var top: Node = o
+					while top.get_parent() != null:
+						top = top.get_parent()
+					tops.append(top)
+				elif o is Object and _uses_script(o, path) and not seen.has(id):
+					seen[id] = true
+					users.append(o.get_class())
+			for top in tops:
+				_script_users(top, path, seen, users)
+			return _ok(users)
 		"wait_frames":
 			var physics := bool(op.get("physics", false))
 			for k in int(op.get("n", 1)):
@@ -779,8 +817,37 @@ func _save_scene(op: Dictionary, results: Array) -> Array:
 		_restore(path, had_file, previous)
 		return _fail("saved scene %s differs from the authored tree (the file was left as before): %s" % [
 			path, "; ".join(diffs.slice(0, 10))])
-	_saved_roots[t[1].get_instance_id()] = true
+	var inherits := str(op.get("inherits", ""))
+	if not inherits.is_empty():
+		var base_state = back.get_state().get_base_scene_state()
+		var got_base := str(base_state.get_path()) if base_state != null else ""
+		if got_base != inherits:
+			_restore(path, had_file, previous)
+			return _fail("saved scene %s no longer inherits %s (saved as %s; the file was left as before)" % [
+				path, inherits, "a flat copy" if got_base.is_empty() else "inheriting " + got_base])
+	if bool(op.get("track", true)):
+		_saved_roots[t[1].get_instance_id()] = true
+	if path.begins_with("res://") and ResourceLoader.has_cached(path):
+		# The cache still holds the version loaded before this save: without this, scenes
+		# that instance or inherit this one later in the session get the old content.
+		ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REPLACE)
 	return _ok(path, warnings)
+
+
+func _uses_script(o: Object, path: String) -> bool:
+	var sc = o.get_script()
+	return sc is Script and sc.resource_path == path
+
+
+func _script_users(n: Node, path: String, seen: Dictionary, users: Array) -> void:
+	var id := n.get_instance_id()
+	if seen.has(id):
+		return
+	seen[id] = true
+	if _uses_script(n, path):
+		users.append(str(n.get_path()) if n.is_inside_tree() else str(n.name))
+	for c in n.get_children(true):
+		_script_users(c, path, seen, users)
 
 
 func _persistent_connections(n: Node, root: Node) -> int:
@@ -908,6 +975,10 @@ func _compare_nodes(live: Node, loaded: Node, root: Node, p: String, diffs: Arra
 			diffs.append("node %s missing after save" % cp)
 			continue
 		_compare_nodes(c, lc, root, cp, diffs)
+	for lc in loaded.get_children():
+		if live.get_node_or_null(NodePath(lc.name)) == null:
+			var lp: String = str(lc.name) if p == "." else p + "/" + str(lc.name)
+			diffs.append("node %s comes back after save: it belongs to the inherited or instanced scene, and a scene cannot remove or rename the nodes it inherits" % lp)
 
 
 func _user_groups(n: Node) -> Array:
@@ -1121,7 +1192,7 @@ func _wrap(o: Object) -> Dictionary:
 	_handles[id] = o
 	_known[id] = o.get_class()
 	var kind := "node" if o is Node else ("ref" if o is RefCounted else "obj")
-	var h := {"$h": "i:%d" % id, "class": o.get_class(), "kind": kind}
+	var h := {"$h": "i:" + String.num_int64(id), "class": o.get_class(), "kind": kind}
 	if o is Resource and not o.resource_path.is_empty():
 		h["path"] = o.resource_path
 	var s = o.get_script()
@@ -1136,11 +1207,11 @@ func _wrap(o: Object) -> Dictionary:
 
 func _enc_num(v) -> String:
 	if typeof(v) == TYPE_INT:
-		return "i:%d" % v
+		return "i:" + String.num_int64(v)   # 4.5 formats INT64_MIN with "%d" as "--9..."
 	var pb := PackedByteArray()
 	pb.resize(8)
 	pb.encode_double(0, float(v))
-	return "d:%d" % pb.decode_s64(0)
+	return "d:" + String.num_int64(pb.decode_s64(0))
 
 
 func _dec_num(v):
@@ -1209,7 +1280,7 @@ func _enc(v):
 		TYPE_PACKED_STRING_ARRAY:
 			return {"type": "PackedStringArray", "args": Array(v)}
 		TYPE_RID:
-			return {"type": "RID", "id": "i:%d" % v.get_id()}
+			return {"type": "RID", "id": "i:" + String.num_int64(v.get_id())}
 		TYPE_CALLABLE:
 			var c: Callable = v
 			if c.is_standard() and c.get_object() != null and is_instance_valid(c.get_object()) and c.get_bound_arguments_count() == 0:

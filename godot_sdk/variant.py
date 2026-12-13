@@ -106,7 +106,11 @@ class _Value:
         return self
 
 
-def is_equal_approx(a: float, b: float, eps: float = 1e-5) -> bool:
+CMP_EPSILON = 1e-5     # Godot's tolerance for is_equal_approx / is_zero_approx
+UNIT_EPSILON = 1e-3    # Godot's tolerance for is_normalized
+
+
+def is_equal_approx(a: float, b: float, eps: float = CMP_EPSILON) -> bool:
     """Godot's is_equal_approx: relative tolerance with an absolute floor."""
     if a == b:
         return True
@@ -116,9 +120,51 @@ def is_equal_approx(a: float, b: float, eps: float = 1e-5) -> bool:
     return abs(a - b) < tol
 
 
+def _clamp(x, lo, hi):
+    """Godot's CLAMP: the lower bound wins when lo > hi."""
+    return lo if x < lo else (hi if x > hi else x)
+
+
+def _round(x: float) -> float:
+    """Godot's round: halves go away from zero (Python's round() goes to even)."""
+    return float(math.floor(x + 0.5)) if x >= 0 else -float(math.floor(-x + 0.5))
+
+
+def _idiv(a: int, b: int) -> int:
+    """C integer division (truncates toward zero), as Godot's Vector2i / int."""
+    if b == 0:
+        raise ZeroDivisionError("integer division by zero")
+    q = abs(a) // abs(b)
+    return q if (a >= 0) == (b >= 0) else -q
+
+
+def _imod(a: int, b: int) -> int:
+    """C remainder (takes the sign of a), as Godot's Vector2i % int."""
+    if b == 0:
+        raise ZeroDivisionError("integer modulo by zero")
+    return a - b * _idiv(a, b)
+
+
+def _scalar(o: Any) -> bool:
+    return isinstance(o, (int, float)) and not isinstance(o, bool)
+
+
+# Methods Godot gives float vectors but not int vectors or Color, for a useful AttributeError.
+_FLOAT_VECTOR_ONLY = frozenset({
+    "normalized", "is_normalized", "dot", "lerp", "floor", "ceil", "round", "direction_to",
+    "limit_length", "is_equal_approx", "is_zero_approx", "cross", "angle", "angle_to", "rotated"})
+
+
 class _Vec(_Value):
+    """Component-wise value: iteration and the arithmetic operators Godot defines for it.
+
+    Operands must be the same type (or a tuple/list of the right length): Godot refuses
+    Vector2i + Vector2 and Color + Vector4, and so does this. An int vector times or divided
+    by a float gives the float vector, as in Godot (Vector2i(3, 4) * 0.5 == Vector2(1.5, 2)).
+    """
     __slots__ = ()
     _int_type = False
+    _float_type: Any = None    # int vectors: the float vector a float scalar promotes to
 
     def __iter__(self):
         return iter(self._tuple())
@@ -129,15 +175,39 @@ class _Vec(_Value):
     def __getitem__(self, i: int):
         return self._tuple()[i]
 
+    def __getattr__(self, name: str):
+        if name in _FLOAT_VECTOR_ONLY and type(self)._family() is not None:
+            fam = type(self)._family()
+            alt = {"Vector2i": "Vector2", "Vector3i": "Vector3", "Vector4i": "Vector4"}.get(fam.__name__)
+            fix = f"; convert with {alt}(*v)" if alt else ""
+            raise AttributeError(f"Godot's {fam.__name__} has no {name}(){fix}")
+        raise AttributeError(f"{type(self).__name__!r} object has no attribute {name!r}")
+
+    @classmethod
+    def _family(cls) -> Any:
+        """The concrete value class (bound views subclass it)."""
+        for c in cls.__mro__:
+            if c.__module__ == __name__ and not c.__name__.startswith("_"):
+                return c
+        return None
+
     def _make(self, vals: Iterable):
-        return type(self)(*vals)
+        return type(self)._family()(*vals)
 
     def _other(self, o: Any) -> tuple:
-        if isinstance(o, _Vec) and len(o) == len(self):
-            return o._tuple()
+        if isinstance(o, _Vec):
+            if isinstance(o, type(self)._family()):
+                return o._tuple()
+            return NotImplemented  # type: ignore[return-value]
         if isinstance(o, (tuple, list)) and len(o) == len(self):
             return tuple(o)
         return NotImplemented  # type: ignore[return-value]
+
+    def _promote(self, o: Any) -> Any:
+        """Int vector with a float scalar: the equivalent float vector, as Godot does."""
+        if self._int_type and isinstance(o, float):
+            return self._float_type(*self)
+        return self
 
     def __add__(self, o):
         t = self._other(o)
@@ -160,8 +230,9 @@ class _Vec(_Value):
         return self._make(b - a for a, b in zip(self, t))
 
     def __mul__(self, o):
-        if isinstance(o, (int, float)) and not isinstance(o, bool):
-            return self._make(a * o for a in self)
+        if _scalar(o):
+            base = self._promote(o)
+            return base._make(a * o for a in base)
         t = self._other(o)
         if t is NotImplemented:
             return NotImplemented
@@ -170,15 +241,16 @@ class _Vec(_Value):
     __rmul__ = __mul__
 
     def __truediv__(self, o):
-        if isinstance(o, (int, float)) and not isinstance(o, bool):
-            if self._int_type:
-                return self._make(int(a / o) for a in self)
-            return self._make(a / o for a in self)
+        if _scalar(o):
+            base = self._promote(o)
+            if base._int_type:
+                return base._make(_idiv(a, o) for a in base)
+            return base._make(a / o for a in base)
         t = self._other(o)
         if t is NotImplemented:
             return NotImplemented
         if self._int_type:
-            return self._make(int(a / b) for a, b in zip(self, t))
+            return self._make(_idiv(a, b) for a, b in zip(self, t))
         return self._make(a / b for a, b in zip(self, t))
 
     def __neg__(self):
@@ -187,53 +259,29 @@ class _Vec(_Value):
     def __pos__(self):
         return self
 
+
+class _IntOps:
+    """Integer-vector extras: % with C semantics (Godot's Vector2i % int)."""
+    __slots__ = ()
+
+    def __mod__(self, o):
+        if isinstance(o, int) and not isinstance(o, bool):
+            return self._make(_imod(a, o) for a in self)  # type: ignore[attr-defined]
+        t = self._other(o)  # type: ignore[attr-defined]
+        if t is NotImplemented:
+            return NotImplemented
+        return self._make(_imod(a, b) for a, b in zip(self, t))  # type: ignore[attr-defined]
+
+
+class _Metric(_Vec):
+    """Methods Godot gives both float and int vectors."""
+    __slots__ = ()
+
     def __abs__(self):
         return self._make(abs(a) for a in self)
 
     def abs(self):
         return abs(self)
-
-    def dot(self, o) -> float:
-        return sum(a * b for a, b in zip(self, self._other(o)))
-
-    def length_squared(self) -> float:
-        return self.dot(self)
-
-    def length(self) -> float:
-        return math.sqrt(self.length_squared())
-
-    def normalized(self):
-        n = self.length()
-        if n == 0:
-            return self._make(0.0 for _ in self)
-        return self._make(a / n for a in self)
-
-    def is_normalized(self) -> bool:
-        return is_equal_approx(self.length_squared(), 1.0)
-
-    def distance_to(self, o) -> float:
-        return (self - o).length()
-
-    def distance_squared_to(self, o) -> float:
-        return (self - o).length_squared()
-
-    def lerp(self, to, weight: float):
-        return self._make(a + (b - a) * weight for a, b in zip(self, self._other(to)))
-
-    def is_equal_approx(self, o) -> bool:
-        return all(is_equal_approx(a, b) for a, b in zip(self, self._other(o)))
-
-    def is_zero_approx(self) -> bool:
-        return all(abs(a) < 1e-5 for a in self)
-
-    def floor(self):
-        return self._make(float(math.floor(a)) for a in self)
-
-    def ceil(self):
-        return self._make(float(math.ceil(a)) for a in self)
-
-    def round(self):
-        return self._make(float(math.floor(a + 0.5)) if a >= 0 else -float(math.floor(-a + 0.5)) for a in self)
 
     def sign(self):
         return self._make((a > 0) - (a < 0) for a in self)
@@ -245,19 +293,73 @@ class _Vec(_Value):
         return self._make(max(a, b) for a, b in zip(self, self._other(o)))
 
     def clamp(self, lo, hi):
-        return self.max(lo).min(hi)
+        """Component-wise; where lo > hi the lower bound wins, as in Godot."""
+        return self._make(_clamp(a, b, c) for a, b, c in zip(self, self._other(lo), self._other(hi)))
+
+    def length_squared(self):
+        return sum(a * a for a in self)
+
+    def length(self) -> float:
+        return math.sqrt(self.length_squared())
+
+    def distance_squared_to(self, o):
+        return sum((a - b) ** 2 for a, b in zip(self, self._other(o)))
+
+    def distance_to(self, o) -> float:
+        return math.sqrt(self.distance_squared_to(o))
+
+
+class _FloatVec(_Metric):
+    """Methods Godot gives float vectors (Vector2, Vector3, Vector4) only."""
+    __slots__ = ()
+
+    def dot(self, o) -> float:
+        return sum(a * b for a, b in zip(self, self._other(o)))
+
+    def normalized(self):
+        n = self.length()
+        if n == 0:
+            return self._make(0.0 for _ in self)
+        return self._make(a / n for a in self)
+
+    def is_normalized(self) -> bool:
+        """Godot's test: length squared within UNIT_EPSILON (0.001) of 1."""
+        return is_equal_approx(self.length_squared(), 1.0, UNIT_EPSILON)
 
     def direction_to(self, o):
         return (self._make(self._other(o)) - self).normalized()
 
+    def lerp(self, to, weight: float):
+        return self._make(a + (b - a) * weight for a, b in zip(self, self._other(to)))
+
+    def is_equal_approx(self, o) -> bool:
+        return all(is_equal_approx(a, b) for a, b in zip(self, self._other(o)))
+
+    def is_zero_approx(self) -> bool:
+        return all(abs(a) < CMP_EPSILON for a in self)
+
+    def floor(self):
+        return self._make(float(math.floor(a)) for a in self)
+
+    def ceil(self):
+        return self._make(float(math.ceil(a)) for a in self)
+
+    def round(self):
+        return self._make(_round(a) for a in self)
+
+
+class _Limit:
+    """limit_length, which Godot gives Vector2 and Vector3 but not Vector4."""
+    __slots__ = ()
+
     def limit_length(self, length: float = 1.0):
-        n = self.length()
+        n = self.length()  # type: ignore[attr-defined]
         if n > 0 and length < n:
-            return self * (length / n)
+            return self * (length / n)  # type: ignore[operator]
         return self
 
 
-class Vector2(_Vec):
+class Vector2(_Limit, _FloatVec):
     __slots__ = ("x", "y")
     x: float
     y: float
@@ -294,12 +396,13 @@ class Vector2(_Vec):
         return Vector2(math.cos(angle), math.sin(angle))
 
 
-class Vector2i(_Vec):
+class Vector2i(_IntOps, _Metric):
     __slots__ = ("x", "y")
     x: int
     y: int
     _fields = ("x", "y")
     _int_type = True
+    _float_type = Vector2
 
     def __init__(self, x: int = 0, y: int = 0):
         self._init(x=_int(x, "x"), y=_int(y, "y"))
@@ -310,11 +413,8 @@ class Vector2i(_Vec):
     def with_y(self, y: int) -> "Vector2i":
         return Vector2i(self.x, y)
 
-    def normalized(self):
-        raise AttributeError("Vector2i has no normalized(); convert with Vector2(*v)")
 
-
-class Vector3(_Vec):
+class Vector3(_Limit, _FloatVec):
     __slots__ = ("x", "y", "z")
     x: float
     y: float
@@ -344,13 +444,14 @@ class Vector3(_Vec):
         return math.atan2(self.cross(o).length(), self.dot(o))
 
 
-class Vector3i(_Vec):
+class Vector3i(_IntOps, _Metric):
     __slots__ = ("x", "y", "z")
     x: int
     y: int
     z: int
     _fields = ("x", "y", "z")
     _int_type = True
+    _float_type = Vector3
 
     def __init__(self, x: int = 0, y: int = 0, z: int = 0):
         self._init(x=_int(x, "x"), y=_int(y, "y"), z=_int(z, "z"))
@@ -364,11 +465,8 @@ class Vector3i(_Vec):
     def with_z(self, z: int) -> "Vector3i":
         return Vector3i(self.x, self.y, z)
 
-    def normalized(self):
-        raise AttributeError("Vector3i has no normalized(); convert with Vector3(*v)")
 
-
-class Vector4(_Vec):
+class Vector4(_FloatVec):
     __slots__ = ("x", "y", "z", "w")
     x: float
     y: float
@@ -385,7 +483,7 @@ class Vector4(_Vec):
     def with_w(self, w): return Vector4(self.x, self.y, self.z, w)
 
 
-class Vector4i(_Vec):
+class Vector4i(_IntOps, _Metric):
     __slots__ = ("x", "y", "z", "w")
     x: int
     y: int
@@ -393,6 +491,7 @@ class Vector4i(_Vec):
     w: int
     _fields = ("x", "y", "z", "w")
     _int_type = True
+    _float_type = Vector4
 
     def __init__(self, x: int = 0, y: int = 0, z: int = 0, w: int = 0):
         self._init(x=_int(x, "x"), y=_int(y, "y"), z=_int(z, "z"), w=_int(w, "w"))
@@ -447,7 +546,7 @@ class Color(_Vec):
 
     def to_html(self, with_alpha: bool = True) -> str:
         def c(x: float) -> str:
-            return f"{max(0, min(255, round(x * 255))):02x}"
+            return f"{int(_clamp(_round(x * 255), 0, 255)):02x}"   # halves round up, as in Godot
         out = c(self.r) + c(self.g) + c(self.b)
         return out + c(self.a) if with_alpha else out
 
@@ -455,6 +554,22 @@ class Color(_Vec):
     def with_g(self, g): return Color(self.r, g, self.b, self.a)
     def with_b(self, b): return Color(self.r, self.g, b, self.a)
     def with_a(self, a): return Color(self.r, self.g, self.b, a)
+
+    def __neg__(self) -> "Color":
+        """Godot's -Color is the inverted colour, 1 - c per component (alpha included)."""
+        return Color(1 - self.r, 1 - self.g, 1 - self.b, 1 - self.a)
+
+    def lerp(self, to: "Color", weight: float) -> "Color":
+        return self._make(a + (b - a) * weight for a, b in zip(self, self._other(to)))
+
+    def is_equal_approx(self, o: "Color") -> bool:
+        return all(is_equal_approx(a, b) for a, b in zip(self, self._other(o)))
+
+    def clamp(self, min: Any = None, max: Any = None) -> "Color":
+        """Component-wise, by default to 0..1 (Godot's Color.clamp())."""
+        lo = self._other(min if min is not None else Color(0, 0, 0, 0))
+        hi = self._other(max if max is not None else Color(1, 1, 1, 1))
+        return self._make(_clamp(a, b, c) for a, b, c in zip(self, lo, hi))
 
     def lightened(self, amount: float) -> "Color":
         return Color(self.r + (1 - self.r) * amount, self.g + (1 - self.g) * amount,
@@ -472,7 +587,11 @@ class Quaternion(_Value):
     w: float
     _fields = ("x", "y", "z", "w")
 
-    def __init__(self, x: float = 0.0, y: float = 0.0, z: float = 0.0, w: float = 1.0):
+    def __init__(self, x: Any = 0.0, y: Any = 0.0, z: float = 0.0, w: float = 1.0):
+        # Godot's Quaternion(axis: Vector3, angle: float) overload.
+        if isinstance(x, Vector3) or (isinstance(x, tuple) and len(x) == 3):
+            q = Quaternion.from_axis_angle(x, _num(y, "angle"))
+            x, y, z, w = q.x, q.y, q.z, q.w
         self._init(x=_num(x, "x"), y=_num(y, "y"), z=_num(z, "z"), w=_num(w, "w"))
 
     def __iter__(self):
@@ -480,7 +599,9 @@ class Quaternion(_Value):
 
     @staticmethod
     def from_axis_angle(axis, angle: float) -> "Quaternion":
-        ax = Vector3(*axis).normalized()
+        ax = Vector3(*axis)
+        if not ax.is_normalized():
+            raise ValueError(f"rotation axis {ax} must be normalized (Godot refuses it too)")
         s = math.sin(angle * 0.5)
         return Quaternion(ax.x * s, ax.y * s, ax.z * s, math.cos(angle * 0.5))
 
@@ -523,6 +644,11 @@ class Basis(_Value):
     _fields = ("x", "y", "z")
 
     def __init__(self, x: Any = None, y: Any = None, z: Any = None):
+        # Godot's Basis(quaternion) and Basis(axis: Vector3, angle: float) overloads.
+        if isinstance(x, Quaternion) and y is None and z is None:
+            x, y, z = Basis.from_quaternion(x)._tuple()
+        elif x is not None and isinstance(y, (int, float)) and not isinstance(y, bool) and z is None:
+            x, y, z = Basis.from_axis_angle(x, y)._tuple()
         self._init(x=Vector3(*x) if x is not None else Vector3(1, 0, 0),
                    y=Vector3(*y) if y is not None else Vector3(0, 1, 0),
                    z=Vector3(*z) if z is not None else Vector3(0, 0, 1))
@@ -540,7 +666,7 @@ class Basis(_Value):
     def from_axis_angle(axis, angle: float) -> "Basis":
         a = Vector3(*axis)
         if not a.is_normalized():
-            raise ValueError("rotation axis must be normalized")
+            raise ValueError(f"rotation axis {a} must be normalized (Godot refuses it too)")
         c, s = math.cos(angle), math.sin(angle)
         t = 1 - c
         x, y, z = a.x, a.y, a.z
@@ -632,18 +758,62 @@ class Basis(_Value):
         return Basis.from_axis_angle(axis, angle) * self
 
     def get_euler(self, order: int = 2) -> Vector3:
-        if order != 2:
-            raise NotImplementedError("get_euler is implemented for the default YXZ order only")
-        m = [[*r] for r in self.orthonormalized().rows()] if True else None
-        m12 = m[1][2]
-        eps = 1e-6
-        if m12 < 1 - eps:
-            if m12 > -(1 - eps):
-                if m[1][0] == 0 and m[0][1] == 0 and m[0][2] == 0 and m[2][0] == 0 and m[0][0] == 1:
-                    return Vector3(math.atan2(-m12, m[1][1]), 0, 0)
-                return Vector3(math.asin(-m12), math.atan2(m[0][2], m[2][2]), math.atan2(m[1][0], m[1][1]))
-            return Vector3(math.pi * 0.5, math.atan2(m[0][1], m[0][0]), 0)
-        return Vector3(-math.pi * 0.5, -math.atan2(m[0][1], m[0][0]), 0)
+        """Euler angles for a Godot EulerOrder (default 2, YXZ), from the matrix as it is.
+
+        Like Godot, this does not orthonormalize first: for a scaled or skewed basis call
+        orthonormalized() (or use get_rotation_quaternion() in the engine) to get the rotation.
+        """
+        m = self.rows()
+        e = 1 - CMP_EPSILON
+        half = math.pi / 2
+        atan2, asin = math.atan2, math.asin
+        if order == 0:      # XYZ
+            sy = m[0][2]
+            if sy >= e:
+                return Vector3(atan2(m[2][1], m[1][1]), half, 0)
+            if sy <= -e:
+                return Vector3(atan2(m[2][1], m[1][1]), -half, 0)
+            if m[1][0] == 0 and m[0][1] == 0 and m[1][2] == 0 and m[2][1] == 0 and m[1][1] == 1:
+                return Vector3(0, atan2(m[0][2], m[0][0]), 0)
+            return Vector3(atan2(-m[1][2], m[2][2]), asin(sy), atan2(-m[0][1], m[0][0]))
+        if order == 1:      # XZY
+            sz = m[0][1]
+            if sz >= e:
+                return Vector3(-atan2(m[1][2], m[2][2]), 0, -half)
+            if sz <= -e:
+                return Vector3(-atan2(m[1][2], m[2][2]), 0, half)
+            return Vector3(atan2(m[2][1], m[1][1]), atan2(m[0][2], m[0][0]), asin(-sz))
+        if order == 2:      # YXZ
+            m12 = m[1][2]
+            if m12 >= e:
+                return Vector3(-half, -atan2(m[0][1], m[0][0]), 0)
+            if m12 <= -e:
+                return Vector3(half, atan2(m[0][1], m[0][0]), 0)
+            if m[1][0] == 0 and m[0][1] == 0 and m[0][2] == 0 and m[2][0] == 0 and m[0][0] == 1:
+                return Vector3(atan2(-m12, m[1][1]), 0, 0)
+            return Vector3(asin(-m12), atan2(m[0][2], m[2][2]), atan2(m[1][0], m[1][1]))
+        if order == 3:      # YZX
+            sz = m[1][0]
+            if sz >= e:
+                return Vector3(atan2(m[2][1], m[2][2]), 0, half)
+            if sz <= -e:
+                return Vector3(atan2(m[2][1], m[2][2]), 0, -half)
+            return Vector3(atan2(-m[1][2], m[1][1]), atan2(-m[2][0], m[0][0]), asin(sz))
+        if order == 4:      # ZXY
+            sx = m[2][1]
+            if sx >= e:
+                return Vector3(half, atan2(m[0][2], m[0][0]), 0)
+            if sx <= -e:
+                return Vector3(-half, atan2(m[0][2], m[0][0]), 0)
+            return Vector3(asin(sx), atan2(-m[2][0], m[2][2]), atan2(-m[0][1], m[1][1]))
+        if order == 5:      # ZYX
+            sy = m[2][0]
+            if sy >= e:
+                return Vector3(0, -half, -atan2(m[0][1], m[1][1]))
+            if sy <= -e:
+                return Vector3(0, half, -atan2(m[0][1], m[1][1]))
+            return Vector3(atan2(m[2][1], m[2][2]), asin(-sy), atan2(m[1][0], m[0][0]))
+        raise ValueError(f"order must be a Godot EulerOrder 0..5, got {order!r}")
 
     def is_equal_approx(self, o: "Basis") -> bool:
         return self.x.is_equal_approx(o.x) and self.y.is_equal_approx(o.y) and self.z.is_equal_approx(o.z)
@@ -814,7 +984,7 @@ class Plane(_Value):
             normal, d = args
         elif len(args) == 1:
             normal = args[0]
-        self._init(normal=Vector3(*(normal or (0, 1, 0))), d=_num(d, "d"))
+        self._init(normal=Vector3(*(normal or (0, 0, 0))), d=_num(d, "d"))   # Plane() is all zero, as in Godot
 
     def replace(self, **kw):
         return Plane(kw.get("normal", self.normal), kw.get("d", self.d))

@@ -26,12 +26,13 @@ merges them into ``bindings/<tag>.ledger.json`` and rewrites the report.
 from __future__ import annotations
 
 import atexit
+import contextlib
 import json
 import os
 import threading
 from collections import Counter
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Iterable, Iterator
 
 KINDS = ("new", "call", "call_static", "get", "set")
 OUTCOMES = ("ok", "warned", "failed")
@@ -61,6 +62,18 @@ def disable() -> None:
 
 def enabled() -> bool:
     return _dir is not None
+
+
+@contextlib.contextmanager
+def paused() -> Iterator[None]:
+    """Record nothing inside the block: for sweeps such as the verifier's, which would
+    otherwise count as calls the tests make."""
+    global _dir
+    saved, _dir = _dir, None
+    try:
+        yield
+    finally:
+        _dir = saved
 
 
 def reset() -> None:

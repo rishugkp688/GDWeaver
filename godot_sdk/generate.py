@@ -57,11 +57,34 @@ def dump_api(godot: str) -> dict:
         return json.loads(p.read_text())
 
 
+_TEXT = {"String", "StringName", "NodePath"}
+
+
+def _same_kind(declared: str, accessor: str, classes: dict) -> bool:
+    """Whether a property's declared type and its accessor's type describe the same kind of
+    value (the declaration is then kept: it is often the more precise one)."""
+    if declared == accessor or (declared in _TEXT and accessor in _TEXT):
+        return True
+    if "int" in (declared, accessor) and any(x.startswith(("enum::", "bitfield::")) for x in (declared, accessor)):
+        return True
+    def container(x: str) -> str:
+        if x == "Array" or x.startswith(("typedarray::", "Packed")):
+            return "array"
+        if x == "Dictionary" or x.startswith("typeddictionary::"):
+            return "dict"
+        return ""
+    if container(declared) and container(declared) == container(accessor):
+        return True
+    def objects(x: str) -> bool:   # "Texture2D", "BaseMaterial3D,ShaderMaterial", "Texture2D,-AtlasTexture"
+        return all(part.lstrip("-") in classes for part in x.split(","))
+    return objects(declared) and objects(accessor)
+
+
 def build(api: dict) -> tuple[dict, dict]:
     classes = {c["name"]: c for c in api["classes"]}
     singletons = {s["name"]: s["type"] for s in api["singletons"]}
     report = {"header": api["header"], "classes": {}, "skipped_methods": {}, "virtual_methods": 0,
-              "renamed": [], "property_method_clash": [], "editor_classes": [],
+              "renamed": [], "property_method_clash": [], "editor_classes": [], "property_type_fixed": [],
               "builtin_classes": {}}
     out_classes = {}
     for c in api["classes"]:
@@ -84,6 +107,13 @@ def build(api: dict) -> tuple[dict, dict]:
                     t = st
             elif getter and getter.get("return_value", {}).get("type", "").startswith(("enum::", "bitfield::")):
                 t = getter["return_value"]["type"]
+            # Some declarations in the dump name the wrong kind of value (XRPose.transform is
+            # "String", OpenXRMarkerTracker.bounds_size "int"); the accessors are right.
+            at = (setter["arguments"][idx]["type"] if setter and len(setter.get("arguments", [])) > idx
+                  else getter.get("return_value", {}).get("type", "") if getter else "")
+            if at and not _same_kind(t, at, classes):
+                report["property_type_fixed"].append(f"{name}.{p['name']}: {t} -> {at}")
+                t = at
             flags = ("r" if p.get("getter") else "") + ("w" if p.get("setter") else "")
             if "/" in p["name"] or not p["name"].isidentifier():
                 flags += "x"   # not an identifier: only reachable through obj.get()/obj.set()
@@ -227,7 +257,9 @@ def write_stubs(meta: dict, path: Path) -> None:
          "from godot_sdk.objects import BoundSignal, Vars, GodotObject as _ObjectBase",
          "_T = TypeVar('_T')", ""]
     for name, bitfield, values in meta["global_enums"]:
-        if "." in name:
+        if "." in name:              # Variant.Type / Variant.Operator: global constants only
+            L.extend(f"{k}: int" for k, _ in values)
+            L.append("")
             continue
         L.append(f"class {name}({'IntFlag' if bitfield else 'IntEnum'}):")
         for k, v in values:

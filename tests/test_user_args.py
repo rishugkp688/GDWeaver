@@ -8,7 +8,7 @@ import pytest
 
 import godot_sdk as gd
 from conftest import GODOT, needs_godot
-from godot_sdk.errors import SessionClosed
+from godot_sdk.errors import SessionClosed, UnsavedChanges
 from godot_sdk.runtime import GodotWarning
 
 pytestmark = needs_godot
@@ -85,9 +85,12 @@ def test_changing_args_restarts(project):
         assert _config(game).vars.wave == 2
     old = gd.Node(name="Old")
     saved_root = project.load("res://main.tscn", gd.PackedScene)
-    with pytest.warns(GodotWarning, match="restarts the engine: 1 authored node tree.*never saved"):
-        with project.play(user_args=["--wave=4"]) as game:
-            assert _config(game).vars.wave == 4
+    # A restart would lose `old`, which exists only in the engine: refused, nothing closed.
+    with pytest.raises(UnsavedChanges, match=r"(?s)play\(user_args=...\) restarts the engine.*never saved: Old"):
+        project.play(user_args=["--wave=4"])
+    assert old.is_valid() and project.session.user_args == ("--wave=2",)
+    with project.play(user_args=["--wave=4"], discard_unsaved=True) as game:
+        assert _config(game).vars.wave == 4
     with pytest.raises(SessionClosed):
         old.name                                              # belongs to the closed session
     with pytest.raises(SessionClosed):

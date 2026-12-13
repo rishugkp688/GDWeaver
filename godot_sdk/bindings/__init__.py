@@ -13,10 +13,55 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DEFAULT = "v4_6"
+_active: str | None = None      # the tag this process uses; fixed once classes are built from it
+_used = False
+
+
+def active() -> str:
+    """The tag in use. Before any session, the version of $GODOT_BIN when it is set and has
+    bindings (so code that builds classes before opening a project gets the right ones),
+    otherwise DEFAULT."""
+    global _active
+    if _active is None:
+        _active = DEFAULT
+        import os
+        binary = os.environ.get("GODOT_BIN")
+        if binary:
+            try:
+                from ..engine import engine_version
+                tag = tag_for(engine_version(binary)[0])
+                if (HERE / f"{tag}.json.gz").exists():
+                    _active = tag
+            except Exception:
+                pass                     # a bad GODOT_BIN is reported when a session starts
+    return _active
+
+
+def select(tag: str) -> None:
+    """Use the bindings for `tag` (a Godot minor version) in this process. Called when a
+    session starts. Engine classes are built from the bindings on first use and shared by
+    every session, so one process works with one Godot minor version: selecting another after
+    classes were built raises RuntimeError."""
+    global _active
+    if not (HERE / f"{tag}.json.gz").exists():
+        raise ImportError(f"no generated bindings {tag}; run: python -m godot_sdk.generate --godot <binary>")
+    if tag != active() and _used:
+        raise RuntimeError(f"this process already uses the {active()} bindings; a session on Godot "
+                           f"{tag[1:].replace('_', '.')} needs its own Python process")
+    _active = tag
+
+
+def metadata(tag: str | None = None) -> dict:
+    """Class metadata for `tag` (default: the bindings this process uses)."""
+    global _used
+    if tag is None:
+        _used = True
+        tag = active()
+    return _load(tag)
 
 
 @lru_cache(maxsize=None)
-def metadata(tag: str = DEFAULT) -> dict:
+def _load(tag: str) -> dict:
     p = HERE / f"{tag}.json.gz"
     if not p.exists():
         raise ImportError(f"no generated bindings {tag}; run: python -m godot_sdk.generate --godot <binary>")

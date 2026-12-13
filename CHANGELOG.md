@@ -14,12 +14,157 @@
   hand-written list of classes whose methods the tests call, and
   `bindings/<tag>.coverage.json.gz` holds one record per generated method and property.
 - `tests/test_ledger.py` (6 tests).
+- Property write round trip in `python -m godot_sdk.verify`. On every class it creates, the
+  verifier writes each read-write generated property with a value that differs from the one it
+  read, reads it back, and writes the old value again. Results are match, adjusted, unchanged,
+  error or crash, per property; `godot_sdk/roundtrip.py` chooses the values from the type and the
+  runtime range/enum/flags hints. BINDING_COVERAGE.md gains a "Property write round trip"
+  section, and each property record in `coverage.json.gz` gets `write_roundtrip` counts.
+- `tests/test_roundtrip.py` (11 tests).
+- BINDING_COVERAGE.md lists the properties whose declared type the generator corrected.
+- Math parity tests (`tests/test_math_parity.py`, 5 tests). Every public method, operator,
+  constructor and constant of the local value types runs in Python and in Godot (through a
+  GDScript built from the cases, so static calls and constants are covered too) on the same
+  float32-exact inputs: 3,139 results, compared within 2e-5 of the result's size. Two guards
+  fail when a value type gains a member without a parity case, or offers a member Godot's own
+  type lacks (checked against `--dump-extension-api`).
+- `Basis.get_euler(order)` supports all six Godot Euler orders (it raised for anything but YXZ).
+- `Vector2i`/`Vector3i`/`Vector4i` support `%` (C remainder, as in Godot), and `Color` has
+  `lerp`, `is_equal_approx` and `clamp(min=Color(0,0,0,0), max=Color(1,1,1,1))` of its own.
+
+- Animation lab (`tests/test_lab_animation.py`, 11 tests). One scene authored from Python:
+  value tracks (linear, cubic, discrete), a bezier track, position/rotation/scale tracks on
+  Skeleton3D bones, a method track, linear and ping-pong loops, a BoneAttachment3D, a
+  BlendSpace1D, a Blend2 blend tree, a state machine and root motion; plus a Tween sequence.
+  Each test checks what moved: values at every seek time against the track's own
+  interpolation (and against the keys where the answer is known), method calls in order at
+  their key times, `animation_finished`, mixed values, the root-motion total against the
+  track's 3 m. The scene is loaded back from the file first, and the last test runs it in stock
+  Godot.
+- Tile world lab (`tests/test_lab_tiles.py`, 15 tests). A TileSet with an imported atlas,
+  physics, navigation and custom-data layers, a match-sides terrain set of 16 tiles and a
+  scene-collection source, saved as `.tres`; TileMapLayers painted with `set_cell` and Godot's
+  terrain solver; a GridMap with a saved MeshLibrary. Checks: every tile property after a
+  reload, cell data and coordinates, the terrain tile chosen for five shapes (each cell's side
+  bits are exactly its painted neighbours) and for a terrain path, a falling body stopping on
+  the tiles, a navigation path that goes round a wall through its gap, scene tiles becoming
+  nodes, ray hits on GridMap cells (and none through a hole or a shapeless item), and the level
+  in stock Godot.
+- `gd.TYPE_*` and `gd.OP_*`: the members of Godot's Variant.Type and Variant.Operator, global
+  constants in GDScript (`ts.set_custom_data_layer_type(0, gd.TYPE_STRING)`). Typed as `int`
+  in the stubs.
+- `gd.Quaternion(axis, angle)`, `gd.Basis(axis, angle)` and `gd.Basis(quaternion)`, Godot's
+  constructor overloads (they raised "x must be a number"). Parity cases added.
+
+- `project.new_inherited_scene(path, base, name=None)`: a scene that inherits another (the
+  editor's New Inherited Scene). The file stores only overrides and added nodes, and later
+  changes to the base reach it. `open_scene` keeps inherited scenes inherited (`scene.inherits`
+  names the base), and every save checks that the file still inherits it.
+- `project.unsaved()`: what exists only in the engine, compared with the files. It lists
+  scenes never saved or that re-save differently, `.tres` files saved with `project.save()` and
+  changed since, authored node trees in no scene, and in-memory project settings missing
+  from `project.godot`. A change undone counts as saved.
+- `UnsavedChanges`, `ScriptInUse` errors; `new_scene(..., flatten=True)`.
+- `tests/test_session_state.py` (15 tests).
+- Godot 4.5 support: `bindings/v4_5` (generated from 4.5.1-stable), and the session picks the
+  bindings that match its engine (`$GODOT_BIN` sets the default before the first session).
+  The full suite passes on 4.5.1-stable as well as on 4.6-stable. New projects get the
+  engine's version in `config/features` (it was always "4.6", and Godot 4.5 rewrote it on its
+  first save, which the settings check reported as an unexpected change).
+
+### Changed (restarts and saving; found by the session-state tests)
+- `project.restart()` and `play(user_args=...)` with new arguments refuse with
+  `UnsavedChanges` while `project.unsaved()` lists anything, and close nothing.
+  `discard_unsaved=True` restarts anyway. Before, `restart()` dropped unsaved work silently,
+  and `play()` only warned about authored trees that were never saved. Trees from
+  `PackedScene.instantiate()`, scenes opened with `open_scene`, and changes made after a save
+  were not counted at all.
+- `project.new_scene(path, root)` refuses a root instanced from another scene file. Saving it
+  makes a flat copy that no longer follows that file (from a script, `pack()` cannot make an
+  inherited scene). The message offers `new_inherited_scene`, or `flatten=True` for a copy.
+- `scripts.create(..., overwrite=True)` raises `ScriptInUse`, and writes nothing, when the new
+  source changes `extends` to a class the script's users are not (Node3D to Control) and live
+  objects or project files (scenes, resources, scripts, an autoload) use it. Before, it was
+  accepted: Godot detached the script from live nodes, and saved scenes stopped loading in
+  stock Godot ("Script inherits from native type 'Control', so it can't be assigned to an
+  object of type 'Node3D'"). A base class of the old one is still allowed.
+
+### Changed (local value math now matches Godot 4.6; found by the parity tests)
+- An int vector times or divided by a float gives the float vector, as in Godot:
+  `Vector2i(3, 4) * 0.5 == Vector2(1.5, 2.0)`. Before, `*` raised and `/` truncated silently
+  (`Vector2i(-11, -6) / 2.5` gave `Vector2i(-4, -2)` instead of `Vector2(-4.4, -2.4)`).
+  Integer division truncates toward zero exactly (it went through a float before).
+- Vectors refuse operands of another vector type (`Vector2i + Vector2`, `Color + Vector4`)
+  with a TypeError, as Godot does. Tuples are still accepted.
+- Int vectors and Color no longer offer methods Godot's types lack (`dot`, `normalized`,
+  `lerp`, `floor`, `round`, `is_equal_approx`... on int vectors; `length`, `dot`, `abs`,
+  `min`, `normalized`... on Color), and Vector4 has no `limit_length`. The AttributeError names
+  the conversion (`Godot's Vector3i has no normalized(); convert with Vector3(*v)`).
+
+### Changed (saving resources; found by the tile lab)
+- `project.save(resource, path)` makes a resource that belongs to no file the saved file's own
+  (`resource_path` is set, as with the editor's Save), so scenes saved afterwards reference the
+  file. Before, the resource kept an empty path, and every scene that used it embedded its own
+  copy, contrary to the cookbook ("shared by every scene that uses it"). The tile lab found it.
+  A resource that already belongs to a file is still written as a copy and keeps its path.
+  `project.save` now returns `path` in both cases.
+
+### Fixed (local value math; found by the parity tests)
+- `is_normalized()` used a 1e-5 tolerance; Godot's is 0.001 on the squared length. Because
+  `Basis.from_axis_angle` checks it, axes Godot accepts were refused.
+- `Basis.get_euler()` orthonormalized the basis first, so scaled or skewed bases gave other
+  angles than Godot's (which reads the matrix as it is).
+- `-Color` negated the components; in Godot it is the inverted colour, `1 - c` (alpha too).
+- `Color.to_html()` used Python's round-half-to-even: `2.5/255` gave `02`, Godot gives `03`.
+- `clamp(lo, hi)` let the upper bound win where `lo > hi`; Godot's lower bound wins.
+- `Plane()` defaulted to the normal (0, 1, 0); Godot's `Plane()` is all zero.
+- `Quaternion.from_axis_angle` normalized a non-unit axis silently, where Godot refuses it
+  and `Basis.from_axis_angle` already raised. It now raises ValueError too.
 
 ### Fixed
+- The bridge encoded integers with `"%d"`, which Godot 4.5 formats wrongly for
+  -9223372036854775808 (`--9223372036854775808`), so the client failed to decode it. It now uses
+  `String.num_int64`. The 4.5.1 run found it.
+- A refused settings write (`SettingsError`: Godot changed more of `project.godot` than asked)
+  restored the file but left the refused values in the engine. Play sessions saw them, and the
+  next unrelated settings write failed on them. The engine's values are now restored too (keys
+  that did not exist are removed again).
+- A failed `project.godot` save (a read-only file) raised a raw `EngineError`, and restoring the
+  file then failed with `PermissionError`. It now raises `SettingsError` and restores the file
+  and the engine's values.
+- A script write that failed after the file was written (the engine refusing the reload) left
+  the new file on disk. The old bytes, and the old source in the engine, are now put back, and a
+  new file is removed.
+- After `scene.save()`, Godot's resource cache still held the version of that scene loaded
+  before. Scenes that instanced or inherited it later in the session got the old content. The
+  save now refreshes the cached copy.
+- An inherited scene that removed or renamed one of its base's nodes saved without error:
+  Godot brought a removed node back on load, and saved a renamed one as a new node beside the
+  original. The save check now also looks for nodes that appear only after loading, and refuses.
 - `project.IP` and `project.NavigationServer2D` came back as plain `Object` proxies, so none of
   their generated methods could be called: Godot's instances are of classes ClassDB does not
   expose (`IPUnix`, `GodotNavigationServer2D`). Singletons now always get their own proxy class.
   The first ledger run found it (`get_maps` was recorded on Object).
+- The bridge's `props` operation iterated `get_property_list()` without checking it. On
+  `JavaObject` (outside Android) that returns null, and the bridge then stopped the batch without
+  replying, so the caller waited out its timeout. It now fails the operation with the reason.
+  The write round trip found it.
+- 16 properties are declared in Godot 4.6's extension_api.json with a type that is a
+  different kind of value from what their accessors use: `XRPose.transform` (String, really
+  Transform3D), `XRPose.linear_velocity` / `angular_velocity` (String, really Vector3),
+  `XRServer.world_origin` (Vector3, really Transform3D), `OpenXRMarkerTracker.bounds_size` and
+  `OpenXRPlaneTracker.bounds_size` (int, really Vector2), six OpenXR action-map properties
+  (one object, really an Array), `RenderSceneBuffersConfiguration.fsr_sharpness` /
+  `texture_mipmap_bias` (bool, really float), `AudioEffectPitchShift.oversampling` (float,
+  really int) and `WebSocketPeer.heartbeat_interval` (int, really float). The SDK refused
+  correct values for them (`pose.transform = Transform3D(...)` raised "expects a str"), and
+  the stubs had the wrong types. The generator now takes the accessor's type when the two are
+  different kinds of value, keeps the declaration when they only differ in precision
+  (String/StringName, Array/typed array, int/enum), and records each correction in the report.
+  The write round trip found it.
+- Verifier: an engine crash while creating a class skipped the retry in a fresh engine, so
+  crashes that only happen after other classes counted as failures. The retry also opened a
+  second engine on a project that was still locked by the first. Both are fixed.
 
 ## Unreleased: ARCANE ASCENT platformer example
 

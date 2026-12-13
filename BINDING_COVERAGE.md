@@ -12,8 +12,8 @@ Status words: **generated** = a Python wrapper exists; **verified** = checked ag
 | Runtime classes generated | 944 |
 | Editor classes (not generated for the runtime bridge) | 79 |
 | Runtime classes whose name, parent, every method name and property name match ClassDB | 944 |
-| Instantiable runtime classes instantiated through the bridge, every generated property read (tree-only ones excepted), then freed | 791 / 807 |
-| Generated property reads verified by that run | 17887 |
+| Instantiable runtime classes instantiated through the bridge, every generated property read (tree-only ones excepted), then freed | 792 / 807 |
+| Generated property reads verified by that run | 17889 |
 | Callable methods generated (runtime classes) | 14462 |
 | Properties generated (runtime classes) | 4016 |
 | Virtual methods (engine calls them; not callable from Python) | 1413 |
@@ -25,13 +25,13 @@ Recorded by `godot_sdk.ledger` while the test suite ran (3 Python process(es)). 
 
 | What | Count | Share |
 | --- | ---: | ---: |
-| Generated methods invoked from Python | 127 / 14462 | 0.9% |
+| Generated methods invoked from Python | 261 / 14462 | 1.8% |
 | Methods called only in ways that failed (usually tests of error handling) | 1 | |
-| Writable properties set from Python | 322 / 3973 | 8.1% |
-| Properties read from Python | 51 / 4016 | 1.3% |
-| Instantiable classes created from Python | 104 / 835 | 12.5% |
-| Classes with at least one member exercised | 132 / 944 | 14.0% |
-| Names outside the generated metadata (script members, `script`; not counted above) | 145 | |
+| Writable properties set from Python | 347 / 3973 | 8.7% |
+| Properties read from Python | 69 / 4016 | 1.7% |
+| Instantiable classes created from Python | 125 / 835 | 15.0% |
+| Classes with at least one member exercised | 161 / 944 | 17.1% |
+| Names outside the generated metadata (script members, `script`; not counted above) | 742 | |
 
 Per-member records (name check, property-read check, invocation, reads and writes with ok/warned/failed counts) are in `godot_sdk/bindings/v4_6.coverage.json.gz`.
 
@@ -39,45 +39,274 @@ Per-member records (name check, property-read check, invocation, reads and write
 
 | Class | Methods invoked |
 | --- | ---: |
+| Animation | 24 / 85 |
+| TileSet | 22 / 89 |
 | Node | 17 / 121 |
+| Skeleton3D | 12 / 56 |
+| TileMapLayer | 12 / 55 |
+| TileData | 10 / 54 |
 | Control | 9 / 155 |
 | Image | 9 / 76 |
+| GridMap | 8 / 47 |
 | MultiMesh | 8 / 30 |
 | Object | 8 / 49 |
+| MeshLibrary | 6 / 24 |
 | Theme | 6 / 69 |
+| AnimationPlayer | 5 / 54 |
 | Mesh | 5 / 14 |
+| NavigationPolygon | 5 / 38 |
+| NavigationServer2D | 5 / 137 |
 | NavigationServer3D | 5 / 154 |
-| NavigationPolygon | 4 / 38 |
+| AnimationMixer | 4 / 40 |
 | Node3D | 4 / 71 |
 | ProjectSettings | 4 / 21 |
+| Tween | 4 / 26 |
+| AnimationNodeStateMachinePlayback | 3 / 14 |
 | Input | 3 / 58 |
 | InputMap | 3 / 14 |
 | NavigationMesh | 3 / 58 |
 | RayCast3D | 3 / 35 |
 | Resource | 3 / 21 |
+| SceneTree | 3 / 47 |
 | Script | 3 / 18 |
 | Texture2D | 3 / 9 |
+| AnimationNodeBlendTree | 2 / 12 |
+| AnimationNodeStateMachine | 2 / 26 |
 | ArrayMesh | 2 / 26 |
 | ConcavePolygonShape3D | 2 / 4 |
 | Curve3D | 2 / 32 |
 | MeshInstance3D | 2 / 21 |
-| SceneTree | 2 / 47 |
+| Node2D | 2 / 33 |
+| PropertyTweener | 2 / 7 |
+| TileSetAtlasSource | 2 / 41 |
+| TileSetScenesCollectionSource | 2 / 11 |
 | Viewport | 2 / 130 |
+| AnimationLibrary | 1 / 7 |
+| AnimationNodeBlendSpace1D | 1 / 19 |
 | Camera2D | 1 / 52 |
+| CanvasItem | 1 / 91 |
 | CharacterBody2D | 1 / 48 |
 | CharacterBody3D | 1 / 49 |
 | Curve | 1 / 32 |
 | Curve2D | 1 / 23 |
+| GDScript | 1 / 1 |
 | GeometryInstance3D | 1 / 34 |
 | IP | 1 / 10 |
 | ImageTexture | 1 / 5 |
 | NavigationRegion3D | 1 / 21 |
-| NavigationServer2D | 1 / 137 |
 | PackedScene | 1 / 4 |
 | Performance | 1 / 8 |
+| PhysicsRayQueryParameters3D | 1 / 17 |
 | ResourceLoader | 1 / 14 |
 | ShaderMaterial | 1 / 4 |
-| VehicleWheel3D | 1 / 34 |
+
+... and 2 more classes with at least one method invoked.
+
+## Property write round trip
+
+On every instantiated class, the verifier writes each read-write generated property with a value that differs from the one it read: `not` for bools, a step that the property's range hint allows for numbers, another enum value or flag, a fixed non-default vector, string or packed array, and a new instance of a concrete class for resource-typed properties. It reads the property back and writes the old value again. **match** means the value read back equals the value written (floats within float32 rounding); **adjusted** means Godot accepted the write and read back a third value (clamped, snapped, normalised); **unchanged** means it read back the old value with no error. This checks that the setter and getter agree on a fresh, unconfigured object. It does not check what the property does.
+
+Counted per property on the class that declares it, over all instantiated classes that have it:
+
+| What | Count | Share of writable |
+| --- | ---: | ---: |
+| Read-write generated properties (runtime classes) | 3973 | |
+| Round-tripped: **match** on every class tested | 3647 | 91.8% |
+| Accepted without error, but **adjusted** or **unchanged** on at least one class | 70 | 1.8% |
+| Godot logged an error (or crashed) on at least one class | 51 | 1.3% |
+| Not written: no test value for the type | 136 | 3.4% |
+| Not written: on no class the verifier creates | 69 | 1.7% |
+
+Individual writes (property on an instantiated class): 16968, of which 16713 match, 67 adjusted, 116 unchanged, 72 error, 0 crash; 1201 skipped.
+
+### Why properties were not written
+
+| Reason | Properties |
+| --- | ---: |
+| untyped Array: its expected content is not declared | 28 |
+| its read failed, so there is nothing to compare against | 21 |
+| untyped Dictionary: its expected content is not declared | 19 |
+| typed array of RID | 12 |
+| RIDs are engine-made handles | 10 |
+| Object is not a resource (object references are not written) | 6 |
+| enum with a single value | 3 |
+| Callables travel only as object + method | 2 |
+| Viewport is not a resource (object references are not written) | 2 |
+| no declared type | 2 |
+| typed array of Material | 2 |
+| typed array of PackedVector2Array | 2 |
+| typed array of TextureLayered | 2 |
+| a Node reference | 1 |
+| typed array of 24/17:InputEvent | 1 |
+| typed array of 24/17:RichTextEffect | 1 |
+| typed array of Array | 1 |
+| typed array of CompositorEffect | 1 |
+| typed array of Dictionary | 1 |
+| typed array of Font | 1 |
+| typed array of GLTFAccessor | 1 |
+| typed array of GLTFAnimation | 1 |
+| typed array of GLTFBufferView | 1 |
+| typed array of GLTFCamera | 1 |
+| typed array of GLTFLight | 1 |
+| (13 other reasons) | 13 |
+
+### Writes that Godot refused with an error
+
+Engine behaviour on a fresh object, not binding errors: most need other state first (`Sprite2D.frame` needs more than one frame, for example).
+
+| Property | Classes | Example |
+| --- | ---: | --- |
+| `AnimatedSprite2D.animation` | 1 | AnimatedSprite2D: set: There is no animation with name 'gdw_rt'. |
+| `AnimatedSprite3D.animation` | 1 | AnimatedSprite3D: set: There is no animation with name 'gdw_rt'. |
+| `AnimatedTexture.current_frame` | 1 | AnimatedTexture: set: Condition "p_frame < 0 // p_frame >= frame_count" is true. |
+| `AnimationPlayer.assigned_animation` | 1 | AnimationPlayer: set: Animation not found: gdw_rt. |
+| `AnimationPlayer.current_animation` | 1 | AnimationPlayer: set: Animation not found: "gdw_rt". |
+| `AudioStreamInteractive.initial_clip` | 1 | AudioStreamInteractive: set: Index p_clip = 1 is out of bounds (clip_count = 0). |
+| `AudioStreamMP3.data` | 1 | AudioStreamMP3: set: Failed to decode mp3 file. Make sure it is a valid mp3 audio file. |
+| `BaseMaterial3D.emission_intensity` | 2 | ORMMaterial3D: set: Cannot set material emission intensity when Physical Light Units disabled. |
+| `BoxContainer.vertical` | 3 | ColorPicker: set: Can't change orientation of ColorPicker. |
+| `CodeEdit.delimiter_comments` | 1 | CodeEdit: set: delimiter must start with a symbol |
+| `CodeEdit.delimiter_strings` | 1 | CodeEdit: set: delimiter must start with a symbol |
+| `CompressedTexture2D.load_path` | 1 | CompressedTexture2D: set: Unable to open file: gdw_rt. |
+| `CompressedTexture3D.load_path` | 1 | CompressedTexture3D: set: Unable to open file: gdw_rt. |
+| `CompressedTextureLayered.load_path` | 3 | CompressedCubemap: set: Unable to open file: gdw_rt. |
+| `ConcavePolygonShape2D.segments` | 1 | ConcavePolygonShape2D: set: Condition "len % 2" is true. |
+| `FileDialog.root_subfolder` | 1 | FileDialog: set: root_subfolder must be an existing sub-directory. |
+| `FlowContainer.vertical` | 2 | HFlowContainer: set: Can't change orientation of HFlowContainer. |
+| `GLTFPhysicsBody.body_type` | 1 | GLTFPhysicsBody: set: Error setting glTF physics body type: The body type must be one of "static", "animatable", "character", "rigid", "vehicle", or "trigger". |
+| `MultiMesh.color_array` | 1 | MultiMesh: set: Condition "len != instance_count" is true. |
+| `MultiMesh.custom_data_array` | 1 | MultiMesh: set: Condition "len != instance_count" is true. |
+| `MultiMesh.transform_2d_array` | 1 | MultiMesh: set: Condition "(len / 3) != instance_count" is true. |
+| `MultiplayerAPI.multiplayer_peer` | 1 | SceneMultiplayer: set: Supplied MultiplayerPeer must be connecting or connected. |
+| `NavigationMeshSourceGeometryData3D.indices` | 1 | NavigationMeshSourceGeometryData3D: set: Condition "vertices.size() < p_indices.size()" is true. |
+| `Node3D.basis` | 1 | AnimatableBody3D: set: Condition "!is_inside_tree()" is true. Returning: Transform3D() |
+| `Node3D.position` | 1 | AnimatableBody3D: set: Condition "!is_inside_tree()" is true. Returning: Transform3D() |
+| `Node3D.quaternion` | 1 | AnimatableBody3D: set: Condition "!is_inside_tree()" is true. Returning: Transform3D() |
+| `Node3D.rotation` | 1 | AnimatableBody3D: set: Condition "!is_inside_tree()" is true. Returning: Transform3D() |
+| `Node3D.rotation_degrees` | 1 | AnimatableBody3D: set: Condition "!is_inside_tree()" is true. Returning: Transform3D() |
+| `Node3D.rotation_order` | 1 | AnimatableBody3D: set: Condition "!is_inside_tree()" is true. Returning: Transform3D() |
+| `Node3D.scale` | 1 | AnimatableBody3D: set: Condition "!is_inside_tree()" is true. Returning: Transform3D() |
+| `Node3D.transform` | 1 | AnimatableBody3D: set: Condition "!is_inside_tree()" is true. Returning: Transform3D() |
+| `PathFollow2D.progress_ratio` | 1 | PathFollow2D: set: Can only set progress ratio on a PathFollow2D that is the child of a Path2D which is itself part of the scene tree. |
+| `PathFollow3D.progress_ratio` | 1 | PathFollow3D: set: Can only set progress ratio on a PathFollow3D that is the child of a Path3D which is itself part of the scene tree. |
+| `RigidBody2D.center_of_mass` | 2 | PhysicalBone2D: set: Condition "center_of_mass_mode != CENTER_OF_MASS_MODE_CUSTOM" is true. |
+| `RigidBody3D.center_of_mass` | 2 | RigidBody3D: set: Condition "center_of_mass_mode != CENTER_OF_MASS_MODE_CUSTOM" is true. |
+| `SceneMultiplayer.root_path` | 1 | SceneMultiplayer: set: SceneMultiplayer root path must be absolute. |
+| `SplitContainer.vertical` | 2 | HSplitContainer: set: Can't change orientation of HSplitContainer. |
+| `Sprite2D.frame` | 1 | Sprite2D: set: Index p_frame = 1 is out of bounds (vframes * hframes = 1). |
+| `Sprite2D.frame_coords` | 1 | Sprite2D: set: Index p_coord.x = 1 is out of bounds (hframes = 1). |
+| `Sprite3D.frame` | 1 | Sprite3D: set: Index p_frame = 1 is out of bounds (int64_t(vframes) * hframes = 1). |
+| `Sprite3D.frame_coords` | 1 | Sprite3D: set: Index p_coord.x = 1 is out of bounds (hframes = 1). |
+| `TileData.terrain` | 1 | TileData: set: Condition "terrain_set < 0 && p_terrain != -1" is true. |
+| `TileMapLayer.tile_map_data` | 1 | TileMapLayer: set: Unsupported tile map data format: 513. Expected format ID lower or equal to: 0 |
+| `VideoStreamPlayer.stream` | 1 | VideoStreamPlayer: set: Cannot open file ''. |
+| `Viewport.canvas_transform` | 8 | AcceptDialog: set: Condition "!viewport->canvas_map.has(p_canvas)" is true. |
+| `Window.force_native` | 1 | Window: set: Can't change "force_native" while a window is displayed. Consider hiding window before changing this value. |
+| `XRFaceTracker.blend_shapes` | 1 | XRFaceTracker: set: Condition "p_blend_shapes.size() != FT_MAX" is true. |
+| `XRInterface.interface_is_primary` | 3 | MobileVRInterface: set: Condition "!is_initialized()" is true. |
+| `XRInterface.xr_play_area_mode` | 1 | OpenXRInterface: set: Parameter "openxr_api" is null. |
+| `XRPositionalTracker.hand` | 2 | XRBodyTracker: set: XRBodyTracker cannot specify hand. |
+| `XRTracker.type` | 3 | XRBodyTracker: set: XRBodyTracker must be of type TRACKER_BODY. |
+
+### Accepted but read back differently (70)
+
+| Property | Outcome | Example |
+| --- | --- | --- |
+| `AnimatedSprite2D.frame` | unchanged | AnimatedSprite2D: wrote 1, read 0 |
+| `AnimatedSprite3D.frame` | unchanged | AnimatedSprite3D: wrote 1, read 0 |
+| `AnimationNodeBlendSpace2D.min_space` | adjusted | AnimationNodeBlendSpace2D: wrote Vector2(0.5, 1.25), read Vector2(0.5, 0.0) |
+| `AnimationNodeBlendSpace2D.triangles` | unchanged | AnimationNodeBlendSpace2D: wrote PackedInt32Array([1, 2, 3]), read PackedInt32Array([]) |
+| `Area2D.audio_bus_name` | unchanged | Area2D: wrote &'gdw_rt', read &'Master' |
+| `Area3D.audio_bus_name` | unchanged | Area3D: wrote &'gdw_rt', read &'Master' |
+| `Area3D.reverb_bus_name` | unchanged | Area3D: wrote &'gdw_rt', read &'Master' |
+| `AudioStreamPlayer.bus` | unchanged | AudioStreamPlayer: wrote &'gdw_rt', read &'Master' |
+| `AudioStreamPlayer.playing` | unchanged | AudioStreamPlayer: wrote True, read False |
+| `AudioStreamPlayer.stream_paused` | unchanged | AudioStreamPlayer: wrote True, read False |
+| `AudioStreamPlayer2D.bus` | unchanged | AudioStreamPlayer2D: wrote &'gdw_rt', read &'Master' |
+| `AudioStreamPlayer2D.playing` | unchanged | AudioStreamPlayer2D: wrote True, read False |
+| `AudioStreamPlayer2D.stream_paused` | unchanged | AudioStreamPlayer2D: wrote True, read False |
+| `AudioStreamPlayer3D.bus` | unchanged | AudioStreamPlayer3D: wrote &'gdw_rt', read &'Master' |
+| `AudioStreamPlayer3D.playing` | unchanged | AudioStreamPlayer3D: wrote True, read False |
+| `AudioStreamPlayer3D.stream_paused` | unchanged | AudioStreamPlayer3D: wrote True, read False |
+| `BaseButton.button_pressed` | unchanged | BaseButton: wrote True, read False |
+| `CameraTexture.camera_is_active` | unchanged | CameraTexture: wrote True, read False |
+| `CharacterBody2D.up_direction` | adjusted | CharacterBody2D: wrote Vector2(0.5, 1.25), read Vector2(0.3713906705379486, 0.9284766912460327) |
+| `CharacterBody3D.up_direction` | adjusted | CharacterBody3D: wrote Vector3(0.5, 1.25, 2.0), read Vector3(0.20739033818244934, 0.5184758305549622, 0.8295613527297974) |
+| `Control.layout_mode` | unchanged | AspectRatioContainer: wrote 0, read 3 |
+| `Control.size` | adjusted | Button: wrote Vector2(0.5, 1.25), read Vector2(8.0, 8.0) |
+| `FileDialog.current_dir` | unchanged | FileDialog: wrote 'gdw_rt', read 'res://' |
+| `FileDialog.current_path` | adjusted | FileDialog: wrote 'gdw_rt', read 'res://gdw_rt' |
+| `FileDialog.filename_filter` | unchanged | FileDialog: wrote 'gdw_rt', read '' |
+| `GLTFTextureSampler.wrap_t` | unchanged | GLTFTextureSampler: wrote 10498, read 10497 |
+| `GraphEdit.minimap_size` | adjusted | GraphEdit: wrote Vector2(0.5, 1.25), read Vector2(50.0, 50.0) |
+| `GraphEdit.scroll_offset` | unchanged | GraphEdit: wrote Vector2(0.5, 1.25), read Vector2(0.0, 0.0) |
+| `HeightMapShape3D.map_data` | unchanged | HeightMapShape3D: wrote PackedFloat32Array([0.5, 1.0, 1.5]), read PackedFloat32Array([0.0, 0.0, 0.0, 0.0]) |
+| `ImageTexture.image` | unchanged | ImageTexture: wrote <Image #-9223371923424016736>, read None |
+| `Label.ellipsis_char` | adjusted | Label: wrote 'gdw_rt', read 'g' |
+| `LineEdit.caret_column` | unchanged | LineEdit: wrote 1, read 0 |
+| `LineEdit.secret_character` | adjusted | LineEdit: wrote 'gdw_rt', read 'g' |
+| `LinkButton.ellipsis_char` | adjusted | LinkButton: wrote 'gdw_rt', read 'g' |
+| `MeshTexture.image_size` | adjusted | MeshTexture: wrote Vector2(0.5, 1.25), read Vector2(0.0, 1.0) |
+| `MultiMesh.buffer` | unchanged | MultiMesh: wrote PackedFloat32Array([0.5, 1.0, 1.5]), read PackedFloat32Array([]) |
+| `MultiMesh.transform_array` | unchanged | MultiMesh: wrote PackedVector3Array([Vector3(0.0, 0.0, 0.0), Vector3(1.0, 0.0, 0.0), Vector3(0..., read PackedVector3Array([]) |
+| `NavigationMeshSourceGeometryData3D.vertices` | adjusted | NavigationMeshSourceGeometryData3D: wrote PackedVector3Array([Vector3(0.0, 0.0, 0.0), Vector3(1.0, 0.0, 0.0), Vector3(0..., read PackedFloat32Array([0.0, 0.0, 0 |
+| `OpenXRAnchorTracker.uuid` | adjusted | OpenXRAnchorTracker: wrote 'gdw_rt', read 'dd000000000000000000000000000000' |
+| `OpenXRFrameSynthesisExtension.enabled` | unchanged | OpenXRFrameSynthesisExtension: wrote True, read False |
+| `OpenXRInterface.display_refresh_rate` | unchanged | OpenXRInterface: wrote 0.5, read 0.0 |
+| `OpenXRInterface.foveation_dynamic` | unchanged | OpenXRInterface: wrote True, read False |
+| `OpenXRInterface.foveation_level` | unchanged | OpenXRInterface: wrote 1, read 0 |
+| `OpenXRInterface.render_target_size_multiplier` | unchanged | OpenXRInterface: wrote 1.5, read 1.0 |
+| `OptionButton.selected` | unchanged | OptionButton: wrote 0, read -1 |
+| `PacketPeer.encode_buffer_max_size` | adjusted | ENetMultiplayerPeer: wrote 8388609, read 16777216 |
+| `PacketPeerStream.input_buffer_max_size` | adjusted | PacketPeerStream: wrote 65533, read 131068 |
+| `PacketPeerStream.output_buffer_max_size` | adjusted | PacketPeerStream: wrote 65533, read 131068 |
+| `PlaceholderTexture2D.size` | adjusted | PlaceholderTexture2D: wrote Vector2(0.5, 1.25), read Vector2(0.0, 1.0) |
+| `Range.value` | adjusted | HSlider: wrote 0.5, read 1.0 |
+| `SkeletonProfile.bone_size` | unchanged | SkeletonProfileHumanoid: wrote 57, read 56 |
+| `SkeletonProfile.group_size` | unchanged | SkeletonProfileHumanoid: wrote 5, read 4 |
+| `SkeletonProfile.root_bone` | unchanged | SkeletonProfileHumanoid: wrote &'gdw_rt', read &'Root' |
+| `SkeletonProfile.scale_base_bone` | unchanged | SkeletonProfileHumanoid: wrote &'gdw_rt', read &'Hips' |
+| `SubViewport.size` | adjusted | SubViewport: wrote Vector2i(1, 2), read Vector2i(2, 2) |
+| `TabBar.current_tab` | unchanged | TabBar: wrote 0, read -1 |
+| `TabContainer.current_tab` | unchanged | TabContainer: wrote 0, read -1 |
+| `TextEdit.scroll_horizontal` | unchanged | TextEdit: wrote 1, read 0 |
+| `TextEdit.scroll_vertical` | unchanged | CodeEdit: wrote 0.5, read 0.0 |
+| `TextLine.ellipsis_char` | adjusted | TextLine: wrote 'gdw_rt', read 'g' |
+| `TextParagraph.ellipsis_char` | adjusted | TextParagraph: wrote 'gdw_rt', read 'g' |
+| `Translation.locale` | adjusted | OptimizedTranslation: wrote 'gdw_rt', read 'gdw' |
+| `VideoStreamPlayer.bus` | unchanged | VideoStreamPlayer: wrote &'gdw_rt', read &'Master' |
+| `VideoStreamPlayer.stream_position` | unchanged | VideoStreamPlayer: wrote 0.1, read 0.0 |
+| `VisualShader.graph_offset` | unchanged | VisualShader: wrote Vector2(0.5, 1.25), read Vector2(0.0, 0.0) |
+| `VoxelGI.size` | adjusted | VoxelGI: wrote Vector3(0.5, 1.25, 2.0), read Vector3(1.0, 1.25, 2.0) |
+| `Window.size` | adjusted | AcceptDialog: wrote Vector2i(1, 2), read Vector2i(55, 80) |
+| `XRInterface.ar_is_anchor_detection_enabled` | unchanged | MobileVRInterface: wrote True, read False |
+| `XRInterface.environment_blend_mode` | unchanged | MobileVRInterface: wrote 1, read 0 |
+| `XROrigin3D.current` | unchanged | XROrigin3D: wrote True, read False |
+
+### Old value could not be written back
+
+The test value round-tripped, but writing the value read from a fresh object failed: `CPUParticles3D.emitting`, `ConvexPolygonShape2D.points`, `HTTPClient.connection`, `Node.name`, `OccluderPolygon2D.polygon`, `PhysicalBone2D.bone2d_index`, `PhysicsShapeQueryParameters2D.shape`, `PhysicsShapeQueryParameters3D.shape`, `SkeletonModification2DLookAt.bone_index`, `VideoStreamPlayer.paused`.
+
+## Property types corrected from the accessors
+
+These properties are declared in Godot's extension_api.json with a type that is a different kind of value from what their setter takes and getter returns. The bindings use the accessor's type, so the SDK accepts the values the engine does. The write round trip checks them with the corrected type.
+
+- `OpenXRMarkerTracker.bounds_size`: declared `int`, accessors use `Vector2`
+- `OpenXRPlaneTracker.bounds_size`: declared `int`, accessors use `Vector2`
+- `OpenXRIPBinding.binding_modifiers`: declared `OpenXRActionBindingModifier`, accessors use `Array`
+- `OpenXRInteractionProfile.bindings`: declared `OpenXRIPBinding`, accessors use `Array`
+- `OpenXRInteractionProfile.binding_modifiers`: declared `OpenXRIPBindingModifier`, accessors use `Array`
+- `OpenXRActionMap.action_sets`: declared `OpenXRActionSet`, accessors use `Array`
+- `OpenXRActionMap.interaction_profiles`: declared `OpenXRInteractionProfile`, accessors use `Array`
+- `OpenXRActionSet.actions`: declared `OpenXRAction`, accessors use `Array`
+- `XRServer.world_origin`: declared `Vector3`, accessors use `Transform3D`
+- `XRPose.transform`: declared `String`, accessors use `Transform3D`
+- `XRPose.linear_velocity`: declared `String`, accessors use `Vector3`
+- `XRPose.angular_velocity`: declared `String`, accessors use `Vector3`
+- `RenderSceneBuffersConfiguration.fsr_sharpness`: declared `bool`, accessors use `float`
+- `RenderSceneBuffersConfiguration.texture_mipmap_bias`: declared `bool`, accessors use `float`
+- `AudioEffectPitchShift.oversampling`: declared `float`, accessors use `int`
+- `WebSocketPeer.heartbeat_interval`: declared `int`, accessors use `float`
 
 ## Unsupported methods
 
@@ -111,7 +340,6 @@ Engine behaviour, not binding errors: each row is Godot refusing or logging an e
 | PhysicsDirectBodyState2DExtension | 14 getter(s) log errors, e.g. `angular_velocity`: Required virtual method PhysicsDirectBodyState2DExtension::_get_angular_velocity must be overridden before calling. |
 | PhysicsDirectBodyState3DExtension | 16 getter(s) log errors, e.g. `angular_velocity`: Required virtual method PhysicsDirectBodyState3DExtension::_get_angular_velocity must be overridden before calling. |
 | PropertyTweener | cannot be created: PropertyTweener can't be created directly. Use the tween_property() method in Tween. |
-| RDUniform | cannot be created: engine crashed: connection to Godot lost during 'batch' ([Errno 104] Connection reset by peer); outcome unknown, nothing was resent |
 | ScriptExtension | 1 getter(s) log errors, e.g. `source_code`: Required virtual method ScriptExtension::_get_source_code must be overridden before calling. |
 | SubtweenTweener | cannot be created: SubtweenTweener can't be created directly. Use the tween_subtween() method in Tween. |
 | Tween | cannot be created: Tween can't be created directly. Use create_tween() method. |
@@ -119,7 +347,7 @@ Engine behaviour, not binding errors: each row is Godot refusing or logging an e
 
 ## Engine crashes that depend on earlier classes
 
-None in this run.
+Godot 4.6 crashed (signal 11) while releasing these objects after many other classes had been instantiated in the same process; each passed when re-run alone in a fresh engine, so they are counted as verified. Which class crashes varies between runs: RDPipelineColorBlendStateAttachment.
 
 ## Properties that need a running scene tree (106 classes)
 

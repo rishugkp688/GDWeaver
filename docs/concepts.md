@@ -56,7 +56,12 @@ Misspelled names raise immediately, with a suggestion: `gd.Node3D(positon=...)` 
 `gd.Vector3`, `gd.Color`, `gd.Transform3D` and the other built-in types are immutable Python
 values with Godot's math (`length()`, `normalized()`, `looking_at()`, operators), so most
 calculations run locally without a round trip. Tuples are accepted wherever a value type is
-expected: `position=(0, 1, 0)`.
+expected: `position=(0, 1, 0)`. The local math is checked against the engine's answers
+(tests/test_math_parity.py) and follows Godot's rules, including the odd ones:
+`Vector2i(3, 4) * 0.5` is a `Vector2`, `Vector2i(-7, 7) / 2` truncates to `Vector2i(-3, 3)`,
+and `-Color` is the inverted colour. Python computes in double precision and Godot in float32,
+so results agree to about five significant digits. For a method Godot has and the Python
+type does not, ask the engine: `project.session.vcall(v, "slerp", other, 0.5)`.
 
 Properties that hold a value type return a **view bound to the property**, which behaves like
 GDScript:
@@ -148,6 +153,23 @@ signals, read any node, call script methods and assert on game state. See [Testi
 Godot reads autoloads, `class_name` registrations and command-line user arguments once, at
 startup. After changing those, call `project.restart()`. The settings API warns you when this
 is needed. Proxies from before the restart belong to the old session.
+
+A restart loses everything that exists only in the engine, so `project.restart()` (and
+`play(user_args=...)` with new arguments) first calls `project.unsaved()` and refuses with
+`UnsavedChanges` if it lists anything:
+
+```python
+report = project.unsaved()      # empty (falsy) when a restart loses nothing
+print(report)                   # scene res://level.tscn: 2 line(s) differ from the file, ...
+project.restart(discard_unsaved=True)   # restart anyway
+```
+
+The report compares with the files, so a change you undo counts as saved. It covers scenes
+from `new_scene`, `new_inherited_scene` and `open_scene` (never saved, or re-saving
+differently), `.tres` files saved with `project.save()` and changed since, node trees you
+created that are in no scene, and project settings set in memory but not in `project.godot`.
+It does not see resources that were never saved, binary `.res`/`.scn` files, or what game code
+changes during `play()`.
 
 ## What the SDK is not
 

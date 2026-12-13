@@ -1,4 +1,4 @@
-# Known limitations (0.3.0.dev0)
+# Known limitations (0.4 in progress, from 0.3.0.dev0)
 
 Status words: **verified** = tested against the real Godot 4.6 binary; **partial** = works
 for the tested cases, with known gaps; **unsupported** = refused with an error;
@@ -6,8 +6,14 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
 
 ## Engine and platform
 
-- **Godot 4.6 only (verified).** The shipped bindings are `v4_6`. Other versions need
-  `python -m godot_sdk.generate --godot <binary>` and a new tag, and have not been tested.
+- **Godot 4.6 and 4.5 (verified on 4.6-stable and 4.5.1-stable).** The shipped bindings are
+  `v4_6` and `v4_5`; a session uses the ones that match its engine. Engine classes are built
+  from the bindings once per Python process, so one process works with one minor version
+  (`$GODOT_BIN` picks it before the first session; a session on another version raises
+  `UnsupportedEngine`). Other versions are refused; they need
+  `python -m godot_sdk.generate --godot <binary>` and a test run. The local math parity tests
+  and the labs ran on both versions; the binding verifier, ledger and coverage report are
+  for 4.6 only.
 - **Linux only (verified).** Windows and macOS have not been run. The launcher and paths are
   written portably, but that is untested.
 - **One session per project at a time (verified, B-08).** A second session is refused until
@@ -28,10 +34,26 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
   - instanced sub-scenes with added children
   - changed original children (edited in editable-children mode, or rejected)
   - surface material overrides on imported glTF instances
+  - inherited scenes (`[node ... instance=ExtResource(base)]` roots), three levels deep:
+    overrides, added nodes, base changes reaching them, a stock run
+    (`tests/test_session_state.py`)
 
-  Not tested: inherited scenes (`[gd_scene ... inherits]`), scenes with editor-only metadata
-  that does not round-trip, and scenes saved by much older Godot versions. Expect a refusal,
-  not corruption.
+  Not tested: scenes with editor-only metadata that does not round-trip, and scenes saved by
+  much older Godot versions. Expect a refusal, not corruption.
+- **Inherited scenes cannot remove or rename inherited nodes (verified engine behaviour,
+  refused).** The file format has no way to say so: Godot brings a removed node back on load,
+  and a renamed one is saved as a new node next to the original. The save is refused.
+- **Inherited scenes need a starting file (verified engine behaviour, handled).** From a
+  script, `PackedScene.pack()` writes a flat copy for every edit state, including
+  `GEN_EDIT_STATE_MAIN_INHERITED`: only a root loaded from a file whose root is an instance
+  carries the inherited state, and `Node.set_scene_inherited_state` is not exposed.
+  `new_inherited_scene` writes that one-line file in the SDK's temporary folder, loads it and
+  deletes it; Godot writes the scene file itself.
+- **What a restart would lose (verified, `project.unsaved()`).** `restart()` and
+  `play(user_args=...)` refuse with `UnsavedChanges` while scenes, saved `.tres` resources,
+  authored node trees or in-memory project settings differ from the files. Not tracked:
+  resources never saved, binary `.res`/`.scn` files, and changes game code makes during
+  `play()`. `close()` does not check (leaving the `with` block is the end of the session).
 - **MultiMesh instance data (verified engine behaviour, handled).** The SDK drives Godot
   headless, and the dummy renderer ignores `set_instance_transform()`, `set_instance_color()` and
   `set_instance_custom_data()`. Called from Python, these are redirected into the MultiMesh
@@ -105,12 +127,58 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
   itself is immediate; only the call is deferred, and objects created in the same uncommitted
   batch have no script methods yet.
 
+## Animation and tiles
+
+- **Verified (animation lab, `tests/test_lab_animation.py`):** Animation resources built from
+  Python with value tracks (linear, cubic, discrete), bezier, position/rotation/scale 3D tracks
+  on Skeleton3D bones and method tracks; AnimationLibrary and AnimationPlayer (autoplay,
+  linear and ping-pong loops, `animation_finished`); BoneAttachment3D; AnimationTree with a
+  BlendSpace1D, a Blend2 blend tree, a state machine (auto start, `travel()`) and root motion;
+  Tween sequences on the physics tick. Saved, loaded back, played, and run in stock Godot.
+- **Not tested:** imported animations and retargeting (BoneMap, SkeletonProfile: they happen
+  at import, which belongs to an asset-pipeline lab), BlendSpace2D, OneShot/Transition/TimeScale
+  nodes, IK and SkeletonModifier3D, audio and animation-in-animation tracks, AnimatedSprite and
+  SpriteFrames, 2D skeletons, and `tween_callback`/`tween_method` (they need a Callable to a
+  script method, which the SDK can send but the lab does not use).
+- **Playing an animation while authoring changes the saved scene (verified engine behaviour).**
+  An AnimationPlayer outside a tree applies its tracks on `play()` + `seek(t, true)`, and
+  `stop()` does not put the values back, so the animated values are saved with the scene. The
+  editor avoids this with a RESET animation and `reset_on_save`; outside the editor nothing
+  does. Check animations in `project.play()`, or set the properties back before saving.
+- **The first tick after `play()` does not advance (verified engine behaviour).** It applies
+  time 0, so after n ticks an animation is at n − 1 ticks.
+- **Headless idle frames run at real-time delta (verified).** `game.advance(n)` without
+  `physics=True` moves an animation on by however long the frames took. For repeatable
+  play-tests, set `callback_mode_process` to `ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS` (and
+  `Tween.set_process_mode(TWEEN_PROCESS_PHYSICS)`) and advance physics ticks. A playing
+  animation also moves on between two calls from Python: pause it before `seek()` and read.
+- **Verified (tile world lab, `tests/test_lab_tiles.py`):** TileSet with an imported atlas,
+  physics, navigation and custom-data layers, a match-sides terrain set and a scene-collection
+  source, saved as `.tres`; TileMapLayer `set_cell`/`erase_cell`, coordinates,
+  `set_cells_terrain_connect` and `set_cells_terrain_path`; tile collision, tile navigation and
+  scene tiles in a running game; GridMap with a saved MeshLibrary (items, orientations,
+  coordinates, collision). Run in stock Godot.
+- **Not tested:** the corner terrain modes, isometric and hexagonal tile shapes, animated
+  tiles, flipped/transposed alternative tiles, occlusion layers, y-sorting, the deprecated
+  TileMap node, GridMap navigation, and editing a TileSet the editor made.
+
 ## Python data
 
 - **numpy is optional.** Packed arrays accept numpy arrays when numpy is installed;
   `godot_sdk.geometry` requires it.
 - **32-bit data.** `PackedFloat32Array`, vector and colour arrays are rounded to float32 when
   sent, which is the precision Godot stores them at. Double-precision Godot builds are untested.
+- **Local value math is double precision.** `Vector3`, `Basis` and the other value types compute
+  in Python floats; Godot computes in float32. Results agree within about 2e-5 of their size
+  (tests/test_math_parity.py), not bit for bit, and a value near a threshold (`is_normalized`,
+  `is_equal_approx`, `has_point` on an edge) can come out differently. Send the value to the
+  engine (`session.vcall(value, "method", ...)`) when the exact engine answer matters.
+- **Value math refuses where Godot returns special values.** A float vector divided by zero
+  raises ZeroDivisionError locally (Godot returns inf/nan), and int vector components that
+  overflow 32 bits raise UnsupportedValue (Godot wraps).
+- **Only part of each value type is local.** Methods Godot has but Python lacks (for example
+  `Vector3.slerp`, `Basis.get_rotation_quaternion`, `Rect2.intersection`) raise AttributeError;
+  evaluate them in the engine with `session.vcall`.
 - **Large arrays cost Python objects.** 200,000 Vector3 values take about 0.4 s to build from
   numpy and 0.3 s to send; a 257 x 257 terrain is a 6 MB text scene (save meshes as `.res`
   for compact binary files).
@@ -118,14 +186,23 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
 ## Generated bindings
 
 - **Partial verification.** All 944 runtime classes are name-checked against ClassDB, and
-  791 of 807 instantiable classes are created with every property read. Measured by the usage
-  ledger, the test suite invokes 127 of the 14,462 generated methods from Python (0.9%) and sets
-  322 of 3,973 writable properties; the rest are name-verified only. Invoked is not the same as
-  behaviour-checked. See
-  BINDING_COVERAGE.md for the 16 classes that fail and why; all of these are expected by the engine.
+  792 of 807 instantiable classes are created with every property read. On those objects the
+  verifier writes each read-write property and reads it back: 3,647 of 3,973 match on every
+  class (setter and getter agree on a fresh object; what the property does is not checked),
+  70 are adjusted or ignored by the engine, 51 need other state first and log an error, and
+  205 are not written (untyped Array/Dictionary, RIDs, node references, or on no creatable
+  class). Measured by the usage ledger, the test suite invokes 261 of the 14,462 generated
+  methods from Python (1.8%) and sets 347 of 3,973 writable properties. Methods are
+  name-verified only unless a test calls them. See BINDING_COVERAGE.md for the 15 classes
+  that fail and why; all of these are expected by the engine.
+- **Property types from the accessors.** 16 properties have a wrong type in Godot 4.6's
+  extension_api.json (`XRPose.transform` is declared String, for example). The bindings use the
+  setter's or getter's type instead; the list is in BINDING_COVERAGE.md.
+- **JavaObject / JavaClass outside Android** return null from `get_property_list()`; the bridge
+  refuses `props` on them with that reason.
 - **3 methods are unsupported** because they take native pointers.
 - **Typing:** the `.pyi` stubs type-check cleanly with mypy, and a deliberately wrong user
-  script gets the expected errors. The package internals have 48 loose-typing mypy
+  script gets the expected errors. The package internals have 38 loose-typing mypy
   errors (down from about 190), mostly in the dynamically built proxy classes and the bindings
   verifier. They do not affect users.
 - **Bound value views are unhashable.** Use `.copy()` to get a hashable value. Outside

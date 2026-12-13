@@ -23,10 +23,25 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_metadata_header_and_counts():
     m = bindings.metadata()
-    assert m["version"][:2] == [4, 6] and m["precision"] == "single"
+    assert f"v{m['version'][0]}_{m['version'][1]}" == bindings.active() and m["precision"] == "single"
     runtime = [n for n, c in m["classes"].items() if c["api"] != "editor"]
-    assert len(runtime) > 900
+    assert len(runtime) > {"v4_5": 890, "v4_6": 900}[bindings.active()]   # 4.5.1 has 893
     assert "EditorInterface" in m["classes"] and m["classes"]["EditorInterface"]["api"] == "editor"
+
+
+def test_variant_type_and_operator_constants():
+    """GDScript's global TYPE_* and OP_* (Variant.Type / Variant.Operator, from Godot's own
+    dump) are module constants, as other global enum members are. The tile lab stores
+    TYPE_STRING in a TileSet and checks Godot reads it back as a String layer."""
+    m = bindings.metadata()
+    dotted = {n: dict(v) for n, _, v in m["global_enums"] if "." in n}
+    assert set(dotted) == {"Variant.Type", "Variant.Operator"}
+    for values in dotted.values():
+        for k, v in values.items():
+            assert getattr(gd, k) == v, k
+    assert (gd.TYPE_NIL, gd.TYPE_STRING, gd.TYPE_MAX, gd.OP_ADD) == (0, 4, 39, 6)
+    with pytest.raises(AttributeError):
+        gd.TYPE_STRNG
 
 
 def test_import_is_lazy_and_fast():
@@ -119,6 +134,7 @@ def test_bg04_stubs_type_check(tmp_path):
             cam = scene.root.find("Cam", gd.Camera3D)
             fov: float = cam.fov
             mode: gd.Node.ProcessMode = box.process_mode
+            kind: int = gd.TYPE_STRING
             scene.save()
     '''))
     bad = tmp_path / "bad.py"

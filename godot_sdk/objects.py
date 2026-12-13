@@ -459,7 +459,7 @@ def _make_bound(base: type) -> type:
         f.__name__ = dn
         return f
 
-    for dn in ("__add__", "__radd__", "__sub__", "__rsub__", "__mul__", "__rmul__", "__truediv__",
+    for dn in ("__add__", "__radd__", "__sub__", "__rsub__", "__mul__", "__rmul__", "__truediv__", "__mod__",
                "__neg__", "__pos__", "__abs__", "__iter__", "__len__", "__getitem__", "__eq__",
                "__ne__", "__reduce__", "__bool__"):
         if hasattr(base, dn) or dn == "__bool__":
@@ -623,16 +623,18 @@ def _enum_by_name(name: str) -> type | None:
 def _global_enums() -> dict[str, type]:
     if "__global__" not in _ENUMS:
         for n, bitfield, values in bindings.metadata()["global_enums"]:
-            if "." in n:
-                continue
+            # Variant.Type and Variant.Operator are kept under their dotted names: their members
+            # (TYPE_STRING, OP_ADD) are global constants in GDScript, but there is no Variant class.
             _ENUMS[n] = (enum.IntFlag if bitfield else enum.IntEnum)(n, [(k, v) for k, v in values])
         _ENUMS["__global__"] = type
     return {k: v for k, v in _ENUMS.items() if "." not in k and k != "__global__"}
 
 
 def global_constant(name: str) -> Any:
-    for e in _global_enums().values():
-        if name in e.__members__:
+    _global_enums()
+    for k, e in _ENUMS.items():
+        if (k in ("Variant.Type", "Variant.Operator") or "." not in k) and k != "__global__" \
+                and issubclass(e, enum.Enum) and name in e.__members__:
             return e[name]
     for k, v in bindings.metadata()["global_constants"]:
         if k == name:

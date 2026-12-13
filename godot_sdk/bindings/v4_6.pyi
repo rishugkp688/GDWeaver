@@ -963,6 +963,74 @@ METHOD_FLAG_OBJECT_CORE: MethodFlags
 METHOD_FLAG_VIRTUAL_REQUIRED: MethodFlags
 METHOD_FLAGS_DEFAULT: MethodFlags
 
+TYPE_NIL: int
+TYPE_BOOL: int
+TYPE_INT: int
+TYPE_FLOAT: int
+TYPE_STRING: int
+TYPE_VECTOR2: int
+TYPE_VECTOR2I: int
+TYPE_RECT2: int
+TYPE_RECT2I: int
+TYPE_VECTOR3: int
+TYPE_VECTOR3I: int
+TYPE_TRANSFORM2D: int
+TYPE_VECTOR4: int
+TYPE_VECTOR4I: int
+TYPE_PLANE: int
+TYPE_QUATERNION: int
+TYPE_AABB: int
+TYPE_BASIS: int
+TYPE_TRANSFORM3D: int
+TYPE_PROJECTION: int
+TYPE_COLOR: int
+TYPE_STRING_NAME: int
+TYPE_NODE_PATH: int
+TYPE_RID: int
+TYPE_OBJECT: int
+TYPE_CALLABLE: int
+TYPE_SIGNAL: int
+TYPE_DICTIONARY: int
+TYPE_ARRAY: int
+TYPE_PACKED_BYTE_ARRAY: int
+TYPE_PACKED_INT32_ARRAY: int
+TYPE_PACKED_INT64_ARRAY: int
+TYPE_PACKED_FLOAT32_ARRAY: int
+TYPE_PACKED_FLOAT64_ARRAY: int
+TYPE_PACKED_STRING_ARRAY: int
+TYPE_PACKED_VECTOR2_ARRAY: int
+TYPE_PACKED_VECTOR3_ARRAY: int
+TYPE_PACKED_COLOR_ARRAY: int
+TYPE_PACKED_VECTOR4_ARRAY: int
+TYPE_MAX: int
+
+OP_EQUAL: int
+OP_NOT_EQUAL: int
+OP_LESS: int
+OP_LESS_EQUAL: int
+OP_GREATER: int
+OP_GREATER_EQUAL: int
+OP_ADD: int
+OP_SUBTRACT: int
+OP_MULTIPLY: int
+OP_DIVIDE: int
+OP_NEGATE: int
+OP_POSITIVE: int
+OP_MODULE: int
+OP_POWER: int
+OP_SHIFT_LEFT: int
+OP_SHIFT_RIGHT: int
+OP_BIT_AND: int
+OP_BIT_OR: int
+OP_BIT_XOR: int
+OP_BIT_NEGATE: int
+OP_AND: int
+OP_OR: int
+OP_XOR: int
+OP_NOT: int
+OP_IN: int
+OP_MAX: int
+
 class Object(_ObjectBase):
     class ConnectFlags(IntEnum):
         CONNECT_DEFERRED = 1
@@ -4846,9 +4914,9 @@ class AudioEffectPitchShift(AudioEffect):
     FFT_SIZE_2048: AudioEffectPitchShift.FFTSize
     FFT_SIZE_4096: AudioEffectPitchShift.FFTSize
     FFT_SIZE_MAX: AudioEffectPitchShift.FFTSize
-    def __init__(self, *, resource_local_to_scene: bool = ..., resource_path: str = ..., resource_name: str = ..., resource_scene_unique_id: str = ..., pitch_scale: float = ..., oversampling: float = ..., fft_size: AudioEffectPitchShift.FFTSize | int = ...) -> None: ...
+    def __init__(self, *, resource_local_to_scene: bool = ..., resource_path: str = ..., resource_name: str = ..., resource_scene_unique_id: str = ..., pitch_scale: float = ..., oversampling: int = ..., fft_size: AudioEffectPitchShift.FFTSize | int = ...) -> None: ...
     pitch_scale: float
-    oversampling: float
+    oversampling: int
     fft_size: AudioEffectPitchShift.FFTSize
     def set_pitch_scale(self, rate: float) -> None: ...
     def get_pitch_scale(self) -> float: ...
@@ -18024,9 +18092,9 @@ class OpenXRActionBindingModifier(OpenXRBindingModifier):
     def __init__(self, *, resource_local_to_scene: bool = ..., resource_path: str = ..., resource_name: str = ..., resource_scene_unique_id: str = ...) -> None: ...
 
 class OpenXRActionMap(Resource):
-    def __init__(self, *, resource_local_to_scene: bool = ..., resource_path: str = ..., resource_name: str = ..., resource_scene_unique_id: str = ..., action_sets: OpenXRActionSet | None = ..., interaction_profiles: OpenXRInteractionProfile | None = ...) -> None: ...
-    action_sets: OpenXRActionSet | None
-    interaction_profiles: OpenXRInteractionProfile | None
+    def __init__(self, *, resource_local_to_scene: bool = ..., resource_path: str = ..., resource_name: str = ..., resource_scene_unique_id: str = ..., action_sets: list[Any] = ..., interaction_profiles: list[Any] = ...) -> None: ...
+    action_sets: list[Any]
+    interaction_profiles: list[Any]
     def set_action_sets(self, action_sets: list[Any]) -> None: ...
     def get_action_sets(self) -> list[Any]: ...
     def get_action_set_count(self) -> int: ...
@@ -18044,10 +18112,10 @@ class OpenXRActionMap(Resource):
     def create_default_action_sets(self) -> None: ...
 
 class OpenXRActionSet(Resource):
-    def __init__(self, *, resource_local_to_scene: bool = ..., resource_path: str = ..., resource_name: str = ..., resource_scene_unique_id: str = ..., localized_name: str = ..., priority: int = ..., actions: OpenXRAction | None = ...) -> None: ...
+    def __init__(self, *, resource_local_to_scene: bool = ..., resource_path: str = ..., resource_name: str = ..., resource_scene_unique_id: str = ..., localized_name: str = ..., priority: int = ..., actions: list[Any] = ...) -> None: ...
     localized_name: str
     priority: int
-    actions: OpenXRAction | None
+    actions: list[Any]
     def set_localized_name(self, localized_name: str) -> None: ...
     def get_localized_name(self) -> str: ...
     def set_priority(self, priority: int) -> None: ...
@@ -18424,10 +18492,10 @@ class OpenXRHapticVibration(OpenXRHapticBase):
     def get_amplitude(self) -> float: ...
 
 class OpenXRIPBinding(Resource):
-    def __init__(self, *, resource_local_to_scene: bool = ..., resource_path: str = ..., resource_name: str = ..., resource_scene_unique_id: str = ..., action: OpenXRAction | None = ..., binding_path: str = ..., binding_modifiers: OpenXRActionBindingModifier | None = ..., paths: PackedStringArray | list[Any] = ...) -> None: ...
+    def __init__(self, *, resource_local_to_scene: bool = ..., resource_path: str = ..., resource_name: str = ..., resource_scene_unique_id: str = ..., action: OpenXRAction | None = ..., binding_path: str = ..., binding_modifiers: list[Any] = ..., paths: PackedStringArray | list[Any] = ...) -> None: ...
     action: OpenXRAction | None
     binding_path: str
-    binding_modifiers: OpenXRActionBindingModifier | None
+    binding_modifiers: list[Any]
     paths: PackedStringArray
     def set_action(self, action: OpenXRAction | None) -> None: ...
     def get_action(self) -> OpenXRAction | None: ...
@@ -18445,10 +18513,10 @@ class OpenXRIPBinding(Resource):
     def remove_path(self, path: str) -> None: ...
 
 class OpenXRInteractionProfile(Resource):
-    def __init__(self, *, resource_local_to_scene: bool = ..., resource_path: str = ..., resource_name: str = ..., resource_scene_unique_id: str = ..., interaction_profile_path: str = ..., bindings: OpenXRIPBinding | None = ..., binding_modifiers: OpenXRIPBindingModifier | None = ...) -> None: ...
+    def __init__(self, *, resource_local_to_scene: bool = ..., resource_path: str = ..., resource_name: str = ..., resource_scene_unique_id: str = ..., interaction_profile_path: str = ..., bindings: list[Any] = ..., binding_modifiers: list[Any] = ...) -> None: ...
     interaction_profile_path: str
-    bindings: OpenXRIPBinding | None
-    binding_modifiers: OpenXRIPBindingModifier | None
+    bindings: list[Any]
+    binding_modifiers: list[Any]
     def set_interaction_profile_path(self, interaction_profile_path: str) -> None: ...
     def get_interaction_profile_path(self) -> str: ...
     def get_binding_count(self) -> int: ...
@@ -18656,8 +18724,8 @@ class OpenXRInterface(XRInterface):
     def set_gpu_level(self, level: OpenXRInterface.PerfSettingsLevel | int) -> None: ...
 
 class OpenXRMarkerTracker(OpenXRSpatialEntityTracker):
-    def __init__(self, *, type: XRServer.TrackerType | int = ..., name: str = ..., description: str = ..., profile: str = ..., hand: XRPositionalTracker.TrackerHand | int = ..., entity: RID = ..., spatial_tracking_state: OpenXRSpatialEntityTracker.EntityTrackingState | int = ..., bounds_size: int = ..., marker_type: OpenXRSpatialComponentMarkerList.MarkerType | int = ..., marker_id: int = ...) -> None: ...
-    bounds_size: int
+    def __init__(self, *, type: XRServer.TrackerType | int = ..., name: str = ..., description: str = ..., profile: str = ..., hand: XRPositionalTracker.TrackerHand | int = ..., entity: RID = ..., spatial_tracking_state: OpenXRSpatialEntityTracker.EntityTrackingState | int = ..., bounds_size: Vector2 | tuple[float, float] = ..., marker_type: OpenXRSpatialComponentMarkerList.MarkerType | int = ..., marker_id: int = ...) -> None: ...
+    bounds_size: Vector2
     marker_type: OpenXRSpatialComponentMarkerList.MarkerType
     marker_id: int
     def set_bounds_size(self, bounds_size: Vector2 | tuple[float, float]) -> None: ...
@@ -18670,8 +18738,8 @@ class OpenXRMarkerTracker(OpenXRSpatialEntityTracker):
     def get_marker_data(self) -> Any: ...
 
 class OpenXRPlaneTracker(OpenXRSpatialEntityTracker):
-    def __init__(self, *, type: XRServer.TrackerType | int = ..., name: str = ..., description: str = ..., profile: str = ..., hand: XRPositionalTracker.TrackerHand | int = ..., entity: RID = ..., spatial_tracking_state: OpenXRSpatialEntityTracker.EntityTrackingState | int = ..., bounds_size: int = ..., plane_alignment: OpenXRSpatialComponentPlaneAlignmentList.PlaneAlignment | int = ..., plane_label: str = ...) -> None: ...
-    bounds_size: int
+    def __init__(self, *, type: XRServer.TrackerType | int = ..., name: str = ..., description: str = ..., profile: str = ..., hand: XRPositionalTracker.TrackerHand | int = ..., entity: RID = ..., spatial_tracking_state: OpenXRSpatialEntityTracker.EntityTrackingState | int = ..., bounds_size: Vector2 | tuple[float, float] = ..., plane_alignment: OpenXRSpatialComponentPlaneAlignmentList.PlaneAlignment | int = ..., plane_label: str = ...) -> None: ...
+    bounds_size: Vector2
     plane_alignment: OpenXRSpatialComponentPlaneAlignmentList.PlaneAlignment
     plane_label: str
     mesh_changed: BoundSignal
@@ -22365,7 +22433,7 @@ class RenderSceneBuffers(RefCounted):
     def configure(self, config: RenderSceneBuffersConfiguration | None) -> None: ...
 
 class RenderSceneBuffersConfiguration(RefCounted):
-    def __init__(self, *, render_target: RID = ..., internal_size: Vector2i | tuple[int, int] = ..., target_size: Vector2i | tuple[int, int] = ..., view_count: int = ..., scaling_3d_mode: RenderingServer.ViewportScaling3DMode | int = ..., msaa_3d: RenderingServer.ViewportMSAA | int = ..., screen_space_aa: RenderingServer.ViewportScreenSpaceAA | int = ..., fsr_sharpness: bool = ..., texture_mipmap_bias: bool = ..., anisotropic_filtering_level: RenderingServer.ViewportAnisotropicFiltering | int = ...) -> None: ...
+    def __init__(self, *, render_target: RID = ..., internal_size: Vector2i | tuple[int, int] = ..., target_size: Vector2i | tuple[int, int] = ..., view_count: int = ..., scaling_3d_mode: RenderingServer.ViewportScaling3DMode | int = ..., msaa_3d: RenderingServer.ViewportMSAA | int = ..., screen_space_aa: RenderingServer.ViewportScreenSpaceAA | int = ..., fsr_sharpness: float = ..., texture_mipmap_bias: float = ..., anisotropic_filtering_level: RenderingServer.ViewportAnisotropicFiltering | int = ...) -> None: ...
     render_target: RID
     internal_size: Vector2i
     target_size: Vector2i
@@ -22373,8 +22441,8 @@ class RenderSceneBuffersConfiguration(RefCounted):
     scaling_3d_mode: RenderingServer.ViewportScaling3DMode
     msaa_3d: RenderingServer.ViewportMSAA
     screen_space_aa: RenderingServer.ViewportScreenSpaceAA
-    fsr_sharpness: bool
-    texture_mipmap_bias: bool
+    fsr_sharpness: float
+    texture_mipmap_bias: float
     anisotropic_filtering_level: RenderingServer.ViewportAnisotropicFiltering
     def get_render_target(self) -> RID: ...
     def set_render_target(self, render_target: RID) -> None: ...
@@ -32047,13 +32115,13 @@ class WebSocketPeer(PacketPeer):
     STATE_OPEN: WebSocketPeer.State
     STATE_CLOSING: WebSocketPeer.State
     STATE_CLOSED: WebSocketPeer.State
-    def __init__(self, *, encode_buffer_max_size: int = ..., supported_protocols: PackedStringArray | list[Any] = ..., handshake_headers: PackedStringArray | list[Any] = ..., inbound_buffer_size: int = ..., outbound_buffer_size: int = ..., max_queued_packets: int = ..., heartbeat_interval: int = ...) -> None: ...
+    def __init__(self, *, encode_buffer_max_size: int = ..., supported_protocols: PackedStringArray | list[Any] = ..., handshake_headers: PackedStringArray | list[Any] = ..., inbound_buffer_size: int = ..., outbound_buffer_size: int = ..., max_queued_packets: int = ..., heartbeat_interval: float = ...) -> None: ...
     supported_protocols: PackedStringArray
     handshake_headers: PackedStringArray
     inbound_buffer_size: int
     outbound_buffer_size: int
     max_queued_packets: int
-    heartbeat_interval: int
+    heartbeat_interval: float
     def connect_to_url(self, url: str, tls_client_options: TLSOptions | None = ...) -> Error: ...
     def accept_stream(self, stream: StreamPeer | None) -> Error: ...
     def send(self, message: bytes, write_mode: WebSocketPeer.WriteMode | int = ...) -> Error: ...
@@ -32961,12 +33029,12 @@ class XRPose(RefCounted):
     XR_TRACKING_CONFIDENCE_NONE: XRPose.TrackingConfidence
     XR_TRACKING_CONFIDENCE_LOW: XRPose.TrackingConfidence
     XR_TRACKING_CONFIDENCE_HIGH: XRPose.TrackingConfidence
-    def __init__(self, *, has_tracking_data: bool = ..., name: str = ..., transform: str = ..., linear_velocity: str = ..., angular_velocity: str = ..., tracking_confidence: XRPose.TrackingConfidence | int = ...) -> None: ...
+    def __init__(self, *, has_tracking_data: bool = ..., name: str = ..., transform: Transform3D = ..., linear_velocity: Vector3 | tuple[float, float, float] = ..., angular_velocity: Vector3 | tuple[float, float, float] = ..., tracking_confidence: XRPose.TrackingConfidence | int = ...) -> None: ...
     has_tracking_data: bool
     name: str
-    transform: str
-    linear_velocity: str
-    angular_velocity: str
+    transform: Transform3D
+    linear_velocity: Vector3
+    angular_velocity: Vector3
     tracking_confidence: XRPose.TrackingConfidence
     def set_has_tracking_data(self, has_tracking_data: bool) -> None: ...
     def get_has_tracking_data(self) -> bool: ...
@@ -33011,9 +33079,9 @@ class XRServer(Object):
     RESET_FULL_ROTATION: XRServer.RotationMode
     RESET_BUT_KEEP_TILT: XRServer.RotationMode
     DONT_RESET_ROTATION: XRServer.RotationMode
-    def __init__(self, *, world_scale: float = ..., world_origin: Vector3 | tuple[float, float, float] = ..., camera_locked_to_origin: bool = ..., primary_interface: Object | None = ...) -> None: ...
+    def __init__(self, *, world_scale: float = ..., world_origin: Transform3D = ..., camera_locked_to_origin: bool = ..., primary_interface: Object | None = ...) -> None: ...
     world_scale: float
-    world_origin: Vector3
+    world_origin: Transform3D
     camera_locked_to_origin: bool
     primary_interface: Object | None
     reference_frame_changed: BoundSignal

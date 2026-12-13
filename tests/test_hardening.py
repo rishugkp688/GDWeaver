@@ -400,7 +400,8 @@ def test_b07_binary_validation(tmp_path, hp):
 
 def test_b07_failed_start_reports_and_cleans_up(tmp_path, hp):
     stub = tmp_path / "dies"
-    stub.write_text("#!/bin/sh\nif [ \"$1\" = --version ]; then echo 4.6.stable.official.x; exit 0; fi\n"
+    real = engine.engine_version(GODOT)[1]                      # the version this process uses
+    stub.write_text(f"#!/bin/sh\nif [ \"$1\" = --version ]; then echo {real}; exit 0; fi\n"
                     "echo BRIDGE_PARSE_FAILED; exit 7\n")
     stub.chmod(0o755)
     runs_before = set((engine.cache_dir() / "run").glob(f"{os.getpid()}-*"))

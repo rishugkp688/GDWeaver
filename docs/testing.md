@@ -50,6 +50,10 @@ assert r.ok, r.output             # ok = exit code 0 and no ERROR / SCRIPT ERROR
 assert "VICTORY" in r.output      # anything the game prints
 ```
 
+Headless frames are not paced: 300 frames can take a fraction of a second of game time. For
+anything timed (animations, timers, idle-frame movement), pass
+`extra_args=["--fixed-fps", "60"]`, which makes each frame 1/60 s.
+
 `gd.run_project(path, ...)` does the same without an open session. `gdweaver run` is the
 command-line form, and its exit code is 1 on any engine error.
 
@@ -98,6 +102,31 @@ GODOT_SDK_LEDGER=/tmp/ledger GODOT_BIN=... .venv/bin/python -m pytest -q
 Start from an empty folder: every file in it is merged. "Invoked" means Godot accepted the
 call; it does not mean the result was checked. GDScript running inside a game is not seen.
 The same variable works for your own project's tests if you want to know what they touch.
+
+### Checking the local value math against the engine
+
+`tests/test_math_parity.py` runs every public method, operator, constructor and constant of
+the Python value types (`Vector3`, `Basis`, `Color`, ...) locally and in Godot on the same
+inputs, about 3,000 results in one batch (under 2 seconds). It also fails when a value type
+gains a member with no parity case, or offers one Godot's type lacks. When you add a method to
+`godot_sdk/variant.py`, add a template for it to `TEMPLATES` in that file.
+
+### Feature labs
+
+`tests/test_lab_animation.py` and `tests/test_lab_tiles.py` each build one small scene that
+uses a subsystem broadly (tracks of every kind, blend trees and root motion; tile layers,
+terrains, scene tiles and GridMap), then check what the engine does with it: where things
+moved, which tile the terrain solver chose, whether a body landed, where a path went. Each lab
+loads its files back and ends with a stock run. KNOWN_LIMITATIONS.md lists what each lab does
+not cover yet. A new lab follows the same pattern: a test that only shows a call returned
+without an error does not count.
+
+### Checking the bindings against the engine
+
+`python -m godot_sdk.verify` (about 15 seconds) checks every generated class name and member name
+against ClassDB, creates every instantiable class, reads each property, and writes each read-write
+property and reads it back (see "Property write round trip" in BINDING_COVERAGE.md). Results
+are saved in `bindings/v4_6.verified.json`. Run it after changing the generator or the bridge.
 
 ## CI
 

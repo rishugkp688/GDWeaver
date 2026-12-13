@@ -8325,6 +8325,24 @@
   "version_status": "stable"
  },
  "property_method_clash": [],
+ "property_type_fixed": [
+  "OpenXRMarkerTracker.bounds_size: int -> Vector2",
+  "OpenXRPlaneTracker.bounds_size: int -> Vector2",
+  "OpenXRIPBinding.binding_modifiers: OpenXRActionBindingModifier -> Array",
+  "OpenXRInteractionProfile.bindings: OpenXRIPBinding -> Array",
+  "OpenXRInteractionProfile.binding_modifiers: OpenXRIPBindingModifier -> Array",
+  "OpenXRActionMap.action_sets: OpenXRActionSet -> Array",
+  "OpenXRActionMap.interaction_profiles: OpenXRInteractionProfile -> Array",
+  "OpenXRActionSet.actions: OpenXRAction -> Array",
+  "XRServer.world_origin: Vector3 -> Transform3D",
+  "XRPose.transform: String -> Transform3D",
+  "XRPose.linear_velocity: String -> Vector3",
+  "XRPose.angular_velocity: String -> Vector3",
+  "RenderSceneBuffersConfiguration.fsr_sharpness: bool -> float",
+  "RenderSceneBuffersConfiguration.texture_mipmap_bias: bool -> float",
+  "AudioEffectPitchShift.oversampling: float -> int",
+  "WebSocketPeer.heartbeat_interval: int -> float"
+ ],
  "renamed": [
   "PropertyTweener.from -> from_",
   "Tween.is_valid -> is_valid_",

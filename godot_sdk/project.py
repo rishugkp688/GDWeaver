@@ -18,12 +18,13 @@ import os
 import re
 import shutil
 import time
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterator
 
 from . import engine, objects, variant
-from .errors import (FileConflict, GodotSDKError, NodeNotFound, SceneError, SceneNotSafeToEdit,
-                     ScriptError, SettingsError)
+from .errors import (EngineError, FileConflict, GodotSDKError, NodeNotFound, SceneError, SceneNotSafeToEdit,
+                     ScriptError, ScriptInUse, SettingsError, UnsavedChanges)
 from .objects import GodotObject, ProxyBatch, ProxySession, get_class, helper
 from .runtime import launch
 
@@ -48,9 +49,14 @@ def _q(s: str) -> str:
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def create_project(path: str | os.PathLike, name: str | None = None, minor: str = "4.6") -> Path:
-    """Create a new, empty Godot project folder (refuses a non-empty folder)."""
+def create_project(path: str | os.PathLike, name: str | None = None, minor: str | None = None,
+                   *, godot: str | None = None) -> Path:
+    """Create a new, empty Godot project folder (refuses a non-empty folder). minor is the
+    Godot version in config/features ("4.6"); by default that of `godot` (or $GODOT_BIN),
+    which Godot would otherwise rewrite on its first save."""
     p = Path(path).resolve()
+    if minor is None:
+        minor = _engine_minor(godot)
     if (p / "project.godot").exists():
         raise FileConflict(f"{p} already contains a Godot project")
     if p.exists() and any(p.iterdir()):
@@ -72,8 +78,17 @@ def open_project(path: str | os.PathLike, *, create: bool = False, name: str | N
     if not (p / "project.godot").exists():
         if not create:
             raise FileNotFoundError(f"no project.godot in {p}; pass create=True to make a new project")
-        create_project(p, name)
+        create_project(p, name, godot=godot)
     return Project(p, godot=godot, import_assets=import_assets, timeout=timeout, user_args=user_args)
+
+
+def _engine_minor(godot: str | None) -> str:
+    from . import bindings
+    try:
+        v, _ = engine.engine_version(engine.find_godot(godot))
+        return f"{v[0]}.{v[1]}"
+    except GodotSDKError:
+        return bindings.active()[1:].replace("_", ".")   # no binary: the bindings in use
 
 
 class Project:
@@ -87,6 +102,8 @@ class Project:
         self._s: ProxySession | None = None
         self._token: Any = None
         self._singletons: dict[str, GodotObject] = {}
+        self._scenes: list[Scene] = []                      # editable scenes of this session
+        self._saved_res: dict[str, GodotObject] = {}        # path -> resource that owns the file
         self.scripts = Scripts(self)
         self.settings = Settings(self)
 
@@ -102,6 +119,8 @@ class Project:
         if self._s is not None and not self._s.closed:
             raise GodotSDKError("this project is already open")
         self._singletons.clear()
+        self._scenes.clear()
+        self._saved_res.clear()
         self._s = launch(self.path, godot=self._godot, timeout=self._timeout,
                          import_assets=self._import, session_class=ProxySession,
                          user_args=self.user_args)  # type: ignore[assignment]
@@ -120,20 +139,92 @@ class Project:
         code = self._s.close()
         return code
 
-    def restart(self, *, user_args: tuple[str, ...] | list[str] | None = None) -> "Project":
+    def restart(self, *, user_args: tuple[str, ...] | list[str] | None = None,
+                discard_unsaved: bool = False) -> "Project":
         """Close and reopen the engine (runs the import step if needed). Needed after
         changing autoloads or adding class_name scripts, which Godot reads at startup.
         Proxies from before the restart belong to the closed session. user_args replaces
-        the command-line user arguments (None keeps the current ones)."""
+        the command-line user arguments (None keeps the current ones).
+
+        Work that exists only in the engine would be lost, so the restart is refused with
+        UnsavedChanges when project.unsaved() finds any (a scene never saved or changed since
+        its save, a saved .tres changed since, an authored node tree outside any scene, a
+        project setting not in project.godot). discard_unsaved=True restarts anyway."""
         if self.scripts._deferred is not None:
             raise GodotSDKError("cannot restart inside `with project.scripts.deferred():` "
                                 "(its stand-ins live in this session); restart before or after the block")
+        if not discard_unsaved:
+            report = self.unsaved()
+            if report:
+                raise UnsavedChanges("project.restart()", report)
         if user_args is not None:
             self.user_args = _user_args(user_args)
         self.close()
         self._s = None
         self._singletons.clear()
         return self.start()
+
+    def unsaved(self) -> "Unsaved":
+        """What exists only in the running engine and a restart or close would lose. Each
+        check compares with the file on disk, so a change undone counts as saved:
+
+        - scenes (new_scene, new_inherited_scene, open_scene) never saved, or that re-save
+          differently from their file (UIDs, resource ids and unique node ids ignored);
+        - resources saved with project.save() as .tres whose re-save now differs;
+        - authored node trees (gd.Node3D() ...) with no parent, in no scene, never saved;
+        - project settings in memory that project.godot does not have (set through
+          project.ProjectSettings directly; project.settings saves every change).
+
+        Not covered: resources never saved, binary .res/.scn files, and changes made by game
+        code during play()."""
+        s = self.session
+        out = Unsaved()
+        tracked = set()
+        for sc in list(self._scenes):
+            if not sc.root.is_valid():
+                self._scenes.remove(sc)
+                continue
+            tracked.add(sc.root._id)
+            if sc.read_only:
+                continue
+            if not sc._opened:
+                out.scenes.append(f"{sc.path}: never saved")
+                continue
+            diff = sc._changes()
+            if diff:
+                out.scenes.append(f"{sc.path}: {len(diff)} line(s) differ from the file, e.g. {diff[0]!r}")
+        o = s._one("orphans")
+        out.roots = [str(n) for i, n in zip(o.get("unsaved_root_ids", []), o.get("unsaved_root_names", []))
+                     if int(i) not in tracked]
+        for path, res in list(self._saved_res.items()):
+            if not res.is_valid() or res._path != path:
+                del self._saved_res[path]
+                continue
+            if not path.endswith(".tres"):
+                continue
+            f = self.abspath(path)
+            if not f.exists():
+                out.resources.append(f"{path}: the file was deleted")
+                continue
+            tmp = _run_dir(s) / f"unsaved_{len(out.resources)}_{int(time.time() * 1000)}.tres"
+            try:
+                b = s.batch()
+                b._add({"op": "save", "target": b._enc(res), "path": str(tmp), "allow_outside": True})
+                b.commit()
+                diff = scene_text_diff(f.read_text(), tmp.read_text())
+            finally:
+                tmp.unlink(missing_ok=True)
+            if diff:
+                out.resources.append(f"{path}: {len(diff)} line(s) differ from the file, e.g. {diff[0]!r}")
+        cfg = self.path / "project.godot"
+        tmp = _run_dir(s) / f"unsaved_{int(time.time() * 1000)}.godot"
+        try:
+            err = s.call(self.ProjectSettings, "save_custom", str(tmp))
+            if err == 0:
+                out.settings = _unexpected_settings_changes(cfg.read_text(), tmp.read_text(), [])
+        finally:
+            tmp.unlink(missing_ok=True)
+        return out
 
     @property
     def session(self) -> ProxySession:
@@ -197,27 +288,82 @@ class Project:
         return bool(self.session.call(self.ResourceLoader, "exists", path))
 
     def save(self, resource: GodotObject, path: str, *, overwrite: bool = False) -> str:
-        """ResourceSaver.save, then reload from disk to check. Refuses to replace another file."""
+        """ResourceSaver.save, then reload from disk to check. Refuses to replace another file.
+
+        A resource that belongs to no file yet becomes the saved file's resource, as with the
+        editor's Save: scenes saved afterwards reference the file instead of embedding a copy.
+        A resource that already belongs to another file (a loaded .tres, an imported model's
+        mesh) is written as a copy and keeps its own path. Returns `path`."""
         target = self.abspath(path)
         own = resource._path if isinstance(resource, GodotObject) else ""
         if target.exists() and own != path and not overwrite:
             raise FileConflict(f"{path} already exists; pass overwrite=True to replace it")
         target.parent.mkdir(parents=True, exist_ok=True)
         self.scripts._before_save(path)
-        r = self.session._one("save", resource, path)
-        object.__setattr__(resource, "_path", path)
+        owned = self.session._one("save", resource, path)
+        if owned and isinstance(resource, GodotObject):
+            object.__setattr__(resource, "_path", owned)
+            self._saved_res[path] = resource
         self.scripts._after_save(path)
-        return r
+        return path
 
     # scenes -------------------------------------------------------------------------------
-    def new_scene(self, path: str, root: GodotObject, *, overwrite: bool = False) -> "Scene":
+    def new_scene(self, path: str, root: GodotObject, *, overwrite: bool = False,
+                  flatten: bool = False) -> "Scene":
+        """A new scene file with `root` as its root, saved by scene.save().
+
+        A root instanced from another scene file is refused: saving it here would make a flat
+        copy that no longer follows that file. Use new_inherited_scene() for a scene that
+        inherits it, or pass flatten=True for an independent copy."""
         if not path.endswith((".tscn", ".scn")):
             raise SceneError(f"scene paths end in .tscn or .scn: {path}")
         if self.abspath(path).exists() and not overwrite:
             raise FileConflict(f"{path} already exists; open it with project.open_scene() or pass overwrite=True")
         if not isinstance(root, get_class("Node")):
             raise SceneError("a scene root must be a Node")
+        source = str(root.scene_file_path or "")
+        if source and source != path and not flatten:
+            # pack() cannot make an inherited scene from a script: this would be a flat copy
+            # of `source` that no longer follows it. Ask which one was meant.
+            raise SceneError(
+                f"the root is an instance of {source}; saving it as {path} makes a flat copy that "
+                f"does not follow later changes to {source}. For an inherited scene use "
+                f"project.new_inherited_scene({path!r}, base={source!r}); for an independent copy "
+                "pass flatten=True")
         return Scene(self, path, root)
+
+    def new_inherited_scene(self, path: str, base: str, *, name: str | None = None,
+                            overwrite: bool = False) -> "Scene":
+        """A scene that inherits `base` (the editor's New Inherited Scene). Its root is an
+        instance of the base: the file stores only what this scene changes or adds, and later
+        edits to the base reach it. Edit scene.root like any scene, then scene.save().
+
+        Godot only makes such a root when it loads a file whose root is an instance, so the
+        SDK writes that one-line starting file in its own temporary folder, loads it and
+        deletes it; the scene file itself is written by Godot on save."""
+        if not path.endswith((".tscn", ".scn")):
+            raise SceneError(f"scene paths end in .tscn or .scn: {path}")
+        if self.abspath(path).exists() and not overwrite:
+            raise FileConflict(f"{path} already exists; open it with project.open_scene() or pass overwrite=True")
+        if not self.abspath(base).exists():
+            raise FileNotFoundError(base)
+        s = self.session
+        base_ps = self.load(base, get_class("PackedScene"))   # refuses non-scenes clearly
+        if name is None:
+            name = str(base_ps.get_state().get_node_name(0))    # the editor keeps the base's name
+        if not name or any(c in name for c in '"\\'):
+            raise SceneError(f"invalid root name {name!r}")
+        stub = _run_dir(s) / f"inherit_{int(time.time() * 1000)}.tscn"
+        stub.write_text('[gd_scene format=3]\n\n'
+                        f'[ext_resource type="PackedScene" path="{base}" id="1"]\n\n'
+                        f'[node name="{name}" instance=ExtResource("1")]\n')
+        try:
+            ps = self.load(str(stub), get_class("PackedScene"), cache="ignore")
+            root = ps.instantiate()
+        finally:
+            stub.unlink(missing_ok=True)
+        root.scene_file_path = path
+        return Scene(self, path, root, inherits=base)
 
     def open_scene(self, path: str, *, read_only: bool = False) -> "Scene":
         """Instantiate a saved scene for editing. First checks that re-saving it with no edits
@@ -228,9 +374,11 @@ class Project:
             raise FileNotFoundError(path)
         s = self.session
         ps = self.load(path, get_class("PackedScene"), cache="ignore")
+        base_state = ps.get_state().get_base_scene_state()
+        inherits = str(base_state.get_path()) if base_state is not None else None
         root = ps.instantiate()
         if not read_only:
-            tmp = s.run_dir / f"fidelity_{int(time.time() * 1000)}.tscn"
+            tmp = _run_dir(s) / f"fidelity_{int(time.time() * 1000)}.tscn"
             b = s.batch()
             b._add({"op": "save_scene", "target": b._enc(root), "path": str(tmp), "editable": "error",
                     "allow_outside": True})
@@ -247,28 +395,26 @@ class Project:
                     f"{path} changes when re-saved with no edits ({len(diff)} differences, e.g. "
                     f"{diff[0]!r}). Editing scenes like this needs the editor, which v1 does not drive. "
                     f"Open it read-only to inspect: project.open_scene({path!r}, read_only=True)")
-        return Scene(self, path, root, opened=True, read_only=read_only)
+        return Scene(self, path, root, opened=True, read_only=read_only, inherits=inherits)
 
     # play-testing -------------------------------------------------------------------------
-    def play(self, scene: str | None = None, *, user_args: tuple[str, ...] | list[str] | None = None) -> "Game":
+    def play(self, scene: str | None = None, *, user_args: tuple[str, ...] | list[str] | None = None,
+             discard_unsaved: bool = False) -> "Game":
         """Run a scene inside this session (scripts execute) for gameplay checks.
 
         user_args are the command-line user arguments game code sees through
         OS.get_cmdline_user_args() (for example ["--autopilot", "--wave=5"]). Godot fixes
         them when the engine starts, and autoloads usually read them in _ready, so arguments
         different from the running engine's restart it first, as project.restart() does:
-        objects from before belong to the closed session, and authored node trees that were
-        never saved with scene.save() are lost (a GodotWarning says how many; changes made
-        after a save are lost too). None keeps the current arguments."""
+        objects from before belong to the closed session, and the restart is refused with
+        UnsavedChanges while project.unsaved() lists anything (discard_unsaved=True drops it).
+        None keeps the current arguments."""
         if user_args is not None and _user_args(user_args) != self.session.user_args:
-            lost = int(self.orphans().get("unsaved_roots", 0))
-            if lost:
-                import warnings
-                from .runtime import GodotWarning
-                warnings.warn(GodotWarning(
-                    f"play(user_args=...) restarts the engine: {lost} authored node tree(s) that were "
-                    "never saved as a scene are discarded"), stacklevel=2)
-            self.restart(user_args=user_args)
+            if not discard_unsaved:
+                report = self.unsaved()
+                if report:
+                    raise UnsavedChanges("play(user_args=...) restarts the engine and", report)
+            self.restart(user_args=user_args, discard_unsaved=True)
         if scene is None:
             scene = str(self.settings.get("application/run/main_scene", ""))
             if not scene:
@@ -328,6 +474,13 @@ class Project:
         return self.load(path, cache="replace")
 
 
+def _run_dir(s: ProxySession) -> Path:
+    """The session's temporary folder (outside the project; removed when it closes)."""
+    if s.run_dir is None:
+        raise GodotSDKError("this session has no temporary folder")
+    return s.run_dir
+
+
 def _user_args(args: Any) -> tuple[str, ...]:
     if isinstance(args, str):
         raise TypeError("user_args is a list of arguments, e.g. ['--autopilot', '--wave=5'], not one string")
@@ -361,15 +514,41 @@ def scene_text_diff(a: str, b: str) -> list[str]:
             if l[:1] in "+-" and not l.startswith(("+++", "---"))]
 
 
+@dataclass
+class Unsaved:
+    """project.unsaved(): work that exists only in the running engine. False when empty."""
+    scenes: list[str] = field(default_factory=list)      # "res://x.tscn: never saved", ...
+    resources: list[str] = field(default_factory=list)   # saved .tres files changed since
+    roots: list[str] = field(default_factory=list)       # names of authored trees in no scene
+    settings: list[str] = field(default_factory=list)    # project.godot lines that would change
+
+    def __bool__(self) -> bool:
+        return bool(self.scenes or self.resources or self.roots or self.settings)
+
+    def __str__(self) -> str:
+        if not self:
+            return "nothing unsaved"
+        lines = [f"  scene {x}" for x in self.scenes] + [f"  resource {x}" for x in self.resources]
+        if self.roots:
+            lines.append(f"  {len(self.roots)} authored node tree(s) in no scene, never saved: "
+                         + ", ".join(self.roots[:8]) + (" ..." if len(self.roots) > 8 else ""))
+        if self.settings:
+            lines.append("  project settings not in project.godot: " + ", ".join(self.settings[:6])
+                         + (" ..." if len(self.settings) > 6 else ""))
+        return "\n".join(lines)
+
+
 class Scene:
     def __init__(self, project: Project, path: str, root: GodotObject, opened: bool = False,
-                 read_only: bool = False):
+                 read_only: bool = False, inherits: str | None = None):
         self.project = project
         self.path = path
         self.root = root
         self.read_only = read_only
+        self.inherits = inherits      # the base scene's path, for an inherited scene
         self._opened = opened
         self.backup: Path | None = None
+        project._scenes.append(self)
 
     def save(self, *, editable_instances: str = "auto") -> str:
         """Set owners, pack, save and reload to verify the file matches the tree.
@@ -387,17 +566,61 @@ class Scene:
             shutil.copy2(f, self.backup)
         f.parent.mkdir(parents=True, exist_ok=True)
         self.project.scripts._before_save(self.path)
-        r = self.project.session._one("save_scene", self.root, self.path, editable_instances)
+        s = self.project.session
+        b = s.batch()
+        ref = b._add({"op": "save_scene", "target": b._enc(self.root), "path": self.path,
+                      "editable": editable_instances, "inherits": self.inherits or ""})
+        b.commit()
+        r = ref.value
         self._opened = True
         self.project.scripts._after_save(self.path)
         return r
 
+    def _changes(self) -> list[str]:
+        """Lines a save now would change in the file (empty when the tree matches it)."""
+        s = self.project.session
+        tmp = _run_dir(s) / f"dirty_{int(time.time() * 1000)}.tscn"
+        b = s.batch()
+        b._add({"op": "save_scene", "target": b._enc(self.root), "path": str(tmp), "editable": "error",
+                "allow_outside": True, "track": False})
+        try:
+            b.commit()
+            return scene_text_diff(self.project.abspath(self.path).read_text(), tmp.read_text())
+        except GodotSDKError as e:
+            return [f"cannot be saved as it is: {str(e).splitlines()[0]}"]
+        finally:
+            tmp.unlink(missing_ok=True)
+
     def free(self) -> None:
         """Free the authored tree (the file on disk is not touched)."""
         self.root.free()
+        if self in self.project._scenes:
+            self.project._scenes.remove(self)
 
     def __repr__(self) -> str:
         return f"<Scene {self.path}{' read-only' if self.read_only else ''}>"
+
+
+_TEXT_RESOURCES = (".tscn", ".tres", ".gd", ".gdshader", ".godot", ".cfg")
+_BINARY_RESOURCES = (".scn", ".res")
+
+
+def _files_referencing(project: Path, res_path: str) -> list[str]:
+    """res:// paths of project files that mention res_path (scenes, resources and scripts
+    that use, preload or extend it). Godot's own .godot folder is skipped."""
+    needle = f'"{res_path}"'.encode()
+    out = []
+    for f in project.rglob("*"):
+        rel = f.relative_to(project)
+        if rel.parts[0] in (".godot", ".godot_sdk") or not f.is_file():
+            continue
+        if f.suffix not in _TEXT_RESOURCES + _BINARY_RESOURCES or "res://" + rel.as_posix() == res_path:
+            continue
+        data = f.read_bytes()
+        if (needle in data or f'"*{res_path}"'.encode() in data          # an autoload
+                or (f.suffix in _BINARY_RESOURCES and res_path.encode() in data)):
+            out.append("res://" + rel.as_posix())
+    return sorted(out)
 
 
 _MISSING_PRELOAD = re.compile(r'Preload file "(res://[^"]+)" does not exist')
@@ -483,21 +706,81 @@ class Scripts:
         if not v["ok"]:
             raise ScriptError(path, v["errors"] or [{"line": 0, "message": v["error"]}],
                               deferred=d is not None)
+        previous = target.read_bytes() if target.exists() else None
+        if previous is not None and previous.decode("utf-8", "replace") != source:
+            self._refuse_base_change(path, str(v.get("base", "")))
         target.parent.mkdir(parents=True, exist_ok=True)
         tmp = target.with_name(target.name + ".sdk-tmp")
         tmp.write_text(source)
         os.replace(tmp, target)
-        script = self.p.load(path, cache="replace")
-        # A script already in Godot's cache keeps its old source and compiled state:
-        # give it the new source and recompile it.
-        self.p.session.set(script, "source_code", source)
-        self._recompile(path, script)
+        script = None
+        try:
+            script = self.p.load(path, cache="replace")
+            # A script already in Godot's cache keeps its old source and compiled state:
+            # give it the new source and recompile it.
+            self.p.session.set(script, "source_code", source)
+            self._recompile(path, script)
+        except BaseException:
+            self._restore_script(path, target, previous, script)
+            raise
         if d is not None:
             d.scripts[path] = script
             for m in stood_in:
                 if path not in d.waiting.setdefault(m, []):
                     d.waiting[m].append(path)
         return script
+
+    def _refuse_base_change(self, path: str, new_base: str) -> None:
+        """An overwrite that changes `extends` to a class the users of the script are not
+        (Node3D -> Control) detaches it from live nodes and breaks saved scenes in stock
+        Godot. Refuse it while anything uses the script."""
+        s = self.p.session
+        try:
+            old = self.p.load(path)
+            old_base = str(s.call(old, "get_instance_base_type"))
+        except GodotSDKError:
+            return                       # the old file does not load: nothing can be using it
+        if not new_base or not old_base or new_base == old_base:
+            return
+        if s.call(self.p.ClassDB, "is_parent_class", old_base, new_base):
+            return                       # every user of the old base is also a new_base
+        b = s.batch()
+        ref = b._add({"op": "script_users", "path": path})
+        b.commit()
+        live = list(ref.value)
+        files = _files_referencing(self.p.path, path)
+        if not live and not files:
+            return
+        what = []
+        if live:
+            what.append(f"{len(live)} live object(s) ({', '.join(map(str, live[:4]))}{' ...' if len(live) > 4 else ''})")
+        if files:
+            what.append(f"{len(files)} file(s) ({', '.join(files[:4])}{' ...' if len(files) > 4 else ''})")
+        raise ScriptInUse(
+            f"refusing to overwrite {path}: it extends {old_base}, the new source extends {new_base}, "
+            f"and {' and '.join(what)} use it. Godot would detach it from those {old_base} nodes, and "
+            "saved scenes would fail to load in stock Godot. Nothing was written. Keep the "
+            f"`extends` compatible ({new_base} must be {old_base} or one of its base classes), "
+            "or save the new script under another path.")
+
+    def _restore_script(self, path: str, target: Path, previous: bytes | None,
+                        script: GodotObject | None) -> None:
+        """A write that failed after the file changed: put the old bytes back, and give the
+        cached script its old source so live nodes keep working."""
+        if previous is None:
+            target.unlink(missing_ok=True)
+        else:
+            target.write_bytes(previous)
+        s = self.p.session
+        if script is None or previous is None or s.closed or s.dead:
+            return
+        try:
+            s.set(script, "source_code", previous.decode("utf-8", "replace"))
+            s.call(script, "reload", True)
+        except GodotSDKError:
+            pass                         # the original error is the one to report
+        finally:
+            s._forget_all_scripts()
 
     def _recompile(self, path: str, script: GodotObject) -> None:
         s = self.p.session
@@ -619,15 +902,29 @@ class Settings:
         f = self.p.path / "project.godot"
         before = f.read_text()
         with self.p.batch():
-            for k, v in values.items():
-                s._op("call", self._ps, "set_setting", k, v)
-        err = s.call(self._ps, "save")
-        after = f.read_text()
-        bad = _unexpected_settings_changes(before, after, list(values))
+            had = {k: s._op("call", self._ps, "has_setting", k) for k in values}
+            old = {k: s._op("call", self._ps, "get_setting", k) for k in values}
+        try:
+            with self.p.batch():
+                for k, v in values.items():
+                    s._op("call", self._ps, "set_setting", k, v)
+            try:
+                err = s.call(self._ps, "save")
+            except EngineError as e:          # Godot logs the failure (read-only file, full disk)
+                self._rollback(values, had, old, f, before)
+                raise SettingsError(f"saving project.godot failed: {str(e).splitlines()[0]}; the file and "
+                                    "the values in the engine were restored") from e
+            after = f.read_text()
+            bad = _unexpected_settings_changes(before, after, list(values))
+        except SettingsError:
+            raise
+        except BaseException:
+            self._rollback(values, had, old, f, before)
+            raise
         if err != 0 or bad:
-            f.write_text(before)
+            self._rollback(values, had, old, f, before)
             raise SettingsError(f"saving project.godot {'failed (error %d)' % err if err else 'changed more than the edited settings'}"
-                                f"; it was restored. Unexpected changes: {bad[:5]}")
+                                f"; the file and the values in the engine were restored. Unexpected changes: {bad[:5]}")
         if any(k.startswith("autoload/") for k in values):
             import warnings
             from .runtime import GodotWarning
@@ -637,6 +934,19 @@ class Settings:
             # InputMap reads actions at startup; reload so play-tests see new actions now.
             s.call(self.p.InputMap, "load_from_project_settings")
 
+    def _rollback(self, values: dict[str, Any], had: dict[str, Any], old: dict[str, Any],
+                  f: Path, before: str) -> None:
+        """Put back project.godot and the engine's in-memory values. Without the second, the
+        refused values stay in ProjectSettings: play sessions see them, and the next save
+        writes them (or fails on them)."""
+        if f.read_text() != before:
+            f.write_text(before)
+        s = self.p.session
+        if s.closed or s.dead:
+            return
+        with self.p.batch():
+            for k in values:
+                s._op("call", self._ps, "set_setting", k, old[k].value if had[k].value else None)
 
 _KEY_ALIASES = {"ctrl": "CTRL", "control": "CTRL", "esc": "ESCAPE", "return": "ENTER", "del": "DELETE",
                 "pgup": "PAGEUP", "pgdn": "PAGEDOWN", "up": "UP", "down": "DOWN", "left": "LEFT", "right": "RIGHT"}

@@ -21,7 +21,7 @@ from typing import Any
 
 from .errors import ImportFailed, ImportTimeout, ProjectLocked, UnsupportedEngine
 
-SUPPORTED_MINORS = {(4, 6)}
+SUPPORTED_MINORS = {(4, 5), (4, 6)}
 
 IMPORTABLE = {
     "png", "jpg", "jpeg", "webp", "svg", "tga", "bmp", "exr", "hdr", "ktx", "dds",

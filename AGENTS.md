@@ -33,6 +33,16 @@
 - Coverage numbers in BINDING_COVERAGE.md come from a ledger run (see docs/testing.md,
   "Measuring which engine API the tests exercise"). Do not write invocation counts by hand,
   and do not call an invoked method "verified": invocation is not checked behaviour.
+- A property that **matched** in the verifier's write round trip has a setter and getter that
+  agree on a fresh object. Say that, not that the property "works": what it does is untested.
+- Local value math (`variant.py`) must give Godot's answer. A new method or operator on a
+  value type needs a case in `tests/test_math_parity.py` (the test fails without one), and a
+  member Godot's type lacks does not belong on the Python type (`PY_ONLY` lists the helpers
+  that are allowed, with the reason).
+- Subsystem coverage comes from feature labs (`tests/test_lab_*.py`). A lab test makes the
+  engine do something and checks the result (a value at a time, a tile chosen, a body that
+  landed), loads the saved files back, and the lab ends with a stock run. Record what a lab does
+  not cover in KNOWN_LIMITATIONS.md instead of implying it.
 - If you change the bridge, check that it compiles:
   `godot --headless --path <proj> --check-only --script res://.godot_sdk/bridge.gd` (see HANDOFF.md).
 - Engine assumptions belong in tests, not comments. When an experiment disproves one, write
@@ -50,7 +60,8 @@
 | Session, batch state machine, error mapping | `godot_sdk/runtime.py` |
 | Wire codec / transport / launcher | `variant.py`, `transport.py`, `engine.py` |
 | Bridge (GDScript, runs inside Godot) | `godot_sdk/bridge/godot_sdk_bridge.gd` |
-| Bindings generator and verifier | `generate.py`, `verify.py`, `bindings/` |
+| Bindings generator and verifier | `generate.py`, `verify.py` (write round-trip values: `roundtrip.py`), `bindings/` |
 | numpy helpers (meshes, terrain, MultiMesh, images, curves) | `godot_sdk/geometry.py` |
 | `gdweaver` command | `godot_sdk/cli.py` |
+| Feature labs (animation, tiles) | `tests/test_lab_animation.py`, `tests/test_lab_tiles.py` |
 | User documentation | `docs/` (update it with any user-visible change) |

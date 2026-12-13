@@ -25,7 +25,8 @@ from typing import Any, Callable
 from . import engine, ledger, variant
 from .errors import (BatchError, BatchStateError, BridgeError, EngineError, EngineLost,
                      EngineStartError, NotCommitted, OperationNotExecuted, ProtocolError,
-                     RequiresCapability, SessionClosed, StaleObjectError, WrongSession)
+                     RequiresCapability, SessionClosed, StaleObjectError, UnsupportedEngine,
+                     WrongSession)
 from .transport import Connection
 from .variant import Handle, NodePath
 
@@ -543,7 +544,12 @@ def start_bridge(project: str | os.PathLike, godot: str | None = None, timeout: 
     if not (project / "project.godot").exists():
         raise FileNotFoundError(f"no project.godot in {project}")
     binary = engine.find_godot(godot)
-    engine.check_engine(binary)              # before any project file is touched
+    v, _ = engine.check_engine(binary)       # before any project file is touched
+    from . import bindings
+    try:
+        bindings.select(bindings.tag_for(v))  # the proxies follow this engine's API
+    except RuntimeError as e:
+        raise UnsupportedEngine(str(e)) from None
     lock = engine.ProjectLock(project)
     lock.acquire()
     run_dir: Path | None = None

@@ -33,6 +33,10 @@ involved. The most common ones are below.
 | `BatchError ... did not accept the value` | Godot rejected or changed a property value | The message shows what you asked for and what Godot kept |
 | `EngineError: engine error: ...` | Godot logged an error during the operation | It is Godot's own message, with file, line and backtrace on `e.engine_errors` |
 | `SharedResourceEdit` | Editing a material or mesh owned by an imported file | `mesh_instance.make_material_unique(surface)` |
+| `UnsavedChanges` | `restart()` or `play(user_args=...)` would lose scenes, resources, node trees or settings that exist only in the engine | Save them, free what you do not need, or pass `discard_unsaved=True`. `e.report` (or `project.unsaved()`) lists them |
+| `ScriptInUse` | An overwrite changes `extends` to a class the script's users are not | Keep `extends` compatible (the old class or one of its bases), or save the new script under another path |
+| `SettingsError ... restored` | Godot changed more of `project.godot` than asked, or could not write it | The file and the engine's values are as before; the message lists the unexpected lines |
+| `SceneError: the root is an instance of ...` | `new_scene()` with a root instanced from another scene file | `project.new_inherited_scene(path, base=...)`, or `flatten=True` for a copy |
 
 ## Saving
 
@@ -43,6 +47,8 @@ involved. The most common ones are below.
 | `scene cannot be saved without losing content: ... embedded copy` | A sub-resource of another file (such as an imported mesh) would be duplicated into the scene | Reference the original, or make it unique explicitly and save it |
 | `SceneNotSafeToEdit` | `open_scene()` found a scene that Godot would not re-save exactly | Inspect with `read_only=True`. Edit it in the editor instead, or rebuild it from Python |
 | `scene cannot be saved without losing content: ... removed` | Deleting a node that comes from an instanced sub-scene | Not supported yet. Edit the sub-scene itself |
+| `node X comes back after save ... cannot remove or rename` | An inherited scene removed or renamed a node of its base | Hide it (`visible = False`) or change the base scene. The file was left as it was |
+| `saved scene ... no longer inherits` | The saved file lost its link to the base scene | Report it with the scene; the file was left as it was |
 
 ## Play-tests
 

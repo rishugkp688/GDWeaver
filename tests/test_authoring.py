@@ -198,6 +198,44 @@ func _physics_process(_d: float) -> void:
     assert project.tree.current_scene is None
 
 
+def test_saved_resource_is_referenced_not_copied(project):
+    """project.save() on a new resource makes it the file's own, as the editor's Save does:
+    scenes saved afterwards reference the file, and editing the resource changes what they
+    load. A resource that already belongs to a file is saved as a copy and keeps its path."""
+    s = project.session
+    wood = gd.StandardMaterial3D(albedo_color=gd.Color(0.6, 0.4, 0.2))
+    assert project.save(wood, "res://materials/wood.tres") == "res://materials/wood.tres"
+    assert wood.resource_path == "res://materials/wood.tres"
+    a = gd.MeshInstance3D(name="A", mesh=gd.BoxMesh(material=wood))
+    b = gd.MeshInstance3D(name="B", material_override=wood)
+    project.new_scene("res://a.tscn", a).save()
+    project.new_scene("res://b.tscn", b).save()
+    for name in ["a", "b"]:
+        text = project.abspath(f"res://{name}.tscn").read_text()
+        assert '[ext_resource type="Material" path="res://materials/wood.tres"' in text, text
+        assert "StandardMaterial3D" not in text
+    # Saving it again goes to its own file without overwrite=True.
+    wood.albedo_color = gd.Color(0.1, 0.1, 0.1)
+    project.save(wood, "res://materials/wood.tres")
+    loaded = s.load("res://b.tscn", fresh=True).instantiate()
+    assert loaded.material_override.albedo_color.r < 0.2
+    loaded.free()
+    # A copy: the loaded wood keeps its path, and the copy file is a separate resource.
+    project.save(wood, "res://materials/wood_copy.tres")
+    assert wood.resource_path == "res://materials/wood.tres"
+    c = gd.MeshInstance3D(name="C", material_override=wood)
+    project.new_scene("res://c.tscn", c).save()
+    assert 'path="res://materials/wood.tres"' in project.abspath("res://c.tscn").read_text()
+    with pytest.raises(FileConflict):
+        project.save(gd.StandardMaterial3D(), "res://materials/wood.tres")
+    # A file that was loaded before is replaced by the new resource of the same path.
+    old = project.load("res://materials/wood_copy.tres")
+    fresh = gd.StandardMaterial3D(albedo_color=gd.Color(0, 1, 0))
+    project.save(fresh, "res://materials/wood_copy.tres", overwrite=True)
+    assert fresh.resource_path == "res://materials/wood_copy.tres" and old.resource_path == ""
+    assert project.load("res://materials/wood_copy.tres") == fresh
+
+
 def test_save_refuses_embedded_copy_and_keeps_old_file(tmp_path):
     p = gd.create_project(tmp_path / "g")
     (p / "crate.gltf").write_text(gltf_text())
