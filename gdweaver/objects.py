@@ -26,13 +26,13 @@ import weakref
 from typing import Any, Iterator
 
 from . import bindings, variant
-from .errors import (BatchStateError, EngineError, GodotSDKError, ImmutableValue,
+from .errors import (BatchStateError, EngineError, GDWeaverError, ImmutableValue,
                      NoActiveSession, NotCommitted, NotInSceneTree, NodeNotFound,
                      OperationNotExecuted, SessionClosed, SharedResourceEdit,
                      UnsupportedValue, WrongSession)
 from .runtime import Batch, BatchState, Ref, Session
 
-_current: contextvars.ContextVar["ProxySession | None"] = contextvars.ContextVar("godot_sdk_session", default=None)
+_current: contextvars.ContextVar["ProxySession | None"] = contextvars.ContextVar("gdweaver_session", default=None)
 
 CONNECT_PERSIST = 2
 PROPERTY_USAGE_SCRIPT_VARIABLE = 4096
@@ -470,7 +470,7 @@ def _make_bound(base: type) -> type:
     def __repr__(self):
         try:
             return f"bound {self.copy()!r} ({object.__getattribute__(self, '_obj')!r}.{object.__getattribute__(self, '_bpath')})"
-        except GodotSDKError as e:
+        except GDWeaverError as e:
             return f"<bound {base.__name__} {object.__getattribute__(self, '_bpath')}: {e.__class__.__name__}>"
     ns["__repr__"] = __repr__
     return type(f"Bound{base.__name__}", (BoundValueMixin, base), ns)
@@ -650,10 +650,10 @@ def get_class(name: str) -> type:
     if meta is None:
         raise AttributeError(f"Godot has no class '{name}'.{_suggest(name, bindings.metadata()['classes'])}")
     if meta["api"] == "editor":
-        raise AttributeError(f"{name} is an editor class; the runtime bridge does not offer it "
-                             "(editor mode is not part of v1)")
+        raise AttributeError(f"{name} is an editor class: sessions run headless Godot without the "
+                             "editor, so it does not exist there (no live editor connection yet)")
     parent = get_class(meta["p"]) if meta["p"] else GodotObject
-    ns: dict[str, Any] = {"__slots__": (), "_godot_class": name, "_meta": meta, "__module__": "godot_sdk",
+    ns: dict[str, Any] = {"__slots__": (), "_godot_class": name, "_meta": meta, "__module__": "gdweaver",
                           "__qualname__": name, "__doc__": f"Godot {name}. See https://docs.godotengine.org/en/4.6/classes/class_{name.lower()}.html"}
     prop_types = dict(parent._prop_types)
     taken = set()

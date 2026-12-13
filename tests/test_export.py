@@ -1,0 +1,179 @@
+"""Exporting with Godot's own exporter, against the real binary and the official templates:
+presets, the checks before Godot runs, the builds and running them."""
+from __future__ import annotations
+
+import shutil
+
+import pytest
+
+import gdweaver as gd
+from conftest import GODOT, needs_godot, tree_snapshot
+from gdweaver import export as ex
+from gdweaver.errors import ExportFailed, ExportTemplatesMissing, FileConflict, UnsavedChanges
+
+pytestmark = needs_godot
+
+
+def _templates() -> bool:
+    return bool(GODOT) and all(not ex.missing_templates(GODOT, k, m) for k in ex.PLATFORMS
+                               for m in ("release", "debug"))
+
+
+needs_templates = pytest.mark.skipif(not _templates(), reason="Godot export templates are not installed "
+                                     "(gdweaver templates --download)")
+
+MAIN = '''extends Node2D
+func _ready() -> void:
+	print("BUILD_READY ", $Label.text, " ", OS.has_feature("template"))
+'''
+
+
+@pytest.fixture(scope="module")
+def game(tmp_path_factory):
+    path = tmp_path_factory.mktemp("export") / "game"
+    with gd.open_project(path, create=True, name="Export Test", godot=GODOT) as project:
+        root = gd.Node2D(name="Main")
+        root.script = project.scripts.create("res://main.gd", MAIN)
+        root.add(gd.Label(name="Label", text="hello"))
+        project.new_scene("res://main.tscn", root).save()
+        project.settings["application/run/main_scene"] = "res://main.tscn"
+    return path
+
+
+@pytest.fixture
+def fresh(game, tmp_path):
+    p = tmp_path / "game"
+    shutil.copytree(game, p, ignore=shutil.ignore_patterns(".godot"))
+    return p
+
+
+def test_pack_without_templates(fresh, tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "no_templates"))
+    r = gd.export_project(fresh, "linux", tmp_path / "out" / "game.pck", mode="pack", godot=GODOT)
+    assert r.preset_created and r.preset == "Linux"
+    assert r.ran is True and "BUILD_READY hello" in r.run_output, r.run_output
+    assert [f.name for f in r.files] == ["game.pck"]
+    assert not list((tmp_path / "out").glob(".gdweaver-export-*"))
+    # Godot read the preset we wrote without complaint (an empty options section logs an error)
+    assert "ERROR" not in r.log, r.log
+    with pytest.raises(ExportTemplatesMissing, match="gdweaver templates --download"):
+        gd.export_project(fresh, "linux", tmp_path / "out2" / "game.x86_64", godot=GODOT)
+    assert not (tmp_path / "out2").exists() or not any((tmp_path / "out2").iterdir())
+
+
+@needs_templates
+def test_linux_release_runs(fresh, tmp_path):
+    out = tmp_path / "dist" / "game.x86_64"
+    r = gd.export_project(fresh, "linux", out, godot=GODOT)
+    assert sorted(f.name for f in r.files) == ["game.pck", "game.x86_64"]
+    assert r.ran is True and "BUILD_READY hello true" in r.run_output, r.run_output
+    assert (fresh / "export_presets.cfg").exists()
+    # an existing build is never replaced silently
+    before = out.read_bytes()
+    with pytest.raises(FileConflict):
+        gd.export_project(fresh, "linux", out, godot=GODOT)
+    assert out.read_bytes() == before
+    r2 = gd.export_project(fresh, "linux", out, mode="debug", overwrite=True, godot=GODOT)
+    assert r2.ran is True and not r2.preset_created
+    # debug template is bigger than release: the file was really replaced
+    assert out.stat().st_size != len(before)
+
+
+@needs_templates
+def test_windows_and_web(fresh, tmp_path):
+    r = gd.export_project(fresh, "windows", tmp_path / "win" / "game.exe", godot=GODOT)
+    assert sorted(f.name for f in r.files) == ["game.exe", "game.pck"]
+    assert r.output.read_bytes()[:2] == b"MZ"
+    if shutil.which("wine"):
+        assert r.ran is True and r.runner == "wine" and "BUILD_READY hello true" in r.run_output, r.run_output
+    else:
+        assert r.ran is None
+    w = gd.export_project(fresh, "web", tmp_path / "web" / "index.html", godot=GODOT)
+    names = {f.name for f in w.files}
+    assert {"index.html", "index.js", "index.wasm", "index.pck"} <= names
+    assert w.ran is None and "index.js" in w.output.read_text()
+    presets = gd.export_presets(fresh).list()
+    assert [(p.name, p.platform, p.runnable) for p in presets] == [
+        ("Windows Desktop", "Windows Desktop", True), ("Web", "Web", True)]
+
+
+@needs_templates
+def test_refusals_before_godot_runs(fresh, tmp_path):
+    with pytest.raises(ExportFailed, match="inside the project"):
+        gd.export_project(fresh, "linux", fresh / "build" / "game.x86_64", godot=GODOT)
+    with pytest.raises(ExportFailed, match=r"\.exe"):
+        gd.export_project(fresh, "windows", tmp_path / "game.x86_64", godot=GODOT)
+    with pytest.raises(ValueError, match="unknown platform"):
+        gd.export_project(fresh, "android", tmp_path / "a.apk", godot=GODOT)
+    (fresh / "loader.gd").write_text('extends Node\nfunc f():\n\treturn load("res://gone.tscn")\n')
+    with pytest.raises(ExportFailed, match="gone.tscn"):
+        gd.export_project(fresh, "linux", tmp_path / "a" / "game.x86_64", godot=GODOT)
+    r = gd.export_project(fresh, "linux", tmp_path / "a" / "game.x86_64", allow_missing=True, godot=GODOT)
+    assert r.ran is True
+    (fresh / "loader.gd").unlink()
+    cfg = (fresh / "project.godot").read_text()
+    (fresh / "project.godot").write_text(cfg.replace('run/main_scene="res://main.tscn"\n', ""))
+    with pytest.raises(ExportFailed, match="main scene"):
+        gd.export_project(fresh, "linux", tmp_path / "b" / "game.x86_64", overwrite=True, godot=GODOT)
+
+
+@needs_templates
+def test_godot_failure_leaves_nothing(fresh, tmp_path):
+    presets = gd.export_presets(fresh)
+    presets.add("Linux RISC-V", "linux", options={"binary_format/architecture": "rv64"})
+    out = tmp_path / "rv" / "game.rv64"
+    with pytest.raises(ExportFailed) as e:
+        gd.export_project(fresh, "linux", out, preset="Linux RISC-V", godot=GODOT)
+    assert "No export template found" in str(e.value) and "linux_release.rv64" in str(e.value), str(e.value)
+    assert list((tmp_path / "rv").iterdir()) == []         # no partial build, no staging folder
+
+
+@needs_templates
+def test_presets_are_kept(fresh, tmp_path):
+    presets = gd.export_presets(fresh)
+    presets.add("Mine", "linux", options={"binary_format/embed_pck": True})
+    text = (fresh / "export_presets.cfg").read_text()
+    presets.add("Web", "web")
+    after = (fresh / "export_presets.cfg").read_text()
+    assert after.startswith(text.rstrip("\n"))          # the first preset is unchanged
+    with pytest.raises(FileConflict):
+        presets.add("Mine", "linux")
+    r = gd.export_project(fresh, "linux", tmp_path / "e" / "game.x86_64", preset="Mine", godot=GODOT)
+    assert [f.name for f in r.files] == ["game.x86_64"] and r.ran is True     # pck embedded
+    with pytest.raises(ExportFailed, match="no export preset named"):
+        gd.export_project(fresh, "linux", tmp_path / "x" / "g.x86_64", preset="Nope", godot=GODOT)
+    with pytest.raises(ExportFailed, match="is for Web"):
+        gd.export_project(fresh, "linux", tmp_path / "x" / "g.x86_64", preset="Web", godot=GODOT)
+
+
+@needs_templates
+def test_export_in_session(fresh, tmp_path):
+    with gd.open_project(fresh, godot=GODOT) as project:
+        scene = project.open_scene("res://main.tscn")
+        scene.root.find("Label").text = "changed"
+        with pytest.raises(UnsavedChanges):
+            project.export("linux", tmp_path / "s" / "game.x86_64")
+        scene.save()
+        r = project.export("linux", tmp_path / "s" / "game.x86_64")
+    assert "BUILD_READY changed true" in r.run_output, r.run_output
+
+
+@needs_templates
+def test_cli_export_and_files(fresh, tmp_path, capsys, monkeypatch):
+    from gdweaver.cli import main
+    monkeypatch.chdir(tmp_path)
+    assert main(["export", str(fresh), "--platform", "linux", "--platform", "web", "--godot", GODOT]) == 0
+    out = capsys.readouterr().out
+    assert "ran headless without errors" in out and "added the preset" in out
+    assert (tmp_path / "dist" / "linux" / "Export_Test.x86_64").exists()
+    assert (tmp_path / "dist" / "web" / "Export_Test.html").exists()
+    assert main(["export", str(fresh), "--platform", "linux", "--godot", GODOT]) == 1   # exists
+    assert "already exist" in capsys.readouterr().err
+    assert main(["deps", str(fresh), "res://main.tscn"]) == 0
+    assert capsys.readouterr().out.split() == ["res://main.gd"]
+    assert main(["deps", str(fresh), "--missing"]) == 0
+    before = tree_snapshot(fresh)
+    assert main(["mv", str(fresh), "res://main.gd", "res://scripts/main.gd", "--godot", GODOT]) == 0
+    assert "updated res://main.tscn" in capsys.readouterr().out
+    assert tree_snapshot(fresh) != before
+    assert gd.run_project(fresh, frames=5, godot=GODOT).ok

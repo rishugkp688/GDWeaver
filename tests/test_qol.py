@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-import godot_sdk as gd
+import gdweaver as gd
 from conftest import GODOT, gltf_text, needs_godot
 
 pytestmark = needs_godot
@@ -67,3 +67,12 @@ def test_wait_for_navigation_with_no_regions(project):
     project.new_scene("res://empty.tscn", gd.Node3D(name="Empty")).save()
     with project.play("res://empty.tscn") as game:
         assert game.wait_for_navigation() <= 3
+
+
+def test_editor_singleton_is_refused_clearly(project):
+    """EditorInterface exists only in the editor: a clear AttributeError, not a raw engine error."""
+    for get in (lambda: project.EditorInterface, lambda: gd.EditorInterface):
+        with pytest.raises(AttributeError, match="editor class") as e:
+            get()
+        assert "Godot error" not in str(e.value)
+    assert project.diagnostics == [] or all("EditorInterface" not in str(d) for d in project.diagnostics)

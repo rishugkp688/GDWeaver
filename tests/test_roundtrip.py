@@ -1,4 +1,4 @@
-"""Property write round trip in the verifier (godot_sdk.roundtrip, verify._write_roundtrip):
+"""Property write round trip in the verifier (gdweaver.roundtrip, verify._write_roundtrip):
 test-value choice and comparison without the engine, then outcomes against the real binary."""
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ import warnings
 import pytest
 
 from conftest import needs_godot
-from godot_sdk import bindings, ledger, roundtrip as rt, variant as v, verify
-from godot_sdk.project import create_project
+from gdweaver import bindings, ledger, roundtrip as rt, variant as v, verify
+from gdweaver.project import create_project
 
 
 # --- test values (no engine) ------------------------------------------------------------
@@ -124,8 +124,8 @@ def test_props_of_an_object_without_a_property_list_fails_fast(tmp_path):
     """JavaObject (outside Android) returns null from get_property_list(); the bridge used to
     stop mid-batch and never reply, so the caller waited for its timeout."""
     import time
-    from godot_sdk.errors import BatchError
-    from godot_sdk.runtime import launch
+    from gdweaver.errors import BatchError
+    from gdweaver.runtime import launch
     s = launch(create_project(tmp_path / "p"))
     try:
         obj = s.new("JavaObject")
@@ -141,7 +141,7 @@ def test_props_of_an_object_without_a_property_list_fails_fast(tmp_path):
 def test_generator_corrects_property_types_that_disagree_with_their_accessors():
     """Godot 4.6 declares XRPose.transform as String and bounds_size as int; the bindings
     take the accessors' types, and harmless differences (String/StringName) are kept."""
-    from godot_sdk.generate import _same_kind
+    from gdweaver.generate import _same_kind
     classes = bindings.metadata(bindings.DEFAULT)["classes"]
     types = lambda n: {p[0]: p[1] for p in classes[n]["pr"]}  # noqa: E731
     assert types("XRPose")["transform"] == "Transform3D"
@@ -161,7 +161,7 @@ def test_generator_corrects_property_types_that_disagree_with_their_accessors():
 
 @needs_godot
 def test_corrected_property_types_accept_engine_values(tmp_path):
-    import godot_sdk as gd
+    import gdweaver as gd
     with gd.open_project(create_project(tmp_path / "p")) as project:  # noqa: F841
         pose = gd.XRPose()
         pose.transform = gd.Transform3D(gd.Basis(), gd.Vector3(1, 2, 3))

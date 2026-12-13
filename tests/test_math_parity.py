@@ -1,4 +1,4 @@
-"""Local value math (godot_sdk.variant) against Godot's own results.
+"""Local value math (gdweaver.variant) against Godot's own results.
 
 Every public method, operator, constructor and constant of the Python value types is run
 locally and in the engine on the same inputs, and the two answers must agree. The engine side
@@ -25,8 +25,8 @@ from typing import Any, Callable, NamedTuple
 
 import pytest
 
-import godot_sdk as gd
-from godot_sdk import variant as v
+import gdweaver as gd
+from gdweaver import variant as v
 from conftest import GODOT, needs_godot
 
 pytestmark = needs_godot

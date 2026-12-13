@@ -37,7 +37,7 @@ def cache_dir() -> Path:
         base = Path.home() / "Library" / "Caches"
     else:
         base = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
-    d = base / "godot_sdk"
+    d = base / "gdweaver"
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -94,7 +94,7 @@ def check_engine(binary: str) -> tuple[tuple[int, int, int], str]:
     v, full = engine_version(binary)
     if (v[0], v[1]) not in SUPPORTED_MINORS:
         supported = ", ".join(f"{a}.{b}" for a, b in sorted(SUPPORTED_MINORS))
-        raise UnsupportedEngine(f"Godot {full} is not supported; this godot_sdk supports {supported}")
+        raise UnsupportedEngine(f"Godot {full} is not supported; this gdweaver supports {supported}")
     if ".mono." in full:
         raise UnsupportedEngine(f"Godot {full} is the .NET build; use the standard build")
     return v, full
@@ -128,7 +128,7 @@ class ProjectLock:
             fh.seek(0)
             holder = fh.read().strip()
             fh.close()
-            raise ProjectLocked(f"another godot_sdk session is using {self.project}"
+            raise ProjectLocked(f"another gdweaver session is using {self.project}"
                                 + (f" ({holder})" if holder else "")
                                 + "; close it first. Two sessions must not write one project.") from None
         fh.seek(0)

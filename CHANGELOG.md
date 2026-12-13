@@ -1,23 +1,71 @@
 # Changelog
 
-## Unreleased: 0.4 coverage and correctness
+## 0.5.0a1: one name, existing projects, export, agents (first PyPI alpha)
+
+### Changed (breaking)
+- **Everything is named gdweaver.** The package `godot_sdk` is now `gdweaver` (`import gdweaver
+  as gd`), the distribution is `gdweaver` (was `godot-sdk`), the base exception
+  `GodotSDKError` is `GDWeaverError`, environment variables `GODOT_SDK_*` are `GDWEAVER_*`
+  (`GDWEAVER_VISUAL_TESTS`, `GDWEAVER_LEDGER`, ...), the cache folder is `~/.cache/gdweaver`,
+  the bridge is `gdweaver_bridge.gd`, and the session folder in a project is `.gdweaver/`.
+  There are no aliases for the old names. Older entries below use the new names.
+- The version comes from `gdweaver.__version__` (one place).
 
 ### Added
-- Usage ledger (`godot_sdk.ledger`). With `GODOT_SDK_LEDGER=<dir>`, every committed batch
+- `gdweaver.files` (`gd.project_files(path)`, `project.files`): `dependencies(path,
+  recursive=)`, `references_to(path)`, `missing()`, `unreferenced()`, `uids()`, `uid_of()` and
+  `move(src, dst)`. References come from `ext_resource` lines (path and UID), quoted `res://`
+  strings in scenes, resources, scripts and shaders, and `project.godot`. For scenes and resources
+  the graph equals Godot's `ResourceLoader.get_dependencies`. A move carries `.import`/`.uid`
+  files, rewrites references and `.import` `source_file`, rescans with the editor and loads every
+  scene, resource and script before and after. If anything that loaded before fails now, every
+  change is undone (`MoveFailed`). Refused: existing destination, changed extension, binary
+  holders, moves into themselves, and unsaved work in a session.
+- `gdweaver.export` (`gd.export_project`, `project.export`, `gd.export_presets`,
+  `gd.install_templates`): Linux, Windows and Web builds, debug builds and packs, with Godot's
+  exporter. Checks before Godot runs: templates, broken references, main scene, an output
+  inside the project, existing builds. Exports into a staging folder, then checks the exit code,
+  errors (with the detail lines Godot prints under an error), expected files, no gdweaver
+  residue, and runs the build headless (Linux, packs, and Windows under Wine when present).
+- `gdweaver export`, `gdweaver templates [--download|--install]`, `gdweaver deps`, `gdweaver mv`,
+  `gdweaver skill [--install DIR]`. `gdweaver doctor` reports export templates.
+- Agent skill `gdweaver/skill/SKILL.md`, shipped in the wheel, with `tests/test_skill.py` (its
+  build script runs; every API name, error and command in it exists).
+- Package metadata for PyPI (readme, classifiers, URLs). The wheel was installed in clean
+  Python 3.10 and 3.14 environments and 176 engine tests passed against each.
+- Errors: `MoveFailed`, `ExportFailed` (`.log`), `ExportTemplatesMissing`.
+- `gdweaver docs [topic]`: the documentation ships in the wheel (`gdweaver/docs/`).
+- Usability benchmark (`docs/benchmarks.md`). A fresh agent with only the wheel and the skill
+  built a coin game, moved a folder in an existing game and exported Linux and Web builds, each
+  on its first attempt. The nine documentation gaps it reported were fixed.
+- `project.EditorInterface` (and other editor singletons) raise a clear AttributeError, not a
+  raw engine error.
+- Tests: `tests/test_files.py` (6), `tests/test_export.py` (8), `tests/test_skill.py` (5),
+  `test_qol.py::test_editor_singleton_is_refused_clearly`.
+
+### Fixed
+- AT-15 wrote an export preset with an empty options section, which makes Godot log
+  `Cannot get keys from nonexistent section "preset.0.options"`, and did not check the export
+  log for errors. The preset now has an option, and the test fails on any export error.
+
+## 0.4 coverage and correctness (included in 0.5.0a1)
+
+### Added
+- Usage ledger (`gdweaver.ledger`). With `GDWEAVER_LEDGER=<dir>`, every committed batch
   records each `new`/`call`/`call_static`/`get`/`set` against the class that declares the member,
   with its outcome (ok, warned, failed). Operations after a failure and batches with an unknown
   outcome are not recorded; script members are counted separately as unresolved. Each Python
   process writes `ledger-<pid>.json`.
-- `python -m godot_sdk.verify --report-only [--ledger <dir>]` merges a ledger run and rewrites
+- `python -m gdweaver.verify --report-only [--ledger <dir>]` merges a ledger run and rewrites
   the report without running the engine.
   BINDING_COVERAGE.md gains a measured "Exercised through the bridge" section in place of the
   hand-written list of classes whose methods the tests call, and
   `bindings/<tag>.coverage.json.gz` holds one record per generated method and property.
 - `tests/test_ledger.py` (6 tests).
-- Property write round trip in `python -m godot_sdk.verify`. On every class it creates, the
+- Property write round trip in `python -m gdweaver.verify`. On every class it creates, the
   verifier writes each read-write generated property with a value that differs from the one it
   read, reads it back, and writes the old value again. Results are match, adjusted, unchanged,
-  error or crash, per property; `godot_sdk/roundtrip.py` chooses the values from the type and the
+  error or crash, per property; `gdweaver/roundtrip.py` chooses the values from the type and the
   runtime range/enum/flags hints. BINDING_COVERAGE.md gains a "Property write round trip"
   section, and each property record in `coverage.json.gz` gets `write_roundtrip` counts.
 - `tests/test_roundtrip.py` (11 tests).
@@ -179,7 +227,7 @@
 ## 0.3.0.dev0: stability, Python data, docs and the gdweaver command
 
 ### Added
-- `godot_sdk.geometry` (needs numpy): `array_mesh` (smooth or flat normals, UVs, colours,
+- `gdweaver.geometry` (needs numpy): `array_mesh` (smooth or flat normals, UVs, colours,
   several surfaces), `terrain` / `heightmap_mesh` / `heightmap_shape` (mesh plus a matching
   HeightMapShape3D collider), `transforms` and `multimesh` (instances from arrays in one round
   trip), `image` / `texture`, and `curve3d`. Tested in `tests/test_python_data.py`, including a
@@ -191,7 +239,7 @@
 - `project.settings.input_actions({"jump": ["Space", "joy:0"], ...})`: input actions from key,
   mouse, joypad button and axis names.
 - `game.wait_for_navigation()`: waits until every navigation map has synced its regions.
-- The `gdweaver` command (`python -m godot_sdk`): `doctor` (checks the setup with a real
+- The `gdweaver` command (`python -m gdweaver`): `doctor` (checks the setup with a real
   session), `new` (starter build script with a play-test), `play`, `edit`, `run`, `import`,
   `screenshot`. Tested in `tests/test_cli.py`.
 - `examples/island/build.py`: fractal noise, thermal erosion, slope colours, rejection-sampled
@@ -307,9 +355,9 @@
   - `Control.set_anchors_preset` and `set_anchors_and_offsets_preset`, matching the editor's layout mode and grow directions
   - `MeshInstance3D.make_material_unique`
 - **M1b generated bindings:**
-  - `python -m godot_sdk.generate` builds `bindings/v4_6.json.gz` (lazy-loaded) and `v4_6.pyi` stubs from `extension_api.json`.
+  - `python -m gdweaver.generate` builds `bindings/v4_6.json.gz` (lazy-loaded) and `v4_6.pyi` stubs from `extension_api.json`.
   - All 944 runtime classes, with enums as IntEnum/IntFlag, constants, signals, typed defaults and static methods.
-  - `python -m godot_sdk.verify` checks the bindings against ClassDB and writes BINDING_COVERAGE.md.
+  - `python -m gdweaver.verify` checks the bindings against ClassDB and writes BINDING_COVERAGE.md.
 - **M1a object model:**
   - Proxies with an identity map, GC-driven release, session binding, and placeholders inside batches.
   - Typed errors with name suggestions.

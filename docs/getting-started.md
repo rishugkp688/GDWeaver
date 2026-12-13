@@ -11,9 +11,11 @@ You need Python 3.10+ and the **standard** (not .NET) Godot 4.6 editor binary fr
 
 ```bash
 python -m venv .venv
-.venv/bin/pip install -e '.[numpy]'          # numpy is optional; godot_sdk.geometry needs it
+.venv/bin/pip install 'gdweaver[numpy]'      # numpy is optional; gdweaver.geometry needs it
 export GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64
 ```
+
+From a checkout of the repository, install with `pip install -e '.[dev]'` instead.
 
 The Godot binary is found from, in order: the `godot=` argument, the `GODOT_BIN` environment
 variable, then `godot` or `godot4` on `PATH`.
@@ -54,7 +56,7 @@ The build script is the source of truth; the generated folder is build output.
 A minimal build script:
 
 ```python
-import godot_sdk as gd
+import gdweaver as gd
 
 with gd.open_project("game", create=True) as project:      # starts a headless Godot
     root = gd.Node3D(name="Main")
@@ -94,4 +96,15 @@ bundled `.pyi` stubs.
 | `gdweaver import <project> [--force]` | Run Godot's import step for new or changed assets |
 | `gdweaver screenshot <project> --at 1 3 [--out dir]` | PNGs at game times (needs a display) |
 
-`python -m godot_sdk ...` is the same command. Every command takes `--godot <binary>`.
+`python -m gdweaver ...` is the same command. Every command takes `--godot <binary>`.
+
+## Ship it
+
+```bash
+gdweaver templates --download                       # once: Godot's export templates (about 1.2 GB)
+gdweaver export my_game/game --platform linux --platform web
+```
+
+Each build goes to `dist/<platform>/`. GDWeaver checks the templates, the references and the
+main scene before Godot exports, then runs the Linux build headless and reports whether it
+ran cleanly. See [Cookbook: exporting a build](cookbook.md#exporting-a-build).

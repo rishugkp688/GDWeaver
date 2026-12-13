@@ -1,6 +1,6 @@
 """Low-poly geometry for ARCANE ASCENT, in numpy: floating islands, rocks, clouds, crystals
 and scatter sampling. Every function returns plain arrays; build.py turns them into Godot
-resources with godot_sdk.geometry.
+resources with gdweaver.geometry.
 
 Triangles are returned unshared, as (n, 3) vertex arrays read three at a time, each with
 its own colour, so a face is one flat colour (the faceted look). Winding follows Godot:

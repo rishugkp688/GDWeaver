@@ -4,11 +4,11 @@ from __future__ import annotations
 from typing import Any
 
 
-class GodotSDKError(Exception):
-    """Base class for every error raised by godot_sdk."""
+class GDWeaverError(Exception):
+    """Base class for every error raised by gdweaver."""
 
 
-class BridgeError(GodotSDKError):
+class BridgeError(GDWeaverError):
     """The bridge answered a request with an error."""
 
     def __init__(self, code: int, message: str, data: Any = None):
@@ -22,11 +22,11 @@ class AuthenticationError(BridgeError):
     """The bridge rejected the session token."""
 
 
-class ProtocolError(GodotSDKError):
+class ProtocolError(GDWeaverError):
     """Malformed, oversized or out-of-order frame. The connection is closed, never reused."""
 
 
-class EngineLost(GodotSDKError):
+class EngineLost(GDWeaverError):
     """The connection to Godot dropped. Any request in flight has an UNKNOWN outcome and is
     never resent automatically: start a new session and check the project state."""
 
@@ -84,32 +84,32 @@ class StaleObjectError(BatchError):
     """The Godot object was freed (by the SDK or by game code) or its handle was released."""
 
 
-class OperationNotExecuted(GodotSDKError):
+class OperationNotExecuted(GDWeaverError):
     """A deferred value whose operation never ran because an earlier operation failed."""
 
 
-class NotCommitted(GodotSDKError):
+class NotCommitted(GDWeaverError):
     """A deferred value was read before its batch was committed."""
 
 
-class BatchStateError(GodotSDKError):
+class BatchStateError(GDWeaverError):
     """A batch was committed twice after failing or with an unknown outcome. Batches are
     never replayed: build a new batch after checking the state."""
 
 
-class SessionClosed(GodotSDKError):
+class SessionClosed(GDWeaverError):
     """The session this object belongs to has been closed."""
 
 
-class WrongSession(GodotSDKError):
+class WrongSession(GDWeaverError):
     """An object from one session was used in another."""
 
 
-class NoActiveSession(GodotSDKError):
+class NoActiveSession(GDWeaverError):
     """A Godot object was created outside `with gd.open_project(...)`."""
 
 
-class RequiresCapability(GodotSDKError):
+class RequiresCapability(GDWeaverError):
     """The connected bridge does not offer a capability this call needs."""
 
     def __init__(self, capability: str, what: str = ""):
@@ -118,19 +118,19 @@ class RequiresCapability(GodotSDKError):
         self.capability = capability
 
 
-class UnsupportedEngine(GodotSDKError):
+class UnsupportedEngine(GDWeaverError):
     """The Godot binary is missing, not runnable or not a supported version."""
 
 
-class EngineStartError(GodotSDKError):
+class EngineStartError(GDWeaverError):
     """Godot did not start the bridge."""
 
 
-class ProjectLocked(GodotSDKError):
+class ProjectLocked(GDWeaverError):
     """Another SDK session is writing to this project."""
 
 
-class ImportFailed(GodotSDKError):
+class ImportFailed(GDWeaverError):
     """Godot's import step reported errors."""
 
 
@@ -138,15 +138,15 @@ class ImportTimeout(ImportFailed):
     """Godot's import step did not finish in time."""
 
 
-class UnsupportedValue(TypeError, GodotSDKError):
+class UnsupportedValue(TypeError, GDWeaverError):
     """A Python value that cannot be represented as the Godot type it is sent as."""
 
 
-class ImmutableValue(AttributeError, GodotSDKError):
+class ImmutableValue(AttributeError, GDWeaverError):
     """Godot value types (Vector3, Color, ...) are immutable in Python."""
 
 
-class ScriptError(GodotSDKError):
+class ScriptError(GDWeaverError):
     """A GDScript failed to compile. Nothing was written (unless `written`: the end of a
     project.scripts.deferred() block found preloads that were never saved)."""
 
@@ -172,7 +172,7 @@ class ScriptError(GodotSDKError):
         self.errors = errors
 
 
-class NotInSceneTree(GodotSDKError):
+class NotInSceneTree(GDWeaverError):
     """A method that needs a running scene tree (look_at, global_transform, ...) was called
     on a node that is only being authored."""
 
@@ -184,31 +184,31 @@ class NotInSceneTree(GodotSDKError):
         self.engine_errors = cause.engine_errors if cause is not None else []
 
 
-class SceneError(GodotSDKError):
+class SceneError(GDWeaverError):
     """A scene operation was refused (read-only scene, wrong root, existing file)."""
 
 
-class SettingsError(GodotSDKError):
+class SettingsError(GDWeaverError):
     """A project setting could not be changed safely; project.godot was left unchanged."""
 
 
-class NodeNotFound(LookupError, GodotSDKError):
+class NodeNotFound(LookupError, GDWeaverError):
     """No node at the given path."""
 
 
-class SceneNotSafeToEdit(GodotSDKError):
+class SceneNotSafeToEdit(GDWeaverError):
     """Re-saving this scene with no edits changes it; editing it here could lose data."""
 
 
-class SharedResourceEdit(GodotSDKError):
+class SharedResourceEdit(GDWeaverError):
     """Editing a resource that belongs to another file would change every user of it."""
 
 
-class FileConflict(GodotSDKError):
+class FileConflict(GDWeaverError):
     """Refusing to overwrite a file that already exists with different content."""
 
 
-class UnsavedChanges(GodotSDKError):
+class UnsavedChanges(GDWeaverError):
     """A restart would lose work that exists only in the running engine. `.report` is the
     project.unsaved() report that lists it."""
 
@@ -220,6 +220,23 @@ class UnsavedChanges(GodotSDKError):
         self.report = report
 
 
-class ScriptInUse(GodotSDKError):
+class ScriptInUse(GDWeaverError):
     """An overwrite would change what a script extends so that the nodes and scenes using it
     can no longer take it. Nothing was written."""
+
+
+class MoveFailed(GDWeaverError):
+    """A file move could not be completed or verified. Every change it made was undone:
+    the files, the references and the moved assets are back where they were."""
+
+
+class ExportFailed(GDWeaverError):
+    """Godot's export did not produce a working build. `.log` holds Godot's output."""
+
+    def __init__(self, message: str, log: str = ""):
+        super().__init__(message)
+        self.log = log
+
+
+class ExportTemplatesMissing(ExportFailed):
+    """The export templates for this Godot version are not installed."""

@@ -1,8 +1,8 @@
 """numpy in, Godot resources out: meshes, terrain, MultiMesh instances, images and curves.
 
     import numpy as np
-    import godot_sdk as gd
-    from godot_sdk import geometry as geo
+    import gdweaver as gd
+    from gdweaver import geometry as geo
 
     heights = np.random.default_rng(1).random((65, 65)) * 4      # any (rows, cols) array
     scene.root.add(geo.terrain(heights, cell_size=2.0, material=grass))
@@ -15,7 +15,7 @@ Image, ImageTexture, Curve3D) that are saved with the scene like any other, so t
 not need numpy or this package. Conventions follow Godot: +Y is up, a grid's rows run along +Z
 and its columns along +X, and front faces wind clockwise.
 
-Needs numpy (`pip install numpy`); the rest of godot_sdk does not.
+Needs numpy (`pip install numpy`); the rest of gdweaver does not.
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from . import variant
 try:
     import numpy as np
 except ImportError as e:  # pragma: no cover - exercised only without numpy
-    raise ImportError("godot_sdk.geometry needs numpy: pip install numpy") from e
+    raise ImportError("gdweaver.geometry needs numpy: pip install numpy") from e
 
 if TYPE_CHECKING:
     from numpy.typing import ArrayLike, NDArray
@@ -41,8 +41,8 @@ __all__ = [
 
 
 def _gd() -> Any:
-    import godot_sdk
-    return godot_sdk
+    import gdweaver
+    return gdweaver
 
 
 def _f32(a: ArrayLike, width: int | None, what: str) -> NDArray:

@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from godot_sdk import engine
+from gdweaver import engine
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "examples"))
@@ -25,7 +25,7 @@ FIXTURE = ROOT / "tests" / "fixtures" / "poc_project"
 
 
 def _errors(log: str) -> list[str]:
-    return [l for l in log.splitlines() if "ERROR" in l and "GODOT_SDK" not in l]
+    return [l for l in log.splitlines() if "ERROR" in l and "GDWEAVER" not in l]
 
 
 def _sha(p: Path) -> str:
@@ -36,7 +36,7 @@ def _sha(p: Path) -> str:
 def built(tmp_path_factory):
     """Copy the fixture, run the PoC through the bridge, shut the bridge down."""
     import poc
-    from godot_sdk import launch
+    from gdweaver import launch
 
     project = tmp_path_factory.mktemp("proj") / "game"
     shutil.copytree(FIXTURE, project)
@@ -44,7 +44,7 @@ def built(tmp_path_factory):
     (project / "materials").mkdir()
 
     s = launch(project, godot=GODOT)
-    assert not (project / ".godot_sdk").exists(), "bridge files must stay outside the project"
+    assert not (project / ".gdweaver").exists(), "bridge files must stay outside the project"
     state = {"project": project, "session": s, "project_godot_sha": godot_cfg}
     poc.build_prop(s)
     state["main"] = poc.build_main(s)
@@ -61,8 +61,8 @@ def test_at01_handshake(built):
 
 
 def test_at01_bad_token_rejected(tmp_path):
-    from godot_sdk.runtime import _abort, start_bridge
-    from godot_sdk.transport import BridgeError, Connection
+    from gdweaver.runtime import _abort, start_bridge
+    from gdweaver.transport import BridgeError, Connection
     project = tmp_path / "game"
     shutil.copytree(FIXTURE, project)
     proc, port, _token, log, _, run_dir, lock, _ = start_bridge(project, godot=GODOT)
@@ -77,7 +77,7 @@ def test_at01_bad_token_rejected(tmp_path):
 
 
 def test_at02_capability_gating(built):
-    from godot_sdk.errors import RequiresCapability
+    from gdweaver.errors import RequiresCapability
     s = built["session"]
     assert not s.closed
     project = built["project"]
@@ -106,7 +106,7 @@ def test_at04_ownership_and_instance(built):
 
 
 def test_at05_variant_fidelity_after_reload(built, tmp_path):
-    from godot_sdk import Vector3, launch
+    from gdweaver import Vector3, launch
     import poc
     # A copy: the first session still holds the project's single-writer lock.
     project = tmp_path / "reload"
@@ -137,7 +137,7 @@ def test_at06_resources(built):
 
 
 def test_at07_lifetimes(built):
-    from godot_sdk import BatchError
+    from gdweaver import BatchError
     m = built["main"]
     assert m["orphans_after_free"] == 0
     s = built["session"]
@@ -174,17 +174,17 @@ def clean(built, tmp_path_factory):
     """Shut the bridge down, then copy the project to a clean folder."""
     code = built["session"].close()
     assert code == 0
-    assert not (built["project"] / ".godot_sdk").exists()
+    assert not (built["project"] / ".gdweaver").exists()
     clean = tmp_path_factory.mktemp("clean") / "game"
     shutil.copytree(built["project"], clean, ignore=shutil.ignore_patterns(".godot"))
     return clean
 
 
 def test_at10_no_sdk_residue(clean):
-    assert not (clean / ".godot_sdk").exists()
+    assert not (clean / ".gdweaver").exists()
     for p in clean.rglob("*"):
         if p.is_file() and p.suffix in {".tscn", ".tres", ".gd", ".godot", ".cfg"}:
-            assert "godot_sdk" not in p.read_text(errors="replace"), p
+            assert "gdweaver" not in p.read_text(errors="replace"), p
 
 
 def test_at11_stock_editor_opens(clean):
@@ -274,6 +274,8 @@ exclude_filter=""
 export_path=""
 
 [preset.0.options]
+
+binary_format/embed_pck=false
 """
 
 
@@ -286,8 +288,10 @@ def test_at15_export_clean(clean, tmp_path):
     r = subprocess.run([GODOT, "--headless", "--path", str(copy), "--export-pack", "Linux", str(pck)],
                        capture_output=True, text=True, timeout=300)
     assert r.returncode == 0 and pck.exists(), r.stdout + r.stderr
+    # Godot logs an error (and still exports) when the options section is empty; none allowed
+    assert not _errors(r.stdout + r.stderr), r.stdout + r.stderr
     data = pck.read_bytes()
-    for needle in (b"godot_sdk", b"GODOT_SDK", b"bridge.gd"):
+    for needle in (b"gdweaver", b"GDWEAVER", b"bridge.gd"):
         assert needle not in data, needle
     assert b"res://main.tscn" in data or b"main.tscn" in data
     run = subprocess.run([GODOT, "--headless", "--main-pack", str(pck), "res://main.tscn",

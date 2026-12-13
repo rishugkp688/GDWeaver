@@ -1,7 +1,7 @@
 """M1b generated bindings: engine-free checks (metadata, class factory, defaults, stubs).
 
 The engine-side verification of every generated class (names against ClassDB,
-instantiation, property reads) is `python -m godot_sdk.verify`; see BINDING_COVERAGE.md.
+instantiation, property reads) is `python -m gdweaver.verify`; see BINDING_COVERAGE.md.
 """
 from __future__ import annotations
 
@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
-import godot_sdk as gd
-from godot_sdk import bindings, objects, variant as v
-from godot_sdk.errors import UnsupportedValue
+import gdweaver as gd
+from gdweaver import bindings, objects, variant as v
+from gdweaver.errors import UnsupportedValue
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -45,10 +45,10 @@ def test_variant_type_and_operator_constants():
 
 
 def test_import_is_lazy_and_fast():
-    code = "import time; t=time.perf_counter(); import godot_sdk; print(time.perf_counter()-t)"
+    code = "import time; t=time.perf_counter(); import gdweaver; print(time.perf_counter()-t)"
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert float(out.stdout) < 0.5
-    code = "import godot_sdk, godot_sdk.objects as o; print(len(o._CLASSES))"
+    code = "import gdweaver, gdweaver.objects as o; print(len(o._CLASSES))"
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert out.stdout.strip() == "0", "classes must be built on first use"
 
@@ -126,7 +126,7 @@ def test_stubs_parse_and_have_helpers():
 def test_bg04_stubs_type_check(tmp_path):
     good = tmp_path / "good.py"
     good.write_text(textwrap.dedent('''
-        import godot_sdk as gd
+        import gdweaver as gd
         with gd.open_project("g", create=True) as project:
             scene = project.new_scene("res://main.tscn", root=gd.Node3D(name="Main"))
             box = scene.root.add(gd.MeshInstance3D(name="Box", mesh=gd.BoxMesh(), position=(0, 1, 0)))
@@ -139,7 +139,7 @@ def test_bg04_stubs_type_check(tmp_path):
     '''))
     bad = tmp_path / "bad.py"
     bad.write_text(textwrap.dedent('''
-        import godot_sdk as gd
+        import gdweaver as gd
         a = gd.Node3D(positon=(1, 2, 3))
         b = gd.MeshInstance3D(mesh=gd.Node3D())
         c: gd.Camera3D = gd.Node3D()

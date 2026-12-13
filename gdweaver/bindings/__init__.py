@@ -1,8 +1,8 @@
 """Generated engine bindings, loaded lazily.
 
 Each supported Godot minor version has `vMAJOR_MINOR.json.gz` (class metadata generated
-from the engine's extension_api.json by `python -m godot_sdk.generate`) and a `.pyi` stub.
-Proxy classes are built from the metadata on first use, so `import godot_sdk` stays fast.
+from the engine's extension_api.json by `python -m gdweaver.generate`) and a `.pyi` stub.
+Proxy classes are built from the metadata on first use, so `import gdweaver` stays fast.
 """
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ def select(tag: str) -> None:
     classes were built raises RuntimeError."""
     global _active
     if not (HERE / f"{tag}.json.gz").exists():
-        raise ImportError(f"no generated bindings {tag}; run: python -m godot_sdk.generate --godot <binary>")
+        raise ImportError(f"no generated bindings {tag}; run: python -m gdweaver.generate --godot <binary>")
     if tag != active() and _used:
         raise RuntimeError(f"this process already uses the {active()} bindings; a session on Godot "
                            f"{tag[1:].replace('_', '.')} needs its own Python process")
@@ -64,7 +64,7 @@ def metadata(tag: str | None = None) -> dict:
 def _load(tag: str) -> dict:
     p = HERE / f"{tag}.json.gz"
     if not p.exists():
-        raise ImportError(f"no generated bindings {tag}; run: python -m godot_sdk.generate --godot <binary>")
+        raise ImportError(f"no generated bindings {tag}; run: python -m gdweaver.generate --godot <binary>")
     with gzip.open(p, "rt", encoding="utf-8") as f:
         return json.load(f)
 

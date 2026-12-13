@@ -476,7 +476,7 @@ class Session:
 
 
 def _bridge_source() -> str:
-    return resources.files("godot_sdk").joinpath("bridge/godot_sdk_bridge.gd").read_text("utf-8")
+    return resources.files("gdweaver").joinpath("bridge/gdweaver_bridge.gd").read_text("utf-8")
 
 
 def launch(project: str | os.PathLike, godot: str | None = None, timeout: float = 60.0,
@@ -565,8 +565,8 @@ def start_bridge(project: str | os.PathLike, godot: str | None = None, timeout: 
         bridge.write_text(_bridge_source(), "utf-8")
         port_file = run_dir / "port"
         token = secrets.token_urlsafe(32)
-        env = dict(os.environ, GODOT_SDK_TOKEN=token, GODOT_SDK_PORT_FILE=str(port_file),
-                   GODOT_SDK_STARTUP_TIMEOUT=str(int(max(timeout, 5))))
+        env = dict(os.environ, GDWEAVER_TOKEN=token, GDWEAVER_PORT_FILE=str(port_file),
+                   GDWEAVER_STARTUP_TIMEOUT=str(int(max(timeout, 5))))
         cmd = [binary, "--headless", "--path", str(project), *extra_args, "--script", str(bridge)]
         if user_args:
             cmd += ["--", *(str(a) for a in user_args)]

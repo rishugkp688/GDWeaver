@@ -1,6 +1,6 @@
 """Pythonic authoring API (M1c): projects, scenes, scripts, settings and play-testing.
 
-    import godot_sdk as gd
+    import gdweaver as gd
 
     with gd.open_project("my_game", create=True) as project:
         scene = project.new_scene("res://main.tscn", root=gd.Node3D(name="Main"))
@@ -23,8 +23,9 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from . import engine, objects, variant
-from .errors import (EngineError, FileConflict, GodotSDKError, NodeNotFound, SceneError, SceneNotSafeToEdit,
+from .errors import (EngineError, FileConflict, GDWeaverError, NodeNotFound, SceneError, SceneNotSafeToEdit,
                      ScriptError, ScriptInUse, SettingsError, UnsavedChanges)
+from .files import MoveReport, ProjectFiles
 from .objects import GodotObject, ProxyBatch, ProxySession, get_class, helper
 from .runtime import launch
 
@@ -87,7 +88,7 @@ def _engine_minor(godot: str | None) -> str:
     try:
         v, _ = engine.engine_version(engine.find_godot(godot))
         return f"{v[0]}.{v[1]}"
-    except GodotSDKError:
+    except GDWeaverError:
         return bindings.active()[1:].replace("_", ".")   # no binary: the bindings in use
 
 
@@ -117,7 +118,7 @@ class Project:
 
     def start(self) -> "Project":
         if self._s is not None and not self._s.closed:
-            raise GodotSDKError("this project is already open")
+            raise GDWeaverError("this project is already open")
         self._singletons.clear()
         self._scenes.clear()
         self._saved_res.clear()
@@ -151,7 +152,7 @@ class Project:
         its save, a saved .tres changed since, an authored node tree outside any scene, a
         project setting not in project.godot). discard_unsaved=True restarts anyway."""
         if self.scripts._deferred is not None:
-            raise GodotSDKError("cannot restart inside `with project.scripts.deferred():` "
+            raise GDWeaverError("cannot restart inside `with project.scripts.deferred():` "
                                 "(its stand-ins live in this session); restart before or after the block")
         if not discard_unsaved:
             report = self.unsaved()
@@ -229,7 +230,7 @@ class Project:
     @property
     def session(self) -> ProxySession:
         if self._s is None:
-            raise GodotSDKError("the project is not open; use `with gd.open_project(...) as project:`")
+            raise GDWeaverError("the project is not open; use `with gd.open_project(...) as project:`")
         self._s._check_open()
         return self._s
 
@@ -254,6 +255,8 @@ class Project:
             raise AttributeError(name)
         from . import bindings
         if name in bindings.metadata()["singletons"]:
+            if bindings.metadata()["classes"].get(name, {}).get("api") == "editor":
+                get_class(name)        # raises the editor-class AttributeError, before the engine is asked
             if name not in self._singletons:
                 obj = self.session.singleton(name)
                 cls = get_class(name)
@@ -384,7 +387,7 @@ class Project:
                     "allow_outside": True})
             try:
                 b.commit()
-            except GodotSDKError as e:
+            except GDWeaverError as e:
                 root.free()
                 raise SceneNotSafeToEdit(f"{path} cannot be re-saved here without changes: {e}") from e
             diff = scene_text_diff(f.read_text(), tmp.read_text())
@@ -451,7 +454,7 @@ class Project:
     def save_image(self, image: Any, path: str, *, overwrite: bool = False) -> GodotObject:
         """Write an image file into the project, import it and return the imported Texture2D.
 
-        image: a gd.Image or a numpy array (see godot_sdk.geometry.image). The extension picks
+        image: a gd.Image or a numpy array (see gdweaver.geometry.image). The extension picks
         the format: .png (8-bit), .exr (float data such as heightmaps), .webp or .jpg. Unlike an
         embedded ImageTexture, the result is an ordinary imported asset, which the editor
         re-saves unchanged."""
@@ -469,15 +472,62 @@ class Project:
         target.parent.mkdir(parents=True, exist_ok=True)
         err = getattr(image, writers[ext])(str(target))
         if err != 0 or not target.exists():
-            raise GodotSDKError(f"Image.{writers[ext]}({path}) failed with error {err}")
+            raise GDWeaverError(f"Image.{writers[ext]}({path}) failed with error {err}")
         self.import_files()
         return self.load(path, cache="replace")
+
+
+    # files and export -----------------------------------------------------------------------
+    @property
+    def files(self) -> "SessionFiles":
+        """The project's reference graph (dependencies, references_to, missing, move); see
+        gdweaver.files. Queries read the files on disk, so save first what they should see."""
+        return SessionFiles(self)
+
+    def export(self, platform: str = "linux", output: str | os.PathLike | None = None,
+               **kwargs: Any) -> Any:
+        """Export a build with Godot's exporter (see gdweaver.export.export_project for the
+        arguments and checks). Godot exports the files on disk, so this is refused with
+        UnsavedChanges while project.unsaved() reports work the build would not contain."""
+        self.session
+        report = self.unsaved()
+        if report:
+            raise UnsavedChanges("project.export()", report)
+        from .export import export_project
+        kwargs.setdefault("godot", self._godot)
+        return export_project(self.path, platform, output, **kwargs)
+
+
+class SessionFiles(ProjectFiles):
+    """project.files: ProjectFiles for an open project. A move closes the engine, moves the
+    files and starts the engine again (its caches hold the old paths): proxies from before the
+    move belong to the closed session, as after project.restart()."""
+
+    def __init__(self, project: Project):
+        super().__init__(project.path, godot=project._godot)
+        self._project = project
+
+    def move(self, src: str, dst: str, **kwargs: Any) -> MoveReport:
+        p = self._project
+        p.session
+        if p.scripts._deferred is not None:
+            raise GDWeaverError("cannot move files inside `with project.scripts.deferred():`")
+        report = p.unsaved()
+        if report:
+            raise UnsavedChanges("project.files.move()", report)
+        p.close()
+        p._s = None
+        p._singletons.clear()
+        try:
+            return super().move(src, dst, **kwargs)
+        finally:
+            p.start()
 
 
 def _run_dir(s: ProxySession) -> Path:
     """The session's temporary folder (outside the project; removed when it closes)."""
     if s.run_dir is None:
-        raise GodotSDKError("this session has no temporary folder")
+        raise GDWeaverError("this session has no temporary folder")
     return s.run_dir
 
 
@@ -586,7 +636,7 @@ class Scene:
         try:
             b.commit()
             return scene_text_diff(self.project.abspath(self.path).read_text(), tmp.read_text())
-        except GodotSDKError as e:
+        except GDWeaverError as e:
             return [f"cannot be saved as it is: {str(e).splitlines()[0]}"]
         finally:
             tmp.unlink(missing_ok=True)
@@ -612,7 +662,7 @@ def _files_referencing(project: Path, res_path: str) -> list[str]:
     out = []
     for f in project.rglob("*"):
         rel = f.relative_to(project)
-        if rel.parts[0] in (".godot", ".godot_sdk") or not f.is_file():
+        if rel.parts[0] in (".godot", ".gdweaver") or not f.is_file():
             continue
         if f.suffix not in _TEXT_RESOURCES + _BINARY_RESOURCES or "res://" + rel.as_posix() == res_path:
             continue
@@ -738,7 +788,7 @@ class Scripts:
         try:
             old = self.p.load(path)
             old_base = str(s.call(old, "get_instance_base_type"))
-        except GodotSDKError:
+        except GDWeaverError:
             return                       # the old file does not load: nothing can be using it
         if not new_base or not old_base or new_base == old_base:
             return
@@ -777,7 +827,7 @@ class Scripts:
         try:
             s.set(script, "source_code", previous.decode("utf-8", "replace"))
             s.call(script, "reload", True)
-        except GodotSDKError:
+        except GDWeaverError:
             pass                         # the original error is the one to report
         finally:
             s._forget_all_scripts()
@@ -786,7 +836,7 @@ class Scripts:
         s = self.p.session
         try:
             err = s.call(script, "reload", True)
-        except GodotSDKError as e:
+        except GDWeaverError as e:
             raise ScriptError(path, [{"line": 0, "message": str(e)}]) from e
         finally:
             s._forget_all_scripts()
@@ -806,7 +856,7 @@ class DeferredScripts:
 
     def __enter__(self) -> "DeferredScripts":
         if self.s._deferred is not None:
-            raise GodotSDKError("project.scripts.deferred() blocks do not nest")
+            raise GDWeaverError("project.scripts.deferred() blocks do not nest")
         self.s._deferred = self
         return self
 
@@ -1089,7 +1139,7 @@ class Game:
         Godot 4.6 syncs regions and maps asynchronously by default, so a path query right after
         a scene starts comes back empty for a few frames. A map counts as ready once all of its
         regions have synced and the map has rebuilt after that (or, with synchronous maps, has
-        stayed unchanged for 3 frames). Returns the frames advanced; raises GodotSDKError if a
+        stayed unchanged for 3 frames). Returns the frames advanced; raises GDWeaverError if a
         map is not ready after max_frames."""
         s = self.p.session
         servers = [self.p.NavigationServer3D, self.p.NavigationServer2D]
@@ -1123,7 +1173,7 @@ class Game:
                     done = False
             if done:
                 return frame
-        raise GodotSDKError(f"navigation maps were still syncing after {max_frames} physics frames")
+        raise GDWeaverError(f"navigation maps were still syncing after {max_frames} physics frames")
 
     def press(self, action: str, strength: float = 1.0) -> None:
         self.p.session.call(self.p.Input, "action_press", variant.StringName(action), float(strength))
@@ -1166,7 +1216,7 @@ class _NodeHelpers:
                 with objects.ProxyBatch(s) as b:
                     refs = [b.get(k, "name") for k in kids]
                 names = [str(r.value) for r in refs]
-            except GodotSDKError:
+            except GDWeaverError:
                 pass
             m = difflib.get_close_matches(path.split("/")[-1], names, n=1)
             raise NodeNotFound(f"no node {path!r} under {s.get(self, 'name')}."
@@ -1297,7 +1347,7 @@ class _MeshInstanceHelpers:
         else:
             mat = s.call(self, "get_active_material", int(surface))
         if mat is None:
-            raise GodotSDKError(f"{self!r} has no material on surface {surface or 0} to copy")
+            raise GDWeaverError(f"{self!r} has no material on surface {surface or 0} to copy")
         copy = s.call(mat, "duplicate", False)
         if surface is None:
             s.set(self, "material_override", copy)

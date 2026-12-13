@@ -1,4 +1,4 @@
-# godot_sdk – M0 handoff
+# gdweaver – M0 handoff
 
 > **Historical (M0).** M0.5 and M1 are complete in 0.2.0.dev0: B-01…B-09 below are fixed,
 > and the bound-vector caution is implemented and covered by VB-01…VB-07. For the current
@@ -27,7 +27,7 @@ Nothing here has run on a real engine yet. Only `tests/test_unit.py` (22 tests, 
 
 ## Commands
 
-Run from the unzipped `godot-sdk` folder. Steps stop at the first failure; send back the output.
+Run from the unzipped `gdweaver` folder. Steps stop at the first failure; send back the output.
 
 ### 1. Set up
 
@@ -55,17 +55,17 @@ Windows (PowerShell):
 
 macOS / Linux:
 
-    mkdir -p tests/fixtures/poc_project/.godot_sdk
-    cp godot_sdk/bridge/godot_sdk_bridge.gd tests/fixtures/poc_project/.godot_sdk/bridge.gd
-    "$GODOT_BIN" --headless --path tests/fixtures/poc_project --check-only --script res://.godot_sdk/bridge.gd; echo "exit=$?"
-    rm -rf tests/fixtures/poc_project/.godot_sdk
+    mkdir -p tests/fixtures/poc_project/.gdweaver
+    cp gdweaver/bridge/gdweaver_bridge.gd tests/fixtures/poc_project/.gdweaver/bridge.gd
+    "$GODOT_BIN" --headless --path tests/fixtures/poc_project --check-only --script res://.gdweaver/bridge.gd; echo "exit=$?"
+    rm -rf tests/fixtures/poc_project/.gdweaver
 
 Windows (PowerShell):
 
-    New-Item -ItemType Directory -Force tests\fixtures\poc_project\.godot_sdk | Out-Null
-    Copy-Item godot_sdk\bridge\godot_sdk_bridge.gd tests\fixtures\poc_project\.godot_sdk\bridge.gd
-    & $env:GODOT_BIN --headless --path tests\fixtures\poc_project --check-only --script res://.godot_sdk/bridge.gd; "exit=$LASTEXITCODE"
-    Remove-Item -Recurse tests\fixtures\poc_project\.godot_sdk
+    New-Item -ItemType Directory -Force tests\fixtures\poc_project\.gdweaver | Out-Null
+    Copy-Item gdweaver\bridge\gdweaver_bridge.gd tests\fixtures\poc_project\.gdweaver\bridge.gd
+    & $env:GODOT_BIN --headless --path tests\fixtures\poc_project --check-only --script res://.gdweaver/bridge.gd; "exit=$LASTEXITCODE"
+    Remove-Item -Recurse tests\fixtures\poc_project\.gdweaver
 
 Expect `exit=0` and no `SCRIPT ERROR` lines. Any parse error here is bug B-00; send it.
 
@@ -88,7 +88,7 @@ Windows: copy `tests\fixtures\poc_project` to e.g. `C:\temp\poc_game`, then
 
 Pass: the editor opens the project with no errors in the Output panel; `main.tscn` shows the
 box, sphere, floor, light, camera, prop instance and Player; running it rotates the Player and
-prints `PLAYER_ROTATION` in the Output panel. No `.godot_sdk` folder remains.
+prints `PLAYER_ROTATION` in the Output panel. No `.gdweaver` folder remains.
 
 ### 6. Send back
 
@@ -108,7 +108,7 @@ from the editor's Output panel (a screenshot is fine).
 | B-05 | No engine error capture | bridge | An op can report success when Godot only printed an error |
 | B-06 | No frame size limit, no protocol version check, reply ids not matched | transport | Malformed input not rejected cleanly |
 | B-07 | No startup timeout; no automatic import step | bridge, launcher | Bridge waits forever if no client; projects needing imported assets fail on a fresh clone (the PoC fixture has none) |
-| B-08 | Bridge copied into `<project>/.godot_sdk/` | launcher | Left behind if Python is killed with -9 |
+| B-08 | Bridge copied into `<project>/.gdweaver/` | launcher | Left behind if Python is killed with -9 |
 | B-09 | AT-02, AT-13, AT-15 not implemented | tests | Capability gating, re-save stability and export not covered |
 
 ## Assumptions M0 settles first

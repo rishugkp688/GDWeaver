@@ -17,7 +17,7 @@ from .errors import (AuthenticationError, BridgeError, EngineLost, EngineTimeout
                      ProtocolError)
 
 MAX_FRAME = 64 * 1024 * 1024
-DEBUG = bool(os.environ.get("GODOT_SDK_DEBUG"))
+DEBUG = bool(os.environ.get("GDWEAVER_DEBUG"))
 
 __all__ = ["Connection", "BridgeError", "MAX_FRAME"]
 
@@ -42,7 +42,7 @@ class Connection:
         if len(data) > MAX_FRAME:
             raise ProtocolError(f"request of {len(data)} bytes exceeds the {MAX_FRAME} byte frame limit")
         if DEBUG:
-            print("godot_sdk >>", data[:2000].decode("utf-8", "replace"))
+            print("gdweaver >>", data[:2000].decode("utf-8", "replace"))
         self.sock.sendall(struct.pack(">I", len(data)) + data)
 
     def _recv_exact(self, n: int) -> bytes:
@@ -60,7 +60,7 @@ class Connection:
             raise ProtocolError(f"reply frame of {n} bytes exceeds the {MAX_FRAME} byte limit")
         raw = self._recv_exact(n)
         if DEBUG:
-            print("godot_sdk <<", raw[:2000].decode("utf-8", "replace"))
+            print("gdweaver <<", raw[:2000].decode("utf-8", "replace"))
         try:
             msg = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as e:

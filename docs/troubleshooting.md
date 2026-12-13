@@ -2,7 +2,7 @@
 
 Start with `gdweaver doctor`. It checks the whole setup and prints a fix for each problem.
 
-Every exception derives from `gd.GodotSDKError` and names the Godot object and operation
+Every exception derives from `gd.GDWeaverError` and names the Godot object and operation
 involved. The most common ones are below.
 
 ## Setup
@@ -10,7 +10,7 @@ involved. The most common ones are below.
 | Error | Cause | Fix |
 | --- | --- | --- |
 | `UnsupportedEngine: no Godot binary found` | No `godot=`, no `GODOT_BIN`, no `godot` on PATH | `export GODOT_BIN=/path/to/Godot_v4.6-stable_...` |
-| `UnsupportedEngine: Godot 4.x is not supported` | A version other than 4.6 | Use Godot 4.6.x, or regenerate the bindings (`python -m godot_sdk.generate --godot <binary>`; untested) |
+| `UnsupportedEngine: Godot 4.x is not supported` | A version other than 4.6 | Use Godot 4.6.x, or regenerate the bindings (`python -m gdweaver.generate --godot <binary>`; untested) |
 | `UnsupportedEngine: ... is the .NET build` | The Mono/.NET download | Use the standard build |
 | `ProjectLocked` | Another session (maybe in another terminal) has the project open | Close it. A crashed session releases its lock automatically |
 | `EngineStartError` | Godot exited before the bridge started | Read the log in the message. Often a broken `project.godot` or an autoload that fails |
@@ -49,6 +49,18 @@ involved. The most common ones are below.
 | `scene cannot be saved without losing content: ... removed` | Deleting a node that comes from an instanced sub-scene | Not supported yet. Edit the sub-scene itself |
 | `node X comes back after save ... cannot remove or rename` | An inherited scene removed or renamed a node of its base | Hide it (`visible = False`) or change the base scene. The file was left as it was |
 | `saved scene ... no longer inherits` | The saved file lost its link to the base scene | Report it with the scene; the file was left as it was |
+
+## Moving files and exporting
+
+| Error | Cause | Fix |
+| --- | --- | --- |
+| `FileConflict: ... a move never overwrites` | The destination exists | Choose a free path, or move or delete the other file yourself |
+| `MoveFailed: ... binary file(s) refer to it` | A `.scn`/`.res` holds the path, and its bytes cannot be rewritten | Save that resource as `.tscn`/`.tres`, or do this move in the editor |
+| `MoveFailed: after the move Godot could not load ...` | Something the scan cannot rewrite (a relative preload, a path built in code) broke | The message names the file. Make that reference a `res://` path, then move again. Everything was put back |
+| `ExportTemplatesMissing` | No export templates for this Godot version | `gdweaver templates --download`, or `--install file.tpz` |
+| `ExportFailed: references to files that do not exist` | `files.missing()` found broken references | Fix them, or pass `allow_missing=True` (`--allow-missing`) |
+| `ExportFailed: ... Godot logged errors` | Godot's exporter refused the preset or a file | Godot's message follows, for example the missing template path for another architecture |
+| `ExportFailed: the exported build did not run cleanly` | The build starts but a script or resource fails at run time | `result.run_output` and the message show Godot's errors. Run `gdweaver run` on the project to reproduce |
 
 ## Play-tests
 

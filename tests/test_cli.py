@@ -7,14 +7,14 @@ import sys
 
 import pytest
 
-from godot_sdk import cli
+from gdweaver import cli
 from conftest import GODOT, needs_godot
 
 pytestmark = needs_godot
 
 
 def gdw(*args, cwd=None):
-    return subprocess.run([sys.executable, "-m", "godot_sdk", *args], capture_output=True, text=True,
+    return subprocess.run([sys.executable, "-m", "gdweaver", *args], capture_output=True, text=True,
                           cwd=cwd, env=dict(os.environ, GODOT_BIN=GODOT), timeout=300)
 
 
@@ -25,7 +25,7 @@ def test_doctor_runs_a_real_session():
 
 
 def test_doctor_reports_a_missing_binary(tmp_path):
-    r = subprocess.run([sys.executable, "-m", "godot_sdk", "doctor", "--godot", str(tmp_path / "nope")],
+    r = subprocess.run([sys.executable, "-m", "gdweaver", "doctor", "--godot", str(tmp_path / "nope")],
                        capture_output=True, text=True, timeout=60)
     assert r.returncode == 1 and "FAIL" in r.stdout and "GODOT_BIN" in r.stdout
 
@@ -35,7 +35,7 @@ def test_new_builds_a_starter_that_runs(tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
     game = tmp_path / "demo" / "game"
     assert (tmp_path / "demo" / "build.py").exists() and (game / "main.tscn").exists()
-    assert not (game / ".godot_sdk").exists()                 # nothing of the SDK left behind
+    assert not (game / ".gdweaver").exists()                 # nothing of the SDK left behind
     r = gdw("run", str(game), "--frames", "20")
     assert r.returncode == 0, r.stdout + r.stderr
     r = gdw("new", str(tmp_path / "demo"))

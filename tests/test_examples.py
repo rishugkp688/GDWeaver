@@ -6,7 +6,7 @@ import os
 
 import pytest
 
-import godot_sdk as gd
+import gdweaver as gd
 from conftest import GODOT, ROOT, needs_godot
 
 pytestmark = needs_godot
@@ -28,8 +28,8 @@ def test_quickstart(tmp_path):
     assert r.ok, r.output
 
 
-@pytest.mark.skipif(not os.environ.get("GODOT_SDK_VISUAL_TESTS"),
-                    reason="opens a window: set GODOT_SDK_VISUAL_TESTS=1 on a machine with a display")
+@pytest.mark.skipif(not os.environ.get("GDWEAVER_VISUAL_TESTS"),
+                    reason="opens a window: set GDWEAVER_VISUAL_TESTS=1 on a machine with a display")
 def test_capture_frames_experimental(tmp_path):
     d = _load("quickstart").build(tmp_path / "game", godot=GODOT)
     frames = gd.engine.capture_frames(d, tmp_path / "frames", frames=10, godot=GODOT)

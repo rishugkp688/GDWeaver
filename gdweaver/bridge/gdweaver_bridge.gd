@@ -1,8 +1,8 @@
 extends SceneTree
-## godot_sdk runtime bridge (protocol 3). Run with:
+## gdweaver runtime bridge (protocol 3). Run with:
 ##   godot --headless --path <project> --script <absolute path outside the project>
 ## Trusted local development tool: listens on 127.0.0.1 only and requires the
-## per-session token passed in the GODOT_SDK_TOKEN environment variable.
+## per-session token passed in the GDWEAVER_TOKEN environment variable.
 ## The bridge is generic: it knows no engine classes, only the operations in _run_op.
 
 const PROTOCOL := 3
@@ -100,24 +100,24 @@ func _initialize() -> void:
 	OS.add_logger(_logger)
 	Engine.max_fps = 120
 	_start_ms = Time.get_ticks_msec()
-	var t := OS.get_environment("GODOT_SDK_STARTUP_TIMEOUT")
+	var t := OS.get_environment("GDWEAVER_STARTUP_TIMEOUT")
 	if t.is_valid_int():
 		_startup_timeout_ms = int(t) * 1000
-	var cap := OS.get_environment("GODOT_SDK_OUT_CAP")
+	var cap := OS.get_environment("GDWEAVER_OUT_CAP")
 	if cap.is_valid_int():
 		OUT_CAP = int(cap)
-	_token = OS.get_environment("GODOT_SDK_TOKEN")
+	_token = OS.get_environment("GDWEAVER_TOKEN")
 	if _token.is_empty():
-		printerr("GODOT_SDK_ERROR no token in GODOT_SDK_TOKEN")
+		printerr("GDWEAVER_ERROR no token in GDWEAVER_TOKEN")
 		_stop(2)
 		return
 	var err := _server.listen(0, "127.0.0.1")
 	if err != OK:
-		printerr("GODOT_SDK_ERROR listen failed: ", error_string(err))
+		printerr("GDWEAVER_ERROR listen failed: ", error_string(err))
 		_stop(2)
 		return
 	var port := _server.get_local_port()
-	var port_file := OS.get_environment("GODOT_SDK_PORT_FILE")
+	var port_file := OS.get_environment("GDWEAVER_PORT_FILE")
 	if not port_file.is_empty():
 		var tmp := port_file + ".tmp"
 		var f := FileAccess.open(tmp, FileAccess.WRITE)
@@ -125,7 +125,7 @@ func _initialize() -> void:
 			f.store_string(str(port))
 			f.close()
 			DirAccess.rename_absolute(tmp, port_file)
-	print("GODOT_SDK_READY ", port)
+	print("GDWEAVER_READY ", port)
 
 
 func _stop(code: int) -> void:
@@ -140,7 +140,7 @@ func _process(_delta: float) -> bool:
 			_peer.set_no_delay(true)
 			_server.stop()  # one client per bridge process
 		elif Time.get_ticks_msec() - _start_ms > _startup_timeout_ms:
-			printerr("GODOT_SDK_ERROR no client connected within %d s" % (_startup_timeout_ms / 1000))
+			printerr("GDWEAVER_ERROR no client connected within %d s" % (_startup_timeout_ms / 1000))
 			_stop(3)
 	var t0 := Time.get_ticks_usec()
 	var last := t0
@@ -179,7 +179,7 @@ func _finalize() -> void:
 	OS.remove_logger(_logger)
 	_free_created()
 	_handles.clear()
-	print("GODOT_SDK_BYE freed=%d" % _freed_at_exit)
+	print("GDWEAVER_BYE freed=%d" % _freed_at_exit)
 
 
 var _freed_at_exit := 0
@@ -236,7 +236,7 @@ func _read() -> void:
 func _fatal(id, code: int, message: String) -> void:
 	## Protocol violation: report once, then close. A desynchronised stream is never reused.
 	_logger.take()
-	printerr("GODOT_SDK_ERROR ", message)
+	printerr("GDWEAVER_ERROR ", message)
 	_error(id, code, message)
 	_queue.clear()
 	_close_after_flush = true
@@ -253,7 +253,7 @@ func _send(obj: Dictionary) -> void:
 			"data": null}}).to_utf8_buffer()
 	if _out.size() - _out_pos + bytes.size() > OUT_CAP:
 		# A command response must never be dropped silently: give up on the client.
-		printerr("GODOT_SDK_ERROR client is not reading; outgoing buffer over %d bytes" % OUT_CAP)
+		printerr("GDWEAVER_ERROR client is not reading; outgoing buffer over %d bytes" % OUT_CAP)
 		_peer.disconnect_from_host()
 		_stop(5)
 		return

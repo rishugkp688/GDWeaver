@@ -10,9 +10,9 @@ import threading
 
 import pytest
 
-import godot_sdk as gd
+import gdweaver as gd
 from conftest import GODOT, needs_godot
-from godot_sdk.errors import (NoActiveSession, NotCommitted, NotInSceneTree, OperationNotExecuted,
+from gdweaver.errors import (NoActiveSession, NotCommitted, NotInSceneTree, OperationNotExecuted,
                               SessionClosed, StaleObjectError, UnsupportedValue, WrongSession)
 
 pytestmark = needs_godot
@@ -129,7 +129,7 @@ def test_ol04_unparented_nodes_freed_at_close(tmp_path):
     o = p.orphans()
     assert o["created_unparented"] == 6
     p.close()
-    assert any("GODOT_SDK_BYE freed=6" in l for l in p._s.log), p._s.log[-5:]
+    assert any("GDWEAVER_BYE freed=6" in l for l in p._s.log), p._s.log[-5:]
     with pytest.raises(SessionClosed):
         kept[0].get_name()
 
@@ -160,7 +160,7 @@ def test_ol06_closed_and_other_session(tmp_path):
     with pytest.raises(SessionClosed):
         a.position.y = 1
     # Two sessions open at once: a proxy from one is refused by the other, before sending.
-    import godot_sdk.objects as o
+    import gdweaver.objects as o
     pb = gd.open_project(tmp_path / "b", create=True, godot=GODOT).start()
     pc = gd.open_project(tmp_path / "c", create=True, godot=GODOT).start()
     try:

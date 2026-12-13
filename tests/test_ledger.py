@@ -1,13 +1,13 @@
-"""Usage ledger (godot_sdk.ledger) against the real Godot binary: what it attributes to which
+"""Usage ledger (gdweaver.ledger) against the real Godot binary: what it attributes to which
 class, how batch outcomes map to ok/warned/failed, and the per-process file and merge."""
 from __future__ import annotations
 
 import pytest
 
-import godot_sdk as gd
+import gdweaver as gd
 from conftest import GODOT, needs_godot
-from godot_sdk import ledger
-from godot_sdk.errors import BatchError
+from gdweaver import ledger
+from gdweaver.errors import BatchError
 
 pytestmark = needs_godot
 

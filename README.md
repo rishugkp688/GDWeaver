@@ -8,8 +8,8 @@ play-tests of the result. What ends up on disk is an ordinary Godot project (`.t
 `.gd`, `project.godot`) that the stock editor opens and the stock binary runs, with no
 dependency on this package.
 
-> Status: **0.4 (dev)**: Godot 4.6 and 4.5, Linux, 338 tests passing against the real engine (each version).
-> See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) before relying on it.
+> Status: **0.5.0a1 (alpha)**: Godot 4.6 and 4.5, Linux, Python 3.10 to 3.14. The test suite runs against the real engine; see TEST_RESULTS.md.
+> See [KNOWN_LIMITATIONS.md](https://github.com/rishugkp688/GDWeaver/blob/main/KNOWN_LIMITATIONS.md) before relying on it.
 
 ## Why this exists
 
@@ -42,7 +42,7 @@ are built and checked that way in the test suite.
 
 ```
 your_script.py ──JSON-RPC over 127.0.0.1──▶ godot --headless --script bridge.gd
-   (godot_sdk)                                  (stock Godot 4.6 editor binary)
+   (gdweaver)                                  (stock Godot 4.6 editor binary)
                                                         │
                                                         ▼
                                           my_game/  .tscn  .tres  .gd  project.godot
@@ -60,35 +60,38 @@ privileges, and anything the client sends runs with full engine access.
 
 Start here:
 
-- [Getting started](docs/getting-started.md): install, `gdweaver doctor`, your first project in five minutes.
-- [Concepts](docs/concepts.md): sessions, proxies, value semantics, batches and the save checks.
-- [Cookbook](docs/cookbook.md): scenes, prefabs, materials, scripts, signals, input, UI, navigation and editing existing projects.
-- [Python data](docs/python-data.md): numpy to meshes, terrain, MultiMesh, images and curves; importing assets made by other libraries.
-- [Testing](docs/testing.md): play-tests from pytest, stock runs, screenshots, CI.
-- [Troubleshooting](docs/troubleshooting.md): every error, its cause and the fix.
+- [Getting started](https://github.com/rishugkp688/GDWeaver/blob/main/docs/getting-started.md): install, `gdweaver doctor`, your first project in five minutes.
+- [Concepts](https://github.com/rishugkp688/GDWeaver/blob/main/docs/concepts.md): sessions, proxies, value semantics, batches and the save checks.
+- [Cookbook](https://github.com/rishugkp688/GDWeaver/blob/main/docs/cookbook.md): scenes, prefabs, materials, scripts, signals, input, UI, navigation and editing existing projects.
+- [Python data](https://github.com/rishugkp688/GDWeaver/blob/main/docs/python-data.md): numpy to meshes, terrain, MultiMesh, images and curves; importing assets made by other libraries.
+- [Testing](https://github.com/rishugkp688/GDWeaver/blob/main/docs/testing.md): play-tests from pytest, stock runs, screenshots, CI.
+- [Troubleshooting](https://github.com/rishugkp688/GDWeaver/blob/main/docs/troubleshooting.md): every error, its cause and the fix.
 
 Reference:
 
-- [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md): what is partial, unsupported or design-only.
-- [TEST_RESULTS.md](TEST_RESULTS.md): exact commands and results.
-- [BINDING_COVERAGE.md](BINDING_COVERAGE.md): what the generated bindings cover.
-- [AGENTS.md](AGENTS.md): rules for anyone, human or agent, changing this code.
-- [CHANGELOG.md](CHANGELOG.md): what changed.
-- [HANDOFF.md](HANDOFF.md): the M0 handoff, kept for its setup and check commands.
+- [KNOWN_LIMITATIONS.md](https://github.com/rishugkp688/GDWeaver/blob/main/KNOWN_LIMITATIONS.md): what is partial, unsupported or design-only.
+- [TEST_RESULTS.md](https://github.com/rishugkp688/GDWeaver/blob/main/TEST_RESULTS.md): exact commands and results.
+- [BINDING_COVERAGE.md](https://github.com/rishugkp688/GDWeaver/blob/main/BINDING_COVERAGE.md): what the generated bindings cover.
+- [AGENTS.md](https://github.com/rishugkp688/GDWeaver/blob/main/AGENTS.md): rules for anyone, human or agent, changing this code.
+- [CHANGELOG.md](https://github.com/rishugkp688/GDWeaver/blob/main/CHANGELOG.md): what changed.
+- [HANDOFF.md](https://github.com/rishugkp688/GDWeaver/blob/main/HANDOFF.md): the M0 handoff, kept for its setup and check commands.
 
-> The project is called GDWeaver; the Python package is still imported as `godot_sdk`.
+> One name everywhere: the project is GDWeaver, the package is `gdweaver` on PyPI, you
+> `import gdweaver as gd`, and the command is `gdweaver`.
 
 ## Install
 
-    python -m venv .venv && .venv/bin/pip install -e '.[numpy]'    # or '.[dev]' to run the tests
+    python -m venv .venv && .venv/bin/pip install 'gdweaver[numpy]'  # from a checkout: pip install -e '.[dev]'
     export GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64        # Godot 4.6 or 4.5 editor binary (others are refused)
     gdweaver doctor                                                 # checks everything with a real session
     gdweaver new my_game                                            # a starter build script, built and play-tested
+    gdweaver export my_game/game --platform linux                   # a build, checked by running it
+    gdweaver skill --install .claude/skills                         # teach a coding agent to use it
 
 ## Quickstart (`examples/quickstart.py`, run by the test suite)
 
 ```python
-import godot_sdk as gd
+import gdweaver as gd
 
 with gd.open_project("my_game", create=True) as project:
     scene = project.new_scene("res://main.tscn", root=gd.Node3D(name="Main"))
@@ -115,11 +118,11 @@ Then run `godot --path my_game`. The game needs nothing from this package.
 
 ## Python's libraries, Godot's engine
 
-Python's libraries compute the content, and Godot stores and runs it. `godot_sdk.geometry`
+Python's libraries compute the content, and Godot stores and runs it. `gdweaver.geometry`
 turns numpy arrays into ordinary Godot resources, and packed arrays accept numpy directly:
 
 ```python
-from godot_sdk import geometry as geo
+from gdweaver import geometry as geo
 
 heights = erode(fbm_noise((257, 257)))                    # your numpy code
 level.add(geo.terrain(heights, cell_size=1.5, material=ground, colors=colours_from_slope(heights)))
@@ -131,9 +134,9 @@ tex = project.save_image(heights.astype("float32"), "res://terrain/height.exr") 
 Files written by other libraries (trimesh, Pillow, soundfile, ...) are imported mid-session
 with `project.import_files()`. `examples/island/build.py` generates an island with fractal
 noise, thermal erosion, slope-based colours and rejection-sampled forests, then play-tests it.
-See [Python data](docs/python-data.md).
+See [Python data](https://github.com/rishugkp688/GDWeaver/blob/main/docs/python-data.md).
 
-![island](docs/evidence/island.png)
+![island](https://raw.githubusercontent.com/rishugkp688/GDWeaver/main/docs/evidence/island.png)
 
 ## The 2D platformer benchmark
 
@@ -188,8 +191,8 @@ first-person zombie survival shooter with one level, a crossroads at sundown:
 of all 18 scenes, an autopilot run in the stock binary from the menu through waves 5 and 6 to
 the victory screen, and a scripted session (movement, a headshot kill, damage, the death screen).
 
-![menu](docs/evidence/hollow_creek_menu.png)
-![gameplay](docs/evidence/hollow_creek_play.png)
+![menu](https://raw.githubusercontent.com/rishugkp688/GDWeaver/main/docs/evidence/hollow_creek_menu.png)
+![gameplay](https://raw.githubusercontent.com/rishugkp688/GDWeaver/main/docs/evidence/hollow_creek_play.png)
 
 ## RIDGELINE: a 3D racing game
 
@@ -215,8 +218,8 @@ editor re-save of all 8 scenes, an autopilot race in the stock binary from the m
 laps to the results screen, and scripted driving (start lights, throttle, steering, braking,
 reset, rivals' progress, pause and quality presets).
 
-![menu](docs/evidence/ridgeline_menu.png)
-![race](docs/evidence/ridgeline_race.png)
+![menu](https://raw.githubusercontent.com/rishugkp688/GDWeaver/main/docs/evidence/ridgeline_menu.png)
+![race](https://raw.githubusercontent.com/rishugkp688/GDWeaver/main/docs/evidence/ridgeline_race.png)
 
 ## ARCANE ASCENT: a 3D platformer with magic spells
 
@@ -244,8 +247,8 @@ checkpoint 3, checks the jump model against the engine, and runs a scripted sess
 the double jump, braziers and rising stones, killing a slime, the locked and then unlocked
 Frost, an ice raft to stand on, falling into the lake, the Wind Dash, gems and the finish).
 
-![menu](docs/evidence/arcane_ascent_menu.png)
-![lake](docs/evidence/arcane_ascent_lake.png)
+![menu](https://raw.githubusercontent.com/rishugkp688/GDWeaver/main/docs/evidence/arcane_ascent_menu.png)
+![lake](https://raw.githubusercontent.com/rishugkp688/GDWeaver/main/docs/evidence/arcane_ascent_lake.png)
 
 ## API overview
 
@@ -268,9 +271,12 @@ Frost, an ice raft to stand on, falling into the lake, the Wind Dash, gems and t
 | Materials | `mesh_instance.make_material_unique(surface)` |
 | Input | `project.settings.input_actions({"jump": ["Space", "joy:0"], "fire": ["mouse:left"]})` |
 | Assets | `project.import_files()` imports files added mid-session; `project.save_image(array_or_image, "res://t.png")` writes, imports and returns a Texture2D |
-| numpy | `gd.PackedVector3Array(np_array)`, `.to_numpy()`; `godot_sdk.geometry`: `array_mesh`, `terrain`, `heightmap_mesh`/`_shape`, `transforms`, `multimesh`, `image`, `texture`, `curve3d` |
+| numpy | `gd.PackedVector3Array(np_array)`, `.to_numpy()`; `gdweaver.geometry`: `array_mesh`, `terrain`, `heightmap_mesh`/`_shape`, `transforms`, `multimesh`, `image`, `texture`, `curve3d` |
 | MultiMesh | `set_instance_transform/_2d/_color/_custom_data` work while authoring (written into `buffer`) |
-| Command line | `gdweaver doctor / new / play / edit / run / import / screenshot` (also `python -m godot_sdk`) |
+| Command line | `gdweaver doctor / new / play / edit / run / import / screenshot / export / templates / deps / mv / skill` (also `python -m gdweaver`) |
+| Existing projects | `gd.project_files(path)` (or `project.files`): `dependencies(path, recursive=)`, `references_to(path)`, `missing()`, `unreferenced()`, `move(src, dst)`. The graph matches Godot's `ResourceLoader.get_dependencies`; a move keeps UIDs and import settings, rewrites every reference, and is undone unless Godot loads everything it loaded before |
+| Export | `gd.export_project(path, "linux" \| "windows" \| "web", output, mode="release" \| "debug" \| "pack")` or `project.export(...)`: Godot's exporter, with presets, template, reference and output checks before it runs, and the build run headless after (Windows under Wine when present). `gd.export_presets(path)` reads and adds presets; `gd.install_templates()` installs the official templates |
+| Coding agents | `gdweaver skill`: a SKILL.md for coding agents, tested against the package (its build script runs, every name it uses exists) |
 | UI layout | `control.set_anchors_preset(gd.Control.PRESET_FULL_RECT)` before or after parenting, under any parent; children of Containers need no `layout_mode` (Godot saves 2) |
 
 ### Value semantics (read this)
@@ -295,15 +301,18 @@ These cases are covered by VB-01…VB-07 and the extra scenarios in `tests/test_
 
 ## Layout
 
-- `godot_sdk/project.py`: authoring API (Project, Scene, Scripts, Settings, Game, node helpers).
-- `godot_sdk/geometry.py`: numpy to meshes, terrain, MultiMesh, images and curves.
-- `godot_sdk/cli.py`: the `gdweaver` command.
-- `godot_sdk/objects.py`: object proxies, generated classes, bound value views, signals, batches.
-- `godot_sdk/bindings/`: generated metadata (`v4_6.json.gz`, `v4_5.json.gz`), stubs (`v4_6.pyi`, `v4_5.pyi`), report and verification results.
-- `godot_sdk/generate.py`: `python -m godot_sdk.generate --godot $GODOT_BIN` regenerates the bindings.
-- `godot_sdk/verify.py`: `python -m godot_sdk.verify` checks the bindings against the engine and writes BINDING_COVERAGE.md.
-- `godot_sdk/runtime.py`, `transport.py`, `variant.py`, `engine.py`: the low-level session, wire protocol, codec and launcher. These are still usable directly; see `examples/poc.py`.
-- `godot_sdk/bridge/godot_sdk_bridge.gd`: the bridge GDScript, run with `--script` and copied into `<project>/.godot_sdk/` only while a session is open.
+- `gdweaver/project.py`: authoring API (Project, Scene, Scripts, Settings, Game, node helpers).
+- `gdweaver/geometry.py`: numpy to meshes, terrain, MultiMesh, images and curves.
+- `gdweaver/cli.py`: the `gdweaver` command.
+- `gdweaver/files.py`: the project reference graph and reference-updating moves.
+- `gdweaver/export.py`: export presets, templates and builds.
+- `gdweaver/skill/SKILL.md`: the agent skill (`gdweaver skill`).
+- `gdweaver/objects.py`: object proxies, generated classes, bound value views, signals, batches.
+- `gdweaver/bindings/`: generated metadata (`v4_6.json.gz`, `v4_5.json.gz`), stubs (`v4_6.pyi`, `v4_5.pyi`), report and verification results.
+- `gdweaver/generate.py`: `python -m gdweaver.generate --godot $GODOT_BIN` regenerates the bindings.
+- `gdweaver/verify.py`: `python -m gdweaver.verify` checks the bindings against the engine and writes BINDING_COVERAGE.md.
+- `gdweaver/runtime.py`, `transport.py`, `variant.py`, `engine.py`: the low-level session, wire protocol, codec and launcher. These are still usable directly; see `examples/poc.py`.
+- `gdweaver/bridge/gdweaver_bridge.gd`: the bridge GDScript, run with `--script` and copied into `<project>/.gdweaver/` only while a session is open.
 
 ## Tests
 
@@ -313,4 +322,4 @@ Every engine test runs the real Godot binary. See TEST_RESULTS.md.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/rishugkp688/GDWeaver/blob/main/LICENSE).

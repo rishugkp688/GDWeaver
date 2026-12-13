@@ -1,30 +1,56 @@
-# Test results (0.4 in progress)
+# Test results (0.5.0a1)
 
 ## Environment
 
-- Engine: Godot v4.6.stable.official.89cea1439, the Linux x86_64 editor binary run headless.
-  A windowed run was used only for the capture experiment.
+- Engine: Godot v4.6.stable.official.89cea1439 and v4.5.1.stable, the Linux x86_64 editor
+  binaries run headless. Godot 4.6's official export templates are installed (SHA-512 checked
+  against the release's SHA512-SUMS.txt). Wine 11.23 runs the Windows builds.
 - OS: Linux (CachyOS, kernel 7.3), Python 3.14.7, pytest 9.2.0, mypy 2.4.1.
 
 ## Full suite
 
-    GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64 .venv/bin/python -m pytest -v -rs
+    GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64 GDWEAVER_VISUAL_TESTS=1 .venv/bin/python -m pytest -q -rfEs
 
-**338 passed, 0 skipped, 0 failed** on Godot 4.6-stable (406 s) and **338 passed, 0 skipped,
-0 failed** on Godot 4.5.1-stable (476 s), back to back on 2026-12-12 with
-`GODOT_SDK_VISUAL_TESTS=1` and `-rfEs`, after adding `tests/test_session_state.py` (15 tests:
-`project.unsaved()` and restart refusal, settings and script rollback, inherited scenes, the
-scene cache after a save), the `v4_5` bindings and the fixes they led to (CHANGELOG). Breaking
-each fix on purpose failed the tests that cover it: no cache refresh after a save (2 tests), no
-check for nodes that reappear (2), no inheritance check (1), no in-memory settings rollback (2),
-no `extends` guard (1), no script restore (1), no instance-root refusal (1), no scene diff in
-`unsaved()` (1). The first 4.5.1 run, before the fixes, had 7 failures and 2 errors: INT64_MIN
-encoded as `--9223372036854775808` by 4.5's `"%d"`, new projects written as 4.6 (rewritten by
-4.5), and three tests that assumed 4.6. The baseline before these changes gave 323 passed on
-4.6.
+**358 passed, 0 skipped, 0 failed** on Godot 4.6-stable (507 s), and **351 passed, 7 skipped,
+0 failed** on Godot 4.5.1-stable (479 s), back to back on 2026-12-14. On 4.5.1 the 7 skips are
+the export tests that need export templates. Only 4.6's templates are installed, and the skip
+reason says so. The pack export, which needs no templates, passed on 4.5.1. This run is after
+the rename to gdweaver and the 0.5 additions: `tests/test_files.py` (6), `tests/test_export.py`
+(8), `tests/test_skill.py` (5), the editor-singleton test and the stricter AT-15. The warnings
+are expected: 3 probe warnings in test_b05 and 6 autoload-restart notices in test_files.
 
-The run before: **323 passed, 0 skipped, 0 failed** in 399 s (2026-12-12, with `GODOT_SDK_VISUAL_TESTS=1` and
-`GODOT_SDK_LEDGER` set, run with `-rfEs` so a failure would be named), after adding the
+Before the 0.5 changes, the same tree gave 338 passed, 0 failed on 4.6 (2026-12-13, 413 s).
+After the rename alone, test_unit, test_cli, test_bindings and test_hardening gave 124 passed.
+
+Checks of the new code against the real engine, including failures it should catch:
+- The reference graph equals `ResourceLoader.get_dependencies` for every scene and resource of
+  the test project. The first move check ran its loader in `_init`, where autoload names do
+  not compile. It refused a correct move, and that was fixed by loading on the first frame.
+- A relative preload broken by a move makes the move fail and be undone. The project snapshot
+  is then equal except for the `.uid` files Godot's editor scan adds.
+- Godot logs an error for an empty `[preset.N.options]` section. The old AT-15 passed with that
+  error in the log; it now fails on it. A preset for a template that is not installed
+  (`rv64`) fails with Godot's detail lines in the message and leaves no files.
+
+## Installed wheel
+
+`python -m build` and `twine check` pass for `gdweaver-0.5.0a1` (sdist and wheel). The wheel
+was installed with `[dev]` into clean venvs on Python 3.10.22 and 3.14.10, outside the source
+tree. `gdweaver doctor` reported "all good". 176 engine tests (unit, CLI, files, export, skill,
+authoring, objects, session state, math parity, Python data, both labs), run from a copy of
+`tests/`, passed on each version.
+
+## Usability benchmark
+
+See docs/benchmarks.md: a fresh agent passed the three tasks on the first attempt each. Its
+documentation findings were fixed.
+
+## Earlier runs
+
+The 0.4 run: **338 passed, 0 skipped, 0 failed** on 4.6 and 4.5.1 (2026-12-12); see CHANGELOG.
+
+The run before: **323 passed, 0 skipped, 0 failed** in 399 s (2026-12-12, with `GDWEAVER_VISUAL_TESTS=1` and
+`GDWEAVER_LEDGER` set, run with `-rfEs` so a failure would be named), after adding the
 animation lab (`tests/test_lab_animation.py`, 11 tests), the tile world lab
 (`tests/test_lab_tiles.py`, 15 tests), `test_saved_resource_is_referenced_not_copied` and
 `test_variant_type_and_operator_constants`, and the fixes they led to (`project.save` path
@@ -38,31 +64,31 @@ properties set, 125 of 835 instantiable classes created, 161 of 944 classes with
 exercised. The baseline before these changes gave 295 passed, 0 failed; the bridge `save`
 change was made while it ran, so its later tests used the new bridge.
 
-The run before: **295 passed, 0 skipped, 0 failed** in 400 s (2026-12-12, with `GODOT_SDK_VISUAL_TESTS=1`), after
+The run before: **295 passed, 0 skipped, 0 failed** in 400 s (2026-12-12, with `GDWEAVER_VISUAL_TESTS=1`), after
 adding `tests/test_math_parity.py` (5 tests) and the local value-math fixes it led to (CHANGELOG,
-"Changed" and "Fixed"). The run just before it, on the same tree with `GODOT_SDK_LEDGER` set,
+"Changed" and "Fixed"). The run just before it, on the same tree with `GDWEAVER_LEDGER` set,
 gave 294 passed and **1 failed**; that test passed when rerun on its own, and the run did not
 record its name, so it is an unidentified flake (the suspect is
 test_stock_game_autopilot_wins_without_sdk, seen once before). That ledger run is the source
 of the BINDING_COVERAGE.md numbers before the labs.
 
-The run before: **290 passed, 0 skipped, 0 failed** in 396 s (2026-12-12, with `GODOT_SDK_VISUAL_TESTS=1` and
-`GODOT_SDK_LEDGER` set), after adding the property write round trip to the verifier,
+The run before: **290 passed, 0 skipped, 0 failed** in 396 s (2026-12-12, with `GDWEAVER_VISUAL_TESTS=1` and
+`GDWEAVER_LEDGER` set), after adding the property write round trip to the verifier,
 `tests/test_roundtrip.py` (11 tests), the property-type corrections in the generator and the
 bridge `props` fix. The verifier sweep inside test_roundtrip is kept out of the ledger
 (`ledger.paused()`). Ledger numbers from this run: 127 of 14,462 generated methods invoked,
 325 of 3,973 writable properties set, 107 of 835 instantiable classes created.
 
-The run before: **279 passed, 0 skipped, 0 failed** in 399 s (2026-12-12, with `GODOT_SDK_VISUAL_TESTS=1` and
-`GODOT_SDK_LEDGER` set), after adding the usage ledger, `tests/test_ledger.py` (6 tests) and the
+The run before: **279 passed, 0 skipped, 0 failed** in 399 s (2026-12-12, with `GDWEAVER_VISUAL_TESTS=1` and
+`GDWEAVER_LEDGER` set), after adding the usage ledger, `tests/test_ledger.py` (6 tests) and the
 singleton proxy fix. Before those changes the same tree gave 271 passed and 2 skipped (the two
-visual tests, without `GODOT_SDK_VISUAL_TESTS`). That ledger run is the source of the
+visual tests, without `GDWEAVER_VISUAL_TESTS`). That ledger run is the source of the
 "Exercised through the bridge" numbers in BINDING_COVERAGE.md: 127 of 14,462 generated methods
 invoked from Python, 322 of 3,973 writable properties set, 104 of 835 instantiable classes created.
 
-The run before: **273 passed, 0 skipped, 0 failed** in 397 s (2026-12-11, with `GODOT_SDK_VISUAL_TESTS=1`), after
+The run before: **273 passed, 0 skipped, 0 failed** in 397 s (2026-12-11, with `GDWEAVER_VISUAL_TESTS=1`), after
 adding the ARCANE ASCENT example and its 9 tests; no SDK code changed. The previous full run:
-**264 passed, 0 skipped, 0 failed** in 491 s, with `GODOT_SDK_VISUAL_TESTS=1` on a machine with
+**264 passed, 0 skipped, 0 failed** in 491 s, with `GDWEAVER_VISUAL_TESTS=1` on a machine with
 a display (Wayland), after the 0.3 changes (protocol 3, MultiMesh redirection, geometry helpers,
 CLI, the navigation wait and the RIDGELINE roll stabiliser). The run before the last edits
 (input actions, typing fixes and docs) gave 261 passed, 0 failed.
@@ -86,7 +112,7 @@ tilt was roll; pitch stayed under 8 degrees. `test_barrier_hits_stay_upright` ch
 Earlier notes (0.2):
 
 **237 passed, 0 skipped, 0 failed** in 278 s and again in 277 s (two full runs in a row), with
-`GODOT_SDK_VISUAL_TESTS=1` on a machine with a display (Wayland), after the HOLLOW CREEK MultiMesh fix
+`GDWEAVER_VISUAL_TESTS=1` on a machine with a display (Wayland), after the HOLLOW CREEK MultiMesh fix
 and the RIDGELINE roll-over fix (2026-12-11). Without that variable the two window tests are skipped.
 
 Between those fixes, two full runs gave 236 passed, 1 failed: `test_driving` (RIDGELINE) at its
@@ -145,20 +171,20 @@ The older full log, from before tests/test_dx.py was added, is in `docs/evidence
 | test_example_island.py | 3 | passed | numpy island built and play-tested, stock run with no errors, editor re-save unchanged |
 | test_cli.py | 5 | passed | `gdweaver doctor` (real session; missing binary), `new` builds a starter that runs, `run` reports engine errors, `import` |
 | test_qol.py | 3 | passed | `input_actions` from names (keys, mouse, joypad, axes, suggestions), `import_files` of a glTF mid-session, `wait_for_navigation` |
-| test_examples.py | 2 | passed | Quickstart, and the Movie Maker capture test (window test, opt-in with `GODOT_SDK_VISUAL_TESTS=1`) |
+| test_examples.py | 2 | passed | Quickstart, and the Movie Maker capture test (window test, opt-in with `GDWEAVER_VISUAL_TESTS=1`) |
 | test_lab_animation.py | 11 | passed | Animation lab: every track type after a reload (value linear/cubic/discrete, bezier, bone position/rotation/scale, method), values at seek times against the tracks' interpolation and the keys, BoneAttachment3D, method calls and `animation_finished` in time, loop and ping-pong, BlendSpace1D and Blend2 values, state machine travel, root motion total, Tween sequence, authoring-time playback saved (engine fact), stock run |
 | test_lab_tiles.py | 15 | passed | Tile world lab: TileSet after a reload (layers, terrain set, 16 peering-bit tiles, collision and navigation polygons, custom data, scene source), scenes reference the saved .tres, cells and coordinates, terrain solver on 5 shapes and a path, falling body lands on tiles, navigation path round the wall, scene tiles as nodes, GridMap reload and ray collision, stock run |
 
 The two window tests (`test_capture_frames_experimental`, `test_screenshot_at_times`) ran and
-passed in this run. In a run without `GODOT_SDK_VISUAL_TESTS=1` they are skipped, and a skip is
+passed in this run. In a run without `GDWEAVER_VISUAL_TESTS=1` they are skipped, and a skip is
 **not** a pass.
 
 ## Other checks run
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Bridge compiles (check-only) | `godot --headless --path <proj> --check-only --script res://.godot_sdk/bridge.gd` | exit 0, no errors |
-| Bindings vs engine | `python -m godot_sdk.verify` (15 s) | 944/944 classes name-verified; 792/807 instantiable classes created, every property read, then freed. The 15 failures are engine-expected (BINDING_COVERAGE.md). Write round trip: 3,647 of 3,973 read-write properties match on every class tested, 70 adjusted or unchanged, 51 refused with an engine error, 205 not written (no test value, or on no creatable class). 16,968 writes, 0 crashes. |
+| Bridge compiles (check-only) | `godot --headless --path <proj> --check-only --script res://.gdweaver/bridge.gd` | exit 0, no errors |
+| Bindings vs engine | `python -m gdweaver.verify` (15 s) | 944/944 classes name-verified; 792/807 instantiable classes created, every property read, then freed. The 15 failures are engine-expected (BINDING_COVERAGE.md). Write round trip: 3,647 of 3,973 read-write properties match on every class tested, 70 adjusted or unchanged, 51 refused with an engine error, 205 not written (no test value, or on no creatable class). 16,968 writes, 0 crashes. |
 | Stub typing | part of test_bindings (BG-04) | stubs: 0 errors; good script passes; bad script gets the expected errors |
 | Wheel contents | `pip wheel . && unzip -l` | bridge, `v4_6.json.gz`, `v4_6.pyi`, report, `py.typed` included |
 | Legacy low-level example | `python examples/poc.py <copy of fixture>` | saved `res://main.tscn`, 59 ops, 0 orphans after free |

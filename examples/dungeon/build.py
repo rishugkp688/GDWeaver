@@ -1,4 +1,4 @@
-"""Build a complete 3D dungeon crawler with the godot_sdk authoring API.
+"""Build a complete 3D dungeon crawler with the gdweaver authoring API.
 
     python examples/dungeon/build.py /path/to/new_folder
 
@@ -9,7 +9,7 @@ Space/J to swing the sword, R to restart from the end screen.
 The result is an ordinary Godot 4.6 project: open it in the editor and press F5, or run
 `godot --path <folder>`; pass `-- --autopilot` to let the player clear the dungeon by
 itself along a route this script computes. Gameplay is native GDScript; nothing from
-godot_sdk is needed to run or edit it.
+gdweaver is needed to run or edit it.
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ import sys
 from collections import deque
 from pathlib import Path
 
-import godot_sdk as gd
+import gdweaver as gd
 
 # '#' wall  '.' floor  'P' player start  'G' gem  'K' key  'D' locked door
 # 'S' slime  'E' exit. Rows grow along +Z (down the screen), columns along +X.

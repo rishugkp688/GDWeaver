@@ -1,4 +1,4 @@
-"""Build ARCANE ASCENT, a low-poly 3D platformer with magic spells, with the godot_sdk
+"""Build ARCANE ASCENT, a low-poly 3D platformer with magic spells, with the gdweaver
 authoring API.
 
     python examples/arcane_ascent/build.py /path/to/new_folder
@@ -25,8 +25,8 @@ from pathlib import Path
 
 import numpy as np
 
-import godot_sdk as gd
-from godot_sdk import geometry as geo
+import gdweaver as gd
+from gdweaver import geometry as geo
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))

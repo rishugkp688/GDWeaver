@@ -1,4 +1,4 @@
-# Known limitations (0.4 in progress, from 0.3.0.dev0)
+# Known limitations (0.5.0a1)
 
 Status words: **verified** = tested against the real Godot 4.6 binary; **partial** = works
 for the tested cases, with known gaps; **unsupported** = refused with an error;
@@ -11,11 +11,12 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
   from the bindings once per Python process, so one process works with one minor version
   (`$GODOT_BIN` picks it before the first session; a session on another version raises
   `UnsupportedEngine`). Other versions are refused; they need
-  `python -m godot_sdk.generate --godot <binary>` and a test run. The local math parity tests
+  `python -m gdweaver.generate --godot <binary>` and a test run. The local math parity tests
   and the labs ran on both versions; the binding verifier, ledger and coverage report are
   for 4.6 only.
 - **Linux only (verified).** Windows and macOS have not been run. The launcher and paths are
-  written portably, but that is untested.
+  written portably, but that is untested. The wheel was installed and tested on Python 3.10.22
+  and 3.14.10. Exporting *for* Windows and the Web from Linux is verified (below).
 - **One session per project at a time (verified, B-08).** A second session is refused until
   the first one closes.
 
@@ -72,11 +73,12 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
 - **Unsupported: silent edits to imported resources.** Changing a material or mesh owned by an
   imported asset raises `SharedResourceEdit`. Use `make_material_unique()`, which was verified
   to persist as a surface override and to run in stock Godot.
-- **Partial: no editor-mode operations.** UIDs, moving or renaming files with reference
-  fix-ups, and `EditorInterface` are not available. Importing runs `godot --editor --import`
-  as a subprocess, also mid-session with `project.import_files()`. A file imported mid-session
-  is referenced by path without its `uid=`, because the running session loaded its UID cache at
-  startup. Godot resolves it by path, and the editor adds the UID on its next save.
+- **Partial: no editor-mode operations.** `EditorInterface`, selection and editor undo/redo are
+  not available: sessions run headless, with no editor attached. Importing runs
+  `godot --editor --import` as a subprocess, also mid-session with `project.import_files()`. A
+  file imported mid-session is referenced by path without its `uid=`, because the running
+  session loaded its UID cache at startup. Godot resolves it by path, and the editor adds the UID
+  on its next save. Moving files with references updated is available (below).
 - **Settings are written per call.** Each `settings[...] =` or `update()` saves
   `project.godot` immediately, guarded by a diff check. Settings writes are not part of a
   scene-save transaction.
@@ -165,7 +167,7 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
 ## Python data
 
 - **numpy is optional.** Packed arrays accept numpy arrays when numpy is installed;
-  `godot_sdk.geometry` requires it.
+  `gdweaver.geometry` requires it.
 - **32-bit data.** `PackedFloat32Array`, vector and colour arrays are rounded to float32 when
   sent, which is the precision Godot stores them at. Double-precision Godot builds are untested.
 - **Local value math is double precision.** `Vector3`, `Basis` and the other value types compute
@@ -208,17 +210,50 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
 - **Bound value views are unhashable.** Use `.copy()` to get a hashable value. Outside
   `project.batch()`, each component write is one round trip.
 
+## Project files and moves
+
+- **Verified (`tests/test_files.py`):** for scenes and resources, the reference graph equals
+  Godot's `ResourceLoader.get_dependencies`. Scripts' quoted `res://` strings (preloads, loads)
+  and `project.godot` settings and autoloads are found too, and so are editor-style references
+  whose path is stale but whose UID resolves (Godot loads them the same way). Moves were tested
+  for a scene, a folder with an imported PNG (its UID and `.import` kept, `source_file`
+  rewritten), a script with its `.uid` file, a preloaded scene, an autoload and the main scene,
+  each followed by a stock run. A move broken by a relative preload is undone. So are refused
+  moves: existing destination, changed extension, a binary holder, moving into itself.
+- **What a static scan cannot see:** paths built in code (`"res://levels/%d.tscn" % n`, skipped
+  by `missing()` when they contain `%`, `{` or `}`), relative paths (`preload("icon.png")`) and
+  paths in JSON or other data files. A move does not rewrite them. The load check after the move
+  catches a script that stops compiling, but not a path that only fails when the game runs it.
+- **The load check instantiates every scene** (outside the tree: `_init` runs, `_ready` does not)
+  and loads every resource and script, twice per move. This takes a few seconds for the example
+  games. `verify=False` skips it, and then nothing checks the result.
+- **Godot's editor scan writes `.uid` files.** The rescan in a move gives scripts and shaders that
+  lack one a `.uid` file, as opening the project in the editor would. An undone move keeps
+  those new `.uid` files; every other file is restored byte for byte.
+- **Binary `.scn`/`.res` holders are refused, not rewritten.** Their references are found by
+  searching their bytes for the path.
+- **Not built:** copying with new UIDs, reference-aware deletes, and renaming `class_name` symbols.
+
 ## Capture and export
 
-- **Partial, experimental: visual capture.** `godot_sdk.engine.capture_frames()` uses Godot's
+- **Partial, experimental: visual capture.** `gdweaver.engine.capture_frames()` uses Godot's
   Movie Maker in a real window and needs a display and a GPU.
   - Verified once on this machine: 150 frames were captured and checked visually; see `docs/evidence/`.
   - Movie Maker with `--headless` **crashes Godot 4.6** with a segfault, so capture cannot run
     on the headless bridge. It is deliberately a separate process.
   - Movie Maker also reports success but writes nothing when the output folder is missing.
     The helper creates the folder and checks the result.
-  - The test is skipped unless `GODOT_SDK_VISUAL_TESTS=1` is set.
+  - The test is skipped unless `GDWEAVER_VISUAL_TESTS=1` is set.
   - `project.screenshot()` uses the same windowed Movie Maker run and keeps only the requested
     frames. Its pixel check (`tests/test_dx.py::test_screenshot_at_times`) has the same opt-in.
-- **Not built: export pipelines.** Export presets are not authored. AT-15 checks only that an
-  SDK project exports cleanly with a preset the test writes.
+- **Verified: export for Linux, Windows and the Web (`tests/test_export.py`)** with Godot 4.6's
+  official templates. Linux release and debug builds and packs are run headless after the export.
+  Windows builds are run under Wine (11.23 here) when Wine is installed. Web builds
+  are checked for their files only; no browser is started. Presets are read and appended
+  without changing the others. A preset gdweaver writes always contains one option: Godot logs
+  an error for an empty `[preset.N.options]` section and drops it. AT-15 used to write one and
+  did not check the export log for errors; it does now.
+- **Not supported: Android, iOS and macOS exports** (they need SDKs, signing or a Mac), and
+  dedicated-server or encryption presets made by gdweaver (edit those in the editor;
+  `preset="Name"` uses them). Exports for Godot 4.5 need its own templates: the 4.5.1 suite run
+  skipped the template-based export tests, because only 4.6's templates are installed here.

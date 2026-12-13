@@ -20,11 +20,11 @@ from pathlib import Path
 import pytest
 
 from conftest import GODOT, ROOT, copy_fixture, needs_godot, png_bytes, tree_snapshot
-from godot_sdk import engine, variant as v
-from godot_sdk.errors import (BatchError, EngineError, EngineLost, EngineStartError,
+from gdweaver import engine, variant as v
+from gdweaver.errors import (BatchError, EngineError, EngineLost, EngineStartError,
                               ImportFailed, ProjectLocked, StaleObjectError, UnsupportedEngine,
                               UnsupportedValue)
-from godot_sdk.runtime import BatchState, GodotWarning, launch, start_bridge, _abort
+from gdweaver.runtime import BatchState, GodotWarning, launch, start_bridge, _abort
 
 pytestmark = needs_godot
 
@@ -82,7 +82,7 @@ def test_b01_slow_reader_does_not_freeze_the_game(s):
 
 def test_b01_undeliverable_reply_closes_connection(hp, monkeypatch):
     """TH-13: outgoing buffer cap exceeded -> connection closed, EngineLost, nothing silent."""
-    monkeypatch.setenv("GODOT_SDK_OUT_CAP", str(1024 * 1024))
+    monkeypatch.setenv("GDWEAVER_OUT_CAP", str(1024 * 1024))
     sess = launch(hp, godot=GODOT)
     try:
         with pytest.raises(EngineLost):
@@ -356,8 +356,8 @@ def test_b06_malformed_frames_close_cleanly(hp, junk):
 
 
 def test_b06_protocol_version_checked(hp):
-    from godot_sdk.transport import Connection
-    from godot_sdk.errors import BridgeError
+    from gdweaver.transport import Connection
+    from gdweaver.errors import BridgeError
     proc, port, token, log, run_dir, lock = _raw_bridge(hp)
     try:
         c = Connection("127.0.0.1", port)
@@ -482,7 +482,7 @@ def test_b08_second_session_refused_until_first_closes(hp):
 def test_b08_session_leaves_project_untouched(hp):
     before = tree_snapshot(hp)
     with launch(hp, godot=GODOT) as s:
-        assert not (hp / ".godot_sdk").exists()
+        assert not (hp / ".gdweaver").exists()
         run_dir = s.run_dir
         assert run_dir.is_dir() and not str(run_dir).startswith(str(hp))
         s.get(s.new("Node"), "name")
@@ -531,7 +531,7 @@ def test_b08_python_killed_with_sigkill(hp, tmp_path):
     child = textwrap.dedent(f"""
         import os, signal, sys
         sys.path.insert(0, {str(ROOT)!r})
-        from godot_sdk import launch
+        from gdweaver import launch
         s = launch({str(hp)!r}, godot={GODOT!r})
         open({str(info)!r}, "w").write(f"{{s.process.pid}} {{s.run_dir}}")
         os.kill(os.getpid(), signal.SIGKILL)

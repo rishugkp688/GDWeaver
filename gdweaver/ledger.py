@@ -1,6 +1,6 @@
 """Usage ledger: which generated methods and properties the SDK actually exercised.
 
-Off by default. Set ``GODOT_SDK_LEDGER=<dir>`` (or call ``enable(dir)``) and every committed
+Off by default. Set ``GDWEAVER_LEDGER=<dir>`` (or call ``enable(dir)``) and every committed
 batch records, for each ``new``/``call``/``call_static``/``get``/``set`` operation, the Godot
 class that *defines* the member (found by walking the generated metadata from the object's
 runtime class) and the outcome:
@@ -20,7 +20,7 @@ Calls made by GDScript inside a running game never pass through the bridge and a
 
 Each Python process writes ``<dir>/ledger-<pid>.json`` at exit (or on ``dump()``), so pytest
 runs and the subprocesses they start (the ``gdweaver`` CLI) each leave their own file.
-``merge_dir(dir)`` adds them up; ``python -m godot_sdk.verify --report-only --ledger <dir>``
+``merge_dir(dir)`` adds them up; ``python -m gdweaver.verify --report-only --ledger <dir>``
 merges them into ``bindings/<tag>.ledger.json`` and rewrites the report.
 """
 from __future__ import annotations
@@ -223,6 +223,6 @@ def merge_dir(directory: str | os.PathLike) -> dict:
     return merge(sorted(Path(directory).glob("ledger-*.json")))
 
 
-if os.environ.get("GODOT_SDK_LEDGER"):
-    enable(os.environ["GODOT_SDK_LEDGER"])
+if os.environ.get("GDWEAVER_LEDGER"):
+    enable(os.environ["GDWEAVER_LEDGER"])
 

@@ -1,6 +1,6 @@
 """Verify generated bindings against a running engine and write the coverage report.
 
-    python -m godot_sdk.verify [--godot BIN] [--project DIR]
+    python -m gdweaver.verify [--godot BIN] [--project DIR]
 
 For every runtime class in the generated metadata:
   1. names: the class exists in ClassDB with the same parent; every generated method and
@@ -10,10 +10,10 @@ For every runtime class in the generated metadata:
      (BG-02). Engine crashes are caught: the class goes on the skip list with the reason
      and a fresh engine continues with the next class.
   3. write round trip: each read-write generated property is written with a value that
-     differs from the one read, read back and restored (godot_sdk.roundtrip chooses the
+     differs from the one read, read back and restored (gdweaver.roundtrip chooses the
      value and classifies the result as match / adjusted / unchanged / error / crash).
 
-Results go to godot_sdk/bindings/<tag>.verified.json; BINDING_COVERAGE.md is rendered from
+Results go to gdweaver/bindings/<tag>.verified.json; BINDING_COVERAGE.md is rendered from
 the report and the verification results.
 """
 from __future__ import annotations
@@ -130,7 +130,7 @@ def _plan_writes(meta: dict, n: str, cur: dict, hints: dict, out: dict) -> list[
 
 def _write_roundtrip(r: "_Runner", meta: dict, n: str, obj: Any, cur: dict, out: dict, log) -> Any:
     """Write a different value to each writable property, read it back, restore the old one.
-    Results go to out["writes"][prop] = [outcome, detail, warned] (see godot_sdk.roundtrip).
+    Results go to out["writes"][prop] = [outcome, detail, warned] (see gdweaver.roundtrip).
     Returns the object, which is a new instance if the engine had to be restarted."""
     out["writes"] = {}
     try:
@@ -315,7 +315,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="rewrite BINDING_COVERAGE.md and the coverage ledger from the saved "
                          "verification and usage ledger, without running the engine")
     ap.add_argument("--ledger", metavar="DIR",
-                    help="merge the usage ledgers of a GODOT_SDK_LEDGER test run into "
+                    help="merge the usage ledgers of a GDWEAVER_LEDGER test run into "
                          "bindings/<tag>.ledger.json before writing the report")
     a = ap.parse_args(argv)
     if a.ledger:
@@ -411,7 +411,7 @@ def _write_section(classes: dict, runtime: list[str], inst: dict,
                    wr: dict[tuple[str, str], dict]) -> list[str]:
     L = ["## Property write round trip", ""]
     if not any("writes" in r for r in inst.values()):
-        return L + ["Not run: the saved verification predates it. Run `python -m godot_sdk.verify`.", ""]
+        return L + ["Not run: the saved verification predates it. Run `python -m gdweaver.verify`.", ""]
     writable = {(n, p[0]) for n in runtime for p in classes[n]["pr"] if "r" in p[2] and "w" in p[2]}
     tested = {k: r for k, r in wr.items() if k in writable and r["counts"]}
     only = lambda r, oks: all(o in oks for o in r["counts"] if o != "warned")  # noqa: E731
@@ -512,8 +512,8 @@ def _usage_section(tag: str, classes: dict, runtime: list[str], names: dict, ins
     L = ["## Exercised through the bridge (usage ledger)", ""]
     if used is None:
         return L + ["No usage ledger has been merged, so method calls are not counted. Run the test "
-                    "suite with `GODOT_SDK_LEDGER=<dir>`, then `python -m godot_sdk.ledger <dir>` and "
-                    "`python -m godot_sdk.verify --report-only`.", ""]
+                    "suite with `GDWEAVER_LEDGER=<dir>`, then `python -m gdweaver.ledger <dir>` and "
+                    "`python -m gdweaver.verify --report-only`.", ""]
 
     def ok(d: dict) -> bool:
         return d.get("ok", 0) + d.get("warned", 0) > 0
@@ -529,7 +529,7 @@ def _usage_section(tag: str, classes: dict, runtime: list[str], names: dict, ins
     created = {n for n in instantiable if ok(members.get(f"{n}.{n}", {}).get("new", {}))}
     touched = {r["class"] for r in m_ok + w_ok + p_read} | created
     pct = lambda a, b: f"{100 * a / b:.1f}%" if b else "-"  # noqa: E731
-    L += ["Recorded by `godot_sdk.ledger` while the test suite ran "
+    L += ["Recorded by `gdweaver.ledger` while the test suite ran "
           f"({used['sources']} Python process(es)). **Invoked** means Godot accepted the call or "
           "property access from Python without an error; it does *not* mean the result was checked. "
           "Behaviour is what the tests assert, test by test. Members are counted on the class that "
@@ -545,7 +545,7 @@ def _usage_section(tag: str, classes: dict, runtime: list[str], names: dict, ins
           f"| Classes with at least one member exercised | {len(touched)} / {len(runtime)} | {pct(len(touched), len(runtime))} |",
           f"| Names outside the generated metadata (script members, `script`; not counted above) | {len(used.get('unresolved', {}))} | |",
           "", "Per-member records (name check, property-read check, invocation, reads and writes with "
-          f"ok/warned/failed counts) are in `godot_sdk/bindings/{tag}.coverage.json.gz`.", ""]
+          f"ok/warned/failed counts) are in `gdweaver/bindings/{tag}.coverage.json.gz`.", ""]
     per: dict[str, list[int]] = {}
     for r in meths:
         per.setdefault(r["class"], [0, 0])[1] += 1
@@ -585,7 +585,7 @@ def write_coverage(tag: str) -> None:
         if methods:
             local[b] = (len(have), len(methods))
     L = [f"# Binding coverage — Godot {'.'.join(map(str, meta['version']))} ({ver['engine']})", "",
-         "Generated by `python -m godot_sdk.verify` from the generated metadata, the generator report "
+         "Generated by `python -m gdweaver.verify` from the generated metadata, the generator report "
          "and a run against the real engine. Regenerate after changing the generator.", "",
          "Status words: **generated** = a Python wrapper exists; **verified** = checked against the "
          "running engine as described; nothing here claims that every method *behaves* correctly when "

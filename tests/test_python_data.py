@@ -1,5 +1,5 @@
 """Python data into Godot: packed arrays as raw bytes (protocol 3), MultiMesh instance calls
-while authoring, and the numpy helpers in godot_sdk.geometry. Every result is checked in the
+while authoring, and the numpy helpers in gdweaver.geometry. Every result is checked in the
 engine, after a save and reload, and in the stock binary or editor where it matters."""
 from __future__ import annotations
 
@@ -11,12 +11,12 @@ import subprocess
 
 import pytest
 
-import godot_sdk as gd
-from godot_sdk.errors import BatchError
+import gdweaver as gd
+from gdweaver.errors import BatchError
 from conftest import GODOT, needs_godot
 
 np = pytest.importorskip("numpy")
-from godot_sdk import geometry as geo  # noqa: E402  (needs numpy)
+from gdweaver import geometry as geo  # noqa: E402  (needs numpy)
 
 pytestmark = needs_godot
 

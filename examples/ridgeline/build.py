@@ -1,4 +1,4 @@
-"""Build RIDGELINE, a 3D arcade racing game, with the godot_sdk authoring API.
+"""Build RIDGELINE, a 3D arcade racing game, with the gdweaver authoring API.
 
     python examples/ridgeline/build.py /path/to/new_folder
 
@@ -21,7 +21,7 @@ import random
 import sys
 from pathlib import Path
 
-import godot_sdk as gd
+import gdweaver as gd
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -92,7 +92,7 @@ def cyl(parent, name, r, h, pos, mat, rot=(0, 0, 0), seg=16, top=None, **kw):
 
 def multimesh(parent, name, mesh, transforms, colors=None, shadow=True):
     """MultiMesh from xf() tuples. The instance data is assigned as one `buffer` (one round
-    trip). godot_sdk.geometry.multimesh() does the same from numpy arrays."""
+    trip). gdweaver.geometry.multimesh() does the same from numpy arrays."""
     mm = gd.MultiMesh(transform_format=gd.MultiMesh.TRANSFORM_3D, use_colors=colors is not None, mesh=mesh)
     mm.instance_count = len(transforms)
     flat = []

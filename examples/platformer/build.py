@@ -1,17 +1,17 @@
-"""Build a complete 2D platformer with the godot_sdk authoring API.
+"""Build a complete 2D platformer with the gdweaver authoring API.
 
     python examples/platformer/build.py /path/to/new_folder
 
 The result is an ordinary Godot 4.6 project: open it in the editor and press F5, or run
 `godot --path <folder>`; pass `-- --autopilot` to let the player run the level by itself.
-Gameplay is native GDScript; nothing from godot_sdk is needed to run or edit it.
+Gameplay is native GDScript; nothing from gdweaver is needed to run or edit it.
 """
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
-import godot_sdk as gd
+import gdweaver as gd
 
 GAME_STATE = '''extends Node
 ## Score and level outcome, shared across scenes (autoload).

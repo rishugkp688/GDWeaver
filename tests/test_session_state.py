@@ -7,9 +7,9 @@ import stat
 
 import pytest
 
-import godot_sdk as gd
+import gdweaver as gd
 from conftest import GODOT, needs_godot
-from godot_sdk.errors import (FileConflict, SceneError, ScriptError, ScriptInUse, SettingsError,
+from gdweaver.errors import (FileConflict, SceneError, ScriptError, ScriptInUse, SettingsError,
                               UnsavedChanges)
 
 pytestmark = needs_godot
@@ -281,7 +281,7 @@ def test_inherited_nodes_cannot_be_removed_or_renamed(project, edit, why):
     edit(s.root)
     # Before the fix both saved: the removed node came back on load, and a renamed one was
     # saved as a new node next to the original.
-    with pytest.raises(gd.GodotSDKError, match=f"{why}.*cannot remove or rename"):
+    with pytest.raises(gd.GDWeaverError, match=f"{why}.*cannot remove or rename"):
         s.save()
     assert (project.path / "boss.tscn").read_text() == before
 
@@ -293,7 +293,7 @@ def test_save_refuses_to_lose_inheritance(project):
     before = (project.path / "boss.tscn").read_text()
     s = project.open_scene("res://boss.tscn")
     s.inherits = "res://other.tscn"                            # what the save must find
-    with pytest.raises(gd.GodotSDKError, match="no longer inherits res://other.tscn.*inheriting res://base.tscn"):
+    with pytest.raises(gd.GDWeaverError, match="no longer inherits res://other.tscn.*inheriting res://base.tscn"):
         s.save()
     assert (project.path / "boss.tscn").read_text() == before
 

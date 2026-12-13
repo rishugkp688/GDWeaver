@@ -5,7 +5,7 @@
 """
 import sys
 
-import godot_sdk as gd
+import gdweaver as gd
 
 
 def build(path, godot=None):

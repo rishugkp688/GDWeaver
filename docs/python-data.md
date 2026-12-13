@@ -5,12 +5,12 @@ networkx, shapely, rasterio, trimesh, Pillow and the rest can compute the conten
 GDWeaver turns the results into ordinary Godot resources. Those resources are saved in your
 scenes, so the shipped game needs none of these libraries.
 
-`godot_sdk.geometry` needs numpy (`pip install numpy`). The rest of the SDK does not.
+`gdweaver.geometry` needs numpy (`pip install numpy`). The rest of the SDK does not.
 
 ```python
 import numpy as np
-import godot_sdk as gd
-from godot_sdk import geometry as geo
+import gdweaver as gd
+from gdweaver import geometry as geo
 ```
 
 `examples/island/build.py` uses everything on this page: fractal noise and erosion, terrain,

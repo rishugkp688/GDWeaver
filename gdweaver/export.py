@@ -1,0 +1,558 @@
+"""Export presets and exporting a project to a game build with Godot's own exporter.
+
+    import gdweaver as gd
+    result = gd.export_project("my_game", platform="linux", output="dist/linux/my_game.x86_64")
+    print(result)                     # files written, and whether the build ran
+
+Inside a session use `project.export(...)`. The command line is `gdweaver export`.
+
+Godot does the export (`--export-release` / `--export-debug` / `--export-pack`); this module
+chooses or writes the preset, checks what Godot would otherwise fail on late or silently
+(templates, broken references, main scene, an output inside the project), runs the export, and
+checks the result: the expected files exist, Godot logged no errors, nothing from gdweaver is in
+the pack, and (on a Linux host, for Linux builds) the exported binary starts and runs headless.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import engine
+from .errors import ExportFailed, ExportTemplatesMissing, FileConflict
+
+# platform key -> (Godot platform name, output extension, template names {mode: file})
+PLATFORMS: dict[str, tuple[str, str, dict[str, str]]] = {
+    "linux": ("Linux", ".x86_64", {"release": "linux_release.x86_64", "debug": "linux_debug.x86_64"}),
+    "windows": ("Windows Desktop", ".exe", {"release": "windows_release_x86_64.exe",
+                                            "debug": "windows_debug_x86_64.exe"}),
+    "web": ("Web", ".html", {"release": "web_nothreads_release.zip", "debug": "web_nothreads_debug.zip"}),
+}
+_ALIASES = {"x11": "linux", "linuxbsd": "linux", "win": "windows", "win64": "windows",
+            "windows desktop": "windows", "html5": "web", "html": "web"}
+MODES = ("release", "debug", "pack")
+_DEFAULT_OPTION: dict[str, dict[str, object]] = {
+    "linux": {"binary_format/embed_pck": False},
+    "windows": {"binary_format/embed_pck": False},
+    "web": {"variant/thread_support": False},     # the nothreads templates checked for
+}
+_ERR = re.compile(r"^(ERROR|SCRIPT ERROR|USER ERROR):")
+
+
+def platform_key(platform: str) -> str:
+    p = platform.strip().lower()
+    p = _ALIASES.get(p, p)
+    if p not in PLATFORMS:
+        raise ValueError(f"unknown platform {platform!r}; supported: {', '.join(PLATFORMS)} "
+                         "(Android, iOS and macOS exports are not supported yet)")
+    return p
+
+
+# --- export templates ---------------------------------------------------------------------------
+
+def template_version(binary: str) -> str:
+    """The export-template folder name for this binary: '4.6.stable', '4.5.1.stable'."""
+    _, full = engine.engine_version(binary)
+    parts = full.split(".")
+    for i, part in enumerate(parts):
+        if not part.isdigit():
+            return ".".join(parts[: i + 1])
+    return full
+
+
+def templates_dir(binary: str) -> Path:
+    """Where this Godot binary looks for its export templates (self-contained mode included)."""
+    exe = Path(binary).resolve()
+    if (exe.parent / "._sc_").exists() or (exe.parent / "_sc_").exists():
+        base = exe.parent / "editor_data" / "export_templates"
+    elif sys.platform == "win32":
+        base = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming")) / "Godot" / "export_templates"
+    elif sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support" / "Godot" / "export_templates"
+    else:
+        base = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "godot" / "export_templates"
+    return base / template_version(binary)
+
+
+def missing_templates(binary: str, platform: str, mode: str = "release") -> list[str]:
+    if mode == "pack":
+        return []
+    key = platform_key(platform)
+    d = templates_dir(binary)
+    name = PLATFORMS[key][2][mode]
+    return [] if (d / name).is_file() else [str(d / name)]
+
+
+def templates_url(binary: str) -> str:
+    v = template_version(binary)           # 4.6.stable -> 4.6-stable
+    num, status = v.rsplit(".", 1)
+    return (f"https://github.com/godotengine/godot/releases/download/{num}-{status}/"
+            f"Godot_v{num}-{status}_export_templates.tpz")
+
+
+def install_templates(binary: str, tpz: str | os.PathLike | None = None, *,
+                      download: bool = False, sha512: str | None = None) -> Path:
+    """Install Godot's official export templates for this binary, from a .tpz file you have
+    or (download=True) from the Godot release on GitHub, checked against that release's
+    SHA512-SUMS.txt. Returns the template folder. Existing templates are left alone."""
+    dest = templates_dir(binary)
+    version = template_version(binary)
+    tmp_dl: Path | None = None
+    try:
+        if tpz is None:
+            if not download:
+                raise ValueError("give the .tpz file, or download=True to fetch it from the Godot release")
+            import urllib.request
+            url = templates_url(binary)
+            sums_url = url.rsplit("/", 1)[0] + "/SHA512-SUMS.txt"
+            with urllib.request.urlopen(sums_url, timeout=60) as r:
+                sums = r.read().decode()
+            fname = url.rsplit("/", 1)[1]
+            want = next((l.split()[0] for l in sums.splitlines() if l.strip().endswith(fname)), None)
+            if not want:
+                raise ExportFailed(f"{fname} is not listed in {sums_url}")
+            sha512 = sha512 or want
+            fd, name = tempfile.mkstemp(suffix=".tpz", dir=engine.cache_dir())
+            os.close(fd)
+            tmp_dl = Path(name)
+            with urllib.request.urlopen(url, timeout=60) as r, open(tmp_dl, "wb") as out:
+                shutil.copyfileobj(r, out, 1 << 20)
+            tpz = tmp_dl
+        tpz = Path(tpz)
+        if sha512:
+            h = hashlib.sha512()
+            with open(tpz, "rb") as fh:
+                for chunk in iter(lambda: fh.read(1 << 20), b""):
+                    h.update(chunk)
+            if h.hexdigest() != sha512.lower():
+                raise ExportFailed(f"{tpz} does not match the published SHA-512; not installed")
+        with zipfile.ZipFile(tpz) as z:
+            names = [n for n in z.namelist() if n.startswith("templates/") and not n.endswith("/")]
+            if "templates/version.txt" not in names:
+                raise ExportFailed(f"{tpz} is not a Godot export template archive")
+            got = z.read("templates/version.txt").decode().strip()
+            if got != version:
+                raise ExportFailed(f"{tpz} holds templates for {got}, but this Godot needs {version}")
+            dest.mkdir(parents=True, exist_ok=True)
+            for n in names:
+                target = dest / n[len("templates/"):]
+                if target.exists():
+                    continue
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with z.open(n) as src, open(target, "wb") as out:
+                    shutil.copyfileobj(src, out, 1 << 20)
+                if target.suffix in (".x86_64", ".x86_32", ".arm64", ".arm32"):
+                    target.chmod(0o755)
+        return dest
+    finally:
+        if tmp_dl is not None:
+            tmp_dl.unlink(missing_ok=True)
+
+
+# --- export_presets.cfg ---------------------------------------------------------------------------
+
+@dataclass
+class Preset:
+    index: int
+    name: str
+    platform: str                          # Godot's platform name, e.g. "Linux"
+    values: dict[str, str] = field(default_factory=dict)    # [preset.N] raw values
+    options: dict[str, str] = field(default_factory=dict)   # [preset.N.options] raw values
+
+    @property
+    def runnable(self) -> bool:
+        return self.values.get("runnable", "false") == "true"
+
+
+def _cfg_value(v: object) -> str:
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, int):
+        return str(v)
+    if isinstance(v, float):
+        return repr(v)
+    if isinstance(v, str):
+        return '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    if isinstance(v, (list, tuple)):
+        return "PackedStringArray(" + ", ".join(_cfg_value(str(x)) for x in v) + ")"
+    raise TypeError(f"export option values are bool, int, float, str or a list of str, not {type(v).__name__}")
+
+
+def _unquote(raw: str) -> str:
+    raw = raw.strip()
+    if len(raw) >= 2 and raw[0] == raw[-1] == '"':
+        return raw[1:-1].replace('\\"', '"').replace("\\\\", "\\")
+    return raw
+
+
+_SECTION = re.compile(r"^\[preset\.(\d+)(\.options)?\]\s*$")
+
+
+class ExportPresets:
+    """The project's export_presets.cfg (the file the editor's Export dialog writes)."""
+
+    def __init__(self, project: str | os.PathLike):
+        self.project = Path(project).expanduser().resolve()
+        self.path = self.project / "export_presets.cfg"
+
+    def _sections(self) -> list[tuple[str, list[str]]]:
+        """(header, lines) per section; the text before the first header has header ''."""
+        out: list[tuple[str, list[str]]] = [("", [])]
+        if self.path.exists():
+            for line in self.path.read_text("utf-8").splitlines():
+                if line.startswith("[") and line.rstrip().endswith("]"):
+                    out.append((line.strip(), []))
+                else:
+                    out[-1][1].append(line)
+        return out
+
+    def list(self) -> list[Preset]:
+        presets: dict[int, Preset] = {}
+        for header, lines in self._sections():
+            m = _SECTION.match(header)
+            if not m:
+                continue
+            i = int(m.group(1))
+            p = presets.setdefault(i, Preset(i, "", ""))
+            target = p.options if m.group(2) else p.values
+            for line in lines:
+                if "=" in line and not line.startswith(";"):
+                    k, v = line.split("=", 1)
+                    target[k.strip()] = v.strip()
+            if not m.group(2):
+                p.name = _unquote(p.values.get("name", ""))
+                p.platform = _unquote(p.values.get("platform", ""))
+        return [presets[i] for i in sorted(presets)]
+
+    def get(self, name: str) -> Preset | None:
+        return next((p for p in self.list() if p.name == name), None)
+
+    def for_platform(self, platform: str) -> Preset | None:
+        godot_name = PLATFORMS[platform_key(platform)][0]
+        found = [p for p in self.list() if p.platform == godot_name]
+        return next((p for p in found if p.runnable), found[0] if found else None)
+
+    def add(self, name: str, platform: str, *, options: dict[str, object] | None = None,
+            runnable: bool = True, export_filter: str = "all_resources", include_filter: str = "",
+            exclude_filter: str = "", export_path: str = "", overwrite: bool = False) -> Preset:
+        """Add a preset. Options not given keep Godot's defaults for that platform (Godot fills
+        them in when it loads the file). An existing preset with that name is replaced only
+        with overwrite=True; other presets are kept byte for byte."""
+        key = platform_key(platform)
+        existing = self.get(name)
+        if existing and not overwrite:
+            raise FileConflict(f"export preset {name!r} already exists in {self.path}; pass overwrite=True")
+        sections = self._sections()
+        if existing:
+            sections = [(h, l) for h, l in sections
+                        if not ((m := _SECTION.match(h)) and int(m.group(1)) == existing.index)]
+            index = existing.index
+        else:
+            index = max((p.index for p in self.list()), default=-1) + 1
+        values = {"name": name, "platform": PLATFORMS[key][0], "runnable": runnable,
+                  "dedicated_server": False, "custom_features": "", "export_filter": export_filter,
+                  "include_filter": include_filter, "exclude_filter": exclude_filter,
+                  "export_path": export_path}
+        if runnable:     # Godot allows one runnable preset per platform
+            for h, body_lines in sections:
+                m = _SECTION.match(h)
+                if m and not m.group(2):
+                    plat = next((_unquote(l.split("=", 1)[1]) for l in body_lines if l.startswith("platform=")), "")
+                    if plat == PLATFORMS[key][0]:
+                        for j, l in enumerate(body_lines):
+                            if l.startswith("runnable="):
+                                body_lines[j] = "runnable=false"
+        block = [""] + [f"{k}={_cfg_value(v)}" for k, v in values.items()] + [""]
+        # Godot logs an error for an empty options section (ConfigFile drops it), so each
+        # preset states one option whose default it would pick anyway.
+        opts_d = dict(_DEFAULT_OPTION[key])
+        opts_d.update(options or {})
+        opts = [""] + [f"{k}={_cfg_value(v)}" for k, v in opts_d.items()] + [""]
+        sections += [(f"[preset.{index}]", block), (f"[preset.{index}.options]", opts)]
+        sections = [sections[0]] + sorted(sections[1:], key=lambda s: _sort_key(s[0]))
+        lines: list[str] = []
+        for h, body in sections:
+            lines += ([h] if h else []) + body
+        while lines and not lines[0].strip():
+            lines.pop(0)
+        out = "\n".join(_collapse_blank(lines)).rstrip("\n") + "\n"
+        old = self.path.read_bytes() if self.path.exists() else None
+        try:
+            self.path.write_text(out, "utf-8")
+        except BaseException:
+            if old is not None:
+                self.path.write_bytes(old)
+            raise
+        p = self.get(name)
+        assert p is not None
+        return p
+
+
+def _sort_key(header: str) -> tuple[int, int]:
+    m = _SECTION.match(header)
+    return (int(m.group(1)), 1 if m.group(2) else 0) if m else (10**9, 0)
+
+
+def _collapse_blank(lines: list[str]) -> list[str]:
+    out: list[str] = []
+    for l in lines:
+        if not l.strip() and out and not out[-1].strip():
+            continue
+        out.append(l)
+    return out
+
+
+def export_presets(project: str | os.PathLike) -> ExportPresets:
+    return ExportPresets(project)
+
+
+# --- export -------------------------------------------------------------------------------------
+
+@dataclass
+class ExportResult:
+    output: Path
+    files: list[Path]
+    platform: str
+    preset: str
+    mode: str
+    seconds: float
+    preset_created: bool = False
+    ran: bool | None = None          # True: the build started and ran headless; None: not run here
+    run_output: str = ""
+    runner: str = ""                 # "wine" when a Windows build ran under Wine
+    warnings: list[str] = field(default_factory=list)
+    log: str = ""
+
+    def __str__(self) -> str:
+        size = sum(f.stat().st_size for f in self.files if f.exists())
+        run = {True: "; it ran headless without errors" + (" (under Wine)" if self.runner else ""),
+               False: "; the run FAILED", None: "; not run on this machine"}[self.ran]
+        return (f"{self.platform} {self.mode} build from preset {self.preset!r}: "
+                f"{len(self.files)} file(s), {size / 1e6:.1f} MB at {self.output}{run}")
+
+
+def _expected_files(key: str, mode: str, out: Path, embed: bool) -> list[Path]:
+    if mode == "pack":
+        return [out]
+    if key == "web":
+        return [out, out.with_suffix(".js"), out.with_suffix(".wasm"), out.with_suffix(".pck")]
+    return [out] if embed else [out, out.with_suffix(".pck")]
+
+
+def export_project(project: str | os.PathLike, platform: str = "linux", output: str | os.PathLike | None = None,
+                   *, mode: str = "release", preset: str | None = None,
+                   options: dict[str, object] | None = None, overwrite: bool = False,
+                   run: bool = True, run_frames: int = 120, allow_missing: bool = False,
+                   godot: str | None = None, timeout: float = 900.0) -> ExportResult:
+    """Export with Godot's exporter. `preset` names a preset in export_presets.cfg; without it
+    the platform's runnable preset is used, and if there is none a default one is added to
+    export_presets.cfg (as the editor would) and reported in `preset_created`. `options` are
+    written into that new preset ({"binary_format/embed_pck": True}). mode is "release",
+    "debug" or "pack" (a .pck/.zip of the project only, no templates needed).
+
+    Refused before Godot runs: missing templates (ExportTemplatesMissing, with the install
+    command), references to files that do not exist (allow_missing=True to export anyway), no
+    main scene for a runnable build, an output inside the project, an output that exists
+    (overwrite=True replaces the build files). After Godot runs, ExportFailed if it exited with
+    an error, logged an error, did not write every expected file, or (run=True, Linux build on a
+    Linux host, or any pack) the build did not run cleanly headless for `run_frames` frames."""
+    from .files import ProjectFiles
+    root = Path(project).expanduser().resolve()
+    if not (root / "project.godot").exists():
+        raise FileNotFoundError(f"no project.godot in {root}")
+    if mode not in MODES:
+        raise ValueError(f"mode must be one of {MODES}, not {mode!r}")
+    key = platform_key(platform)
+    binary = engine.find_godot(godot)
+    engine.check_engine(binary)
+
+    # preset
+    presets = ExportPresets(root)
+    created = False
+    if preset is not None:
+        p = presets.get(preset)
+        if p is None:
+            have = ", ".join(repr(x.name) for x in presets.list()) or "none"
+            raise ExportFailed(f"no export preset named {preset!r} in {presets.path} (have: {have})")
+        if p.platform != PLATFORMS[key][0]:
+            raise ExportFailed(f"preset {preset!r} is for {p.platform}, not {PLATFORMS[key][0]}")
+        if options:
+            raise ValueError("options apply only to a preset gdweaver creates; edit the existing "
+                             "preset with export_presets(project).add(..., overwrite=True)")
+    else:
+        p = presets.for_platform(key)
+        if p is None:
+            p = presets.add(PLATFORMS[key][0], key, options=options)
+            created = True
+        elif options:
+            raise ValueError(f"the project already has a {PLATFORMS[key][0]} preset ({p.name!r}); "
+                             "edit it with export_presets(project).add(..., overwrite=True) instead of options=")
+
+    # output
+    if output is None:
+        output = Path("dist") / key / (_safe_name(root) + (".pck" if mode == "pack" else PLATFORMS[key][1]))
+    out = Path(output).expanduser().resolve()
+    if out == root or root in out.parents:
+        raise ExportFailed(f"the output {out} is inside the project; Godot would pack the build "
+                           "into the next export. Choose a folder outside it")
+    if mode == "pack" and out.suffix not in (".pck", ".zip"):
+        raise ExportFailed(f"a pack export writes .pck or .zip, not {out.name}")
+    if mode != "pack" and out.suffix != PLATFORMS[key][1] and key != "linux":
+        raise ExportFailed(f"a {PLATFORMS[key][0]} build must end in {PLATFORMS[key][1]}: {out.name}")
+    embed = _unquote(p.options.get("binary_format/embed_pck", "false")) == "true"
+    existing = [f for f in _expected_files(key, mode, out, embed) if f.exists()]
+    if existing and not overwrite:
+        raise FileConflict(f"{', '.join(map(str, existing))} already exist(s); pass overwrite=True "
+                           "to replace the build")
+
+    # checks Godot would fail late or silently on
+    missing = missing_templates(binary, key, mode)
+    if missing:
+        raise ExportTemplatesMissing(
+            f"export templates for Godot {template_version(binary)} are not installed (looked for "
+            f"{missing[0]}). Install them with `gdweaver templates --download` or from the editor's "
+            f"Export dialog (Manage Export Templates), or pass a .tpz to `gdweaver templates --install`.")
+    if not allow_missing:
+        broken = ProjectFiles(root).missing()
+        if broken:
+            raise ExportFailed("references to files that do not exist (pass allow_missing=True to "
+                               "export anyway):\n" + "\n".join(
+                                   f"  {r.source}:{r.line} -> {r.written_path or r.target}" for r in broken[:30]))
+    main = _main_scene(root)
+    if mode != "pack" and p.runnable and not main:
+        raise ExportFailed("the project has no main scene (application/run/main_scene); a build "
+                           "would open an empty window. Set project.settings['application/run/main_scene']")
+
+    engine.run_import(binary, root, timeout=timeout)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    # Godot writes into a staging folder; the files move next to `output` only after every
+    # check passed, so a failed export never leaves a partial build or touches an old one.
+    stage = Path(tempfile.mkdtemp(prefix=".gdweaver-export-", dir=out.parent))
+    flag = {"release": "--export-release", "debug": "--export-debug", "pack": "--export-pack"}[mode]
+    t0 = time.monotonic()
+    try:
+        staged = stage / out.name
+        r = subprocess.run([binary, "--headless", "--path", str(root), flag, p.name, str(staged)],
+                           capture_output=True, text=True, timeout=timeout, errors="replace")
+        log = (r.stdout or "") + (r.stderr or "")
+        errors = _errors(log)
+        produced = sorted(f for f in stage.rglob("*") if f.is_file())
+        absent = [f.name for f in _expected_files(key, mode, staged, embed) if not f.exists()]
+        if r.returncode != 0 or errors or absent:
+            why = (f"Godot exited with code {r.returncode}" if r.returncode else
+                   "Godot logged errors" if errors else "Godot did not write " + ", ".join(absent))
+            raise ExportFailed(f"export of {root.name} ({p.name}, {mode}) failed: {why}\n"
+                               + "\n".join(errors[:20] or log.splitlines()[-25:]), log)
+        res = ExportResult(staged, produced, key, p.name, mode, 0.0, created, log=log,
+                           warnings=[l.strip() for l in log.splitlines() if l.strip().startswith("WARNING:")])
+        _check_no_residue(res)
+        if run:
+            _run_build(binary, res, run_frames, main)
+            if res.ran is False:
+                raise ExportFailed(f"the exported build did not run cleanly:\n{res.run_output[-3000:]}", log)
+        final = [out.parent / f.relative_to(stage) for f in produced]
+        clash = [f for f in final if f.exists()]
+        if clash and not overwrite:
+            raise FileConflict(f"{', '.join(map(str, clash))} already exist(s); pass overwrite=True "
+                               "to replace the build")
+        for src, dst in zip(produced, final):
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(src, dst)
+        res.output, res.files = out, final
+        res.seconds = time.monotonic() - t0
+        return res
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+
+
+def _safe_name(root: Path) -> str:
+    text = (root / "project.godot").read_text("utf-8", "replace")
+    m = re.search(r'^config/name="((?:[^"\\]|\\.)*)"', text, re.M)
+    name = m.group(1) if m else root.name
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", name).strip("_") or "game"
+
+
+def _main_scene(root: Path) -> str:
+    text = (root / "project.godot").read_text("utf-8", "replace")
+    m = re.search(r'^run/main_scene="([^"]*)"', text, re.M)
+    return m.group(1) if m else ""
+
+
+def _errors(log: str) -> list[str]:
+    """Godot errors with their detail: the exporter writes the reason on the lines between
+    `ERROR: ...:` and the `at:` line (missing templates, invalid options)."""
+    lines = log.splitlines()
+    out = []
+    for i, line in enumerate(lines):
+        if _ERR.match(line.strip()):
+            d = [line.strip()]
+            for nxt in lines[i + 1: i + 30]:
+                s = nxt.strip()
+                if s.startswith("at:"):
+                    d.append(s)
+                    break
+                if _ERR.match(s) or s.startswith("WARNING:"):
+                    break
+                if s:
+                    d.append(s)
+            out.append("\n  ".join(d))
+    return out
+
+
+def _check_no_residue(res: ExportResult) -> None:
+    for f in res.files:
+        if f.suffix in (".pck", ".zip") or (f.suffix in (".x86_64", ".exe") and len(res.files) == 1):
+            data = f.read_bytes()
+            for needle in (b"res://.gdweaver", b"gdweaver_bridge", b"GDWEAVER_TOKEN"):
+                if needle in data:
+                    raise ExportFailed(f"{f.name} contains gdweaver code ({needle.decode()}); "
+                                       "the project is not clean", res.log)
+
+
+def _run_build(binary: str, res: ExportResult, frames: int, main: str) -> None:
+    env = dict(os.environ)
+    if res.mode == "pack":
+        cmd = [binary, "--headless", "--main-pack", str(res.output)]
+        if main:
+            cmd.append(main)
+    elif res.platform == "linux" and sys.platform.startswith("linux") and res.output.suffix in (".x86_64", ""):
+        res.output.chmod(res.output.stat().st_mode | 0o111)
+        cmd = [str(res.output), "--headless"]
+    elif res.platform == "windows":
+        with open(res.output, "rb") as fh:
+            if fh.read(2) != b"MZ":
+                res.ran = False
+                res.run_output = f"{res.output.name} is not a Windows executable"
+                return
+        wine = shutil.which("wine") if not sys.platform.startswith("win") else None
+        if sys.platform.startswith("win"):
+            cmd = [str(res.output), "--headless"]
+        elif wine:
+            cmd = [wine, str(res.output), "--headless"]
+            env["WINEDEBUG"] = "-all"
+            res.runner = "wine"
+        else:
+            return
+    elif res.platform == "web":
+        html = res.output.read_text("utf-8", "replace")
+        js = res.output.with_suffix(".js").name
+        if js not in html:
+            res.ran = False
+            res.run_output = f"{res.output.name} does not load {js}"
+        return
+    else:
+        return
+    with tempfile.TemporaryDirectory() as cwd:
+        r = subprocess.run(cmd + ["--quit-after", str(int(frames))], capture_output=True, text=True,
+                           timeout=600, errors="replace", cwd=cwd, env=env)
+    out = (r.stdout or "") + (r.stderr or "")
+    res.run_output = out
+    res.ran = r.returncode == 0 and not _errors(out)

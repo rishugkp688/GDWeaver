@@ -11,9 +11,9 @@ import warnings
 
 import pytest
 
-import godot_sdk as gd
+import gdweaver as gd
 from conftest import GODOT, needs_godot
-from godot_sdk.runtime import GodotWarning
+from gdweaver.runtime import GodotWarning
 
 pytestmark = needs_godot
 
@@ -267,7 +267,7 @@ def test_bake_2d_while_authoring_matches_runtime(project):
 
 def test_bake_errors_and_warnings(project, tmp_path):
     bare = gd.NavigationRegion3D(name="Bare")
-    with pytest.raises(gd.GodotSDKError, match="no navigation_mesh to bake into"):
+    with pytest.raises(gd.GDWeaverError, match="no navigation_mesh to bake into"):
         bare.bake_navigation_mesh()
     bare.free()
 

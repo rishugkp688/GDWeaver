@@ -6,9 +6,9 @@ import warnings
 
 import pytest
 
-import godot_sdk as gd
+import gdweaver as gd
 from conftest import GODOT, gltf_text, needs_godot, png_bytes
-from godot_sdk.errors import (EngineError, FileConflict, NodeNotFound, SceneError,
+from gdweaver.errors import (EngineError, FileConflict, NodeNotFound, SceneError,
                               SceneNotSafeToEdit, ScriptError, SettingsError, SharedResourceEdit,
                               UnsupportedValue)
 

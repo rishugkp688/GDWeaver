@@ -6,10 +6,10 @@ import warnings
 
 import pytest
 
-import godot_sdk as gd
+import gdweaver as gd
 from conftest import GODOT, needs_godot
-from godot_sdk.errors import SessionClosed, UnsavedChanges
-from godot_sdk.runtime import GodotWarning
+from gdweaver.errors import SessionClosed, UnsavedChanges
+from gdweaver.runtime import GodotWarning
 
 pytestmark = needs_godot
 

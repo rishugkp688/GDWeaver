@@ -1,6 +1,6 @@
-"""godot_sdk: Python authoring and automation for native Godot projects.
+"""gdweaver: Python authoring and automation for native Godot projects.
 
-    import godot_sdk as gd
+    import gdweaver as gd
     with gd.open_project("my_game", create=True) as project:
         scene = project.new_scene("res://main.tscn", root=gd.Node3D(name="Main"))
         scene.root.add(gd.MeshInstance3D(name="Box", mesh=gd.BoxMesh(), position=(0, 1, 0)))
@@ -15,6 +15,8 @@ from typing import TYPE_CHECKING, Any
 
 from . import errors, variant
 from .engine import RunResult, run_project, screenshot
+from .export import ExportPresets, ExportResult, export_presets, export_project, install_templates
+from .files import MoveReport, ProjectFiles, Reference, project_files
 from .errors import *  # noqa: F401,F403
 from .objects import BoundSignal, GodotObject, Vars, get_class
 from .project import Game, Project, Scene, create_project, open_project
@@ -26,7 +28,7 @@ from .variant import (AABB, RID, Basis, Callable, Color, Handle, NodePath, Packe
                       Transform2D, Transform3D, TypedArray, TypedDict, Vector2, Vector2i, Vector3,
                       Vector3i, Vector4, Vector4i)
 
-__version__ = "0.3.0.dev0"
+__version__ = "0.5.0a1"
 
 if TYPE_CHECKING:
     from .bindings.v4_6 import *  # noqa: F401,F403  (generated stubs)
@@ -51,4 +53,4 @@ def __getattr__(name: str) -> Any:
         pass
     import difflib
     m = difflib.get_close_matches(name, list(meta["classes"]), n=1)
-    raise AttributeError(f"module 'godot_sdk' has no attribute '{name}'" + (f"; did you mean '{m[0]}'?" if m else ""))
+    raise AttributeError(f"module 'gdweaver' has no attribute '{name}'" + (f"; did you mean '{m[0]}'?" if m else ""))

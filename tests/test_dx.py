@@ -6,9 +6,9 @@ import os
 
 import pytest
 
-import godot_sdk as gd
+import gdweaver as gd
 from conftest import GODOT, needs_godot
-from godot_sdk.errors import ScriptError
+from gdweaver.errors import ScriptError
 
 pytestmark = needs_godot
 
@@ -194,10 +194,10 @@ def test_deferred_keeps_real_errors(project):
             project.scripts.create("res://bad.gd", SPAWNER + "\nfunc f():\n\tnot_declared()\n")
         with pytest.raises(ScriptError, match='Preload file "res://later.gd"'):
             project.scripts.create("res://x.gd", 'extends Node\nconst L = preload("res://later.gd")\n')
-        with pytest.raises(gd.GodotSDKError, match="do not nest"):
+        with pytest.raises(gd.GDWeaverError, match="do not nest"):
             with project.scripts.deferred():
                 pass
-        with pytest.raises(gd.GodotSDKError, match="restart"):
+        with pytest.raises(gd.GDWeaverError, match="restart"):
             project.restart()
     assert not project.abspath("res://bad.gd").exists()
 
@@ -215,8 +215,8 @@ def test_screenshot_refuses_to_replace(tmp_path, project):
     assert (shots / "shot_1s.png").read_bytes() == b"mine"
 
 
-@pytest.mark.skipif(not os.environ.get("GODOT_SDK_VISUAL_TESTS"),
-                    reason="opens a window: set GODOT_SDK_VISUAL_TESTS=1 on a machine with a display")
+@pytest.mark.skipif(not os.environ.get("GDWEAVER_VISUAL_TESTS"),
+                    reason="opens a window: set GDWEAVER_VISUAL_TESTS=1 on a machine with a display")
 def test_screenshot_at_times(tmp_path, project):
     # A red background that turns green after one second: the shots must differ.
     script = project.scripts.create("res://flip.gd", '''extends ColorRect

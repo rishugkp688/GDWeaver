@@ -1,8 +1,8 @@
-# Rules for changing godot_sdk (humans and coding agents)
+# Rules for changing gdweaver (humans and coding agents)
 
 ## Non-negotiable
 
-1. **Generated projects must not depend on the SDK.** Nothing from `godot_sdk` may end up in
+1. **Generated projects must not depend on the SDK.** Nothing from `gdweaver` may end up in
    a user's project after a session closes. `test_at10_no_sdk_residue` and
    `test_generated_files` check this. Godot stays the source of truth: never write `.tscn`
    or `.tres` text by hand when the engine can save it.
@@ -15,7 +15,7 @@
 5. **Never delete or overwrite user files.**
    - Writes refuse different existing content unless the caller passes `overwrite=True`.
    - Failed saves restore the previous bytes.
-   - Cleanup removes only what the SDK created: `.godot_sdk/`, its own temp files and freed objects.
+   - Cleanup removes only what the SDK created: `.gdweaver/`, its own temp files and freed objects.
 6. **Existing projects: refuse rather than risk.** If an edit cannot be verified to round-trip,
    raise an actionable error. Do not widen coverage with unverified modifications.
 7. **Shared imported resources are never edited silently.** Do not claim an instance override
@@ -27,8 +27,8 @@
 - Run `GODOT_BIN=... .venv/bin/python -m pytest -q` before and after a change. Update
   TEST_RESULTS.md with the real numbers.
 - If you change `generate.py`:
-  1. Run `python -m godot_sdk.generate --godot $GODOT_BIN`.
-  2. Run `python -m godot_sdk.verify` to rewrite BINDING_COVERAGE.md.
+  1. Run `python -m gdweaver.generate --godot $GODOT_BIN`.
+  2. Run `python -m gdweaver.verify` to rewrite BINDING_COVERAGE.md.
   3. Run `pytest tests/test_bindings.py`, which includes the mypy stub check.
 - Coverage numbers in BINDING_COVERAGE.md come from a ledger run (see docs/testing.md,
   "Measuring which engine API the tests exercise"). Do not write invocation counts by hand,
@@ -43,8 +43,15 @@
   engine do something and checks the result (a value at a time, a tile chosen, a body that
   landed), loads the saved files back, and the lab ends with a stock run. Record what a lab does
   not cover in KNOWN_LIMITATIONS.md instead of implying it.
+- Multi-file operations (moves, exports) are all or nothing: work in a staging place or keep the
+  old bytes, check the result with stock Godot, and put everything back on any failure. A test
+  compares the project snapshot before and after a refused or failed operation.
+- A user-visible API change also updates `gdweaver/skill/SKILL.md`. `tests/test_skill.py` runs
+  its build script and fails on any name, error or command in it that does not exist.
+- The package, import, command, cache folder (`~/.cache/gdweaver`), temporary project folder
+  (`.gdweaver/`) and environment variables (`GDWEAVER_*`) all use the one name, gdweaver.
 - If you change the bridge, check that it compiles:
-  `godot --headless --path <proj> --check-only --script res://.godot_sdk/bridge.gd` (see HANDOFF.md).
+  `godot --headless --path <proj> --check-only --script res://.gdweaver/bridge.gd` (see HANDOFF.md).
 - Engine assumptions belong in tests, not comments. When an experiment disproves one, write
   it down in KNOWN_LIMITATIONS.md and CHANGELOG.md.
 - The wire protocol is versioned (`PROTOCOL` in `runtime.py` and the bridge). Change both
@@ -55,13 +62,16 @@
 
 | Layer | File |
 | --- | --- |
-| Authoring API | `godot_sdk/project.py` |
-| Proxies, classes, bound views, batches | `godot_sdk/objects.py` |
-| Session, batch state machine, error mapping | `godot_sdk/runtime.py` |
+| Authoring API | `gdweaver/project.py` |
+| Proxies, classes, bound views, batches | `gdweaver/objects.py` |
+| Session, batch state machine, error mapping | `gdweaver/runtime.py` |
 | Wire codec / transport / launcher | `variant.py`, `transport.py`, `engine.py` |
-| Bridge (GDScript, runs inside Godot) | `godot_sdk/bridge/godot_sdk_bridge.gd` |
+| Bridge (GDScript, runs inside Godot) | `gdweaver/bridge/gdweaver_bridge.gd` |
 | Bindings generator and verifier | `generate.py`, `verify.py` (write round-trip values: `roundtrip.py`), `bindings/` |
-| numpy helpers (meshes, terrain, MultiMesh, images, curves) | `godot_sdk/geometry.py` |
-| `gdweaver` command | `godot_sdk/cli.py` |
+| numpy helpers (meshes, terrain, MultiMesh, images, curves) | `gdweaver/geometry.py` |
+| `gdweaver` command | `gdweaver/cli.py` |
+| Reference graph and moves | `gdweaver/files.py` |
+| Export presets, templates, builds | `gdweaver/export.py` |
+| Agent skill | `gdweaver/skill/SKILL.md` (checked by `tests/test_skill.py`) |
 | Feature labs (animation, tiles) | `tests/test_lab_animation.py`, `tests/test_lab_tiles.py` |
 | User documentation | `docs/` (update it with any user-visible change) |

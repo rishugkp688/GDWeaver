@@ -83,7 +83,7 @@ unchanged. The test suite does this for every example (see `test_editor_resave_i
 
 ```bash
 GODOT_BIN=/path/to/godot .venv/bin/python -m pytest -q
-GODOT_SDK_VISUAL_TESTS=1 ...      # also run the two tests that open a window
+GDWEAVER_VISUAL_TESTS=1 ...      # also run the two tests that open a window
 ```
 
 Every engine test runs the real binary. A full run takes about six minutes.
@@ -94,8 +94,8 @@ The usage ledger records every generated method call, property read and write an
 creation that passes through the bridge, against the class that declares the member:
 
 ```bash
-GODOT_SDK_LEDGER=/tmp/ledger GODOT_BIN=... .venv/bin/python -m pytest -q
-.venv/bin/python -m godot_sdk.verify --report-only --ledger /tmp/ledger
+GDWEAVER_LEDGER=/tmp/ledger GODOT_BIN=... .venv/bin/python -m pytest -q
+.venv/bin/python -m gdweaver.verify --report-only --ledger /tmp/ledger
 # -> bindings/v4_6.ledger.json, BINDING_COVERAGE.md, bindings/v4_6.coverage.json.gz
 ```
 
@@ -109,7 +109,7 @@ The same variable works for your own project's tests if you want to know what th
 the Python value types (`Vector3`, `Basis`, `Color`, ...) locally and in Godot on the same
 inputs, about 3,000 results in one batch (under 2 seconds). It also fails when a value type
 gains a member with no parity case, or offers one Godot's type lacks. When you add a method to
-`godot_sdk/variant.py`, add a template for it to `TEMPLATES` in that file.
+`gdweaver/variant.py`, add a template for it to `TEMPLATES` in that file.
 
 ### Feature labs
 
@@ -123,7 +123,7 @@ without an error does not count.
 
 ### Checking the bindings against the engine
 
-`python -m godot_sdk.verify` (about 15 seconds) checks every generated class name and member name
+`python -m gdweaver.verify` (about 15 seconds) checks every generated class name and member name
 against ClassDB, creates every instantiable class, reads each property, and writes each read-write
 property and reads it back (see "Property write round trip" in BINDING_COVERAGE.md). Results
 are saved in `bindings/v4_6.verified.json`. Run it after changing the generator or the bridge.

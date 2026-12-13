@@ -7,8 +7,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from godot_sdk import Color, NodePath, Transform3D, Vector3, launch
-from godot_sdk.variant import Basis
+from gdweaver import Color, NodePath, Transform3D, Vector3, launch
+from gdweaver.variant import Basis
 
 PLAYER_SPEED = 2.5
 CAMERA_XFORM = Transform3D(Basis(), Vector3(0.0, 2.0, 6.0))

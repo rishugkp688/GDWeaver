@@ -29,7 +29,7 @@ def test_generated_files(game_dir):
     text = (game_dir / "island.tscn").read_text()
     assert "HeightMapShape3D" in text and text.count("MultiMeshInstance3D") == 2
     assert (game_dir / "terrain" / "height.exr").exists() and (game_dir / "terrain" / "height.exr.import").exists()
-    assert not (game_dir / ".godot_sdk").exists()
+    assert not (game_dir / ".gdweaver").exists()
 
 
 def test_stock_game_runs_cleanly(game_dir):

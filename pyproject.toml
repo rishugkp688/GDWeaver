@@ -3,25 +3,47 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "godot-sdk"
-version = "0.3.0.dev0"
-description = "Python authoring and automation for native Godot 4.6 projects (trusted local development tool)"
+name = "gdweaver"
+dynamic = ["version"]
+description = "Build, test, refactor and export native Godot 4 projects from Python"
+readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
+keywords = ["godot", "gamedev", "procedural-generation", "automation", "testing"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Games/Entertainment",
+    "Topic :: Software Development :: Libraries",
+    "Topic :: Software Development :: Testing",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://github.com/rishugkp688/GDWeaver"
+Documentation = "https://github.com/rishugkp688/GDWeaver/tree/main/docs"
+Changelog = "https://github.com/rishugkp688/GDWeaver/blob/main/CHANGELOG.md"
+Issues = "https://github.com/rishugkp688/GDWeaver/issues"
 
 [project.optional-dependencies]
 numpy = ["numpy>=1.24"]
 dev = ["pytest", "mypy", "numpy>=1.24"]
 
 [project.scripts]
-gdweaver = "godot_sdk.cli:main"
+gdweaver = "gdweaver.cli:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "gdweaver.__version__"}
 
 [tool.setuptools.packages.find]
-include = ["godot_sdk*"]
+include = ["gdweaver*"]
 
 [tool.setuptools.package-data]
-godot_sdk = ["bridge/*.gd", "bindings/*.json.gz", "bindings/*.pyi", "bindings/*.json", "py.typed"]
+gdweaver = ["bridge/*.gd", "bindings/*.json.gz", "bindings/*.pyi", "bindings/*.json", "py.typed", "skill/*.md", "docs/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

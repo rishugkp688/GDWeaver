@@ -1,4 +1,4 @@
-"""Build HOLLOW CREEK, a low-poly first-person zombie survival shooter, with the godot_sdk
+"""Build HOLLOW CREEK, a low-poly first-person zombie survival shooter, with the gdweaver
 authoring API.
 
     python examples/hollow_creek/build.py /path/to/new_folder
@@ -22,7 +22,7 @@ import random
 import sys
 from pathlib import Path
 
-import godot_sdk as gd
+import gdweaver as gd
 
 HERE = Path(__file__).resolve().parent
 GD = HERE / "gd"
@@ -633,7 +633,7 @@ def _jersey(nav, name, x, z, rot):
 
 def _multimesh(parent, name, mesh, transforms, colors=None):
     """The instance data is assigned as one `buffer` (one round trip).
-    godot_sdk.geometry.multimesh() does the same from numpy arrays."""
+    gdweaver.geometry.multimesh() does the same from numpy arrays."""
     mm = gd.MultiMesh(transform_format=gd.MultiMesh.TRANSFORM_3D, use_colors=colors is not None, mesh=mesh)
     mm.instance_count = len(transforms)
     flat = []

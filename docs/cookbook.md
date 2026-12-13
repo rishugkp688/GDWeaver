@@ -3,7 +3,7 @@
 Short recipes for common tasks. All of them assume:
 
 ```python
-import godot_sdk as gd
+import gdweaver as gd
 with gd.open_project("game", create=True) as project:
     ...
 ```
@@ -242,7 +242,7 @@ with gd.open_project("existing_game") as project:
 
 `open_scene` refuses (with `SceneNotSafeToEdit`) any scene that Godot would not re-save
 exactly, so your scene is never damaged. `read_only=True` opens it for inspection only.
-Before the first save, a backup is written to `~/.cache/godot_sdk/backups/`.
+Before the first save, a backup is written to `~/.cache/gdweaver/backups/`.
 
 ## Imported assets
 
@@ -254,6 +254,83 @@ ship = project.load("res://models/ship.glb", gd.PackedScene).instantiate()
 level.add(ship, name="Ship")
 ship.find("Hull").make_material_unique(0)      # then edit that copy freely
 ```
+
+## What refers to what, and moving files
+
+```python
+files = gd.project_files("existing_game")         # no engine needed; project.files in a session
+files.dependencies("res://player.tscn")           # what it uses
+files.dependencies("res://main.tscn", recursive=True)
+for ref in files.references_to("res://player.tscn"):
+    print(ref.source, ref.line, ref.kind)         # ext_resource, string, setting, autoload, binary
+files.missing()                                   # references to files that do not exist
+files.unreferenced()                              # nothing reaches them from project.godot
+```
+
+References are read the way Godot stores them: `ext_resource` lines (path and UID) in
+`.tscn`/`.tres`, quoted `"res://..."` strings in scripts and shaders (`preload`, `load`,
+`#include`, constants), and `project.godot` (main scene, autoloads, theme, ...). A reference
+whose path is stale but whose UID still names a file resolves to that file, as in Godot, and
+`ref.stale` is true. For scenes and resources the result is the same list as Godot's own
+`ResourceLoader.get_dependencies` (tested).
+
+```python
+report = files.move("res://scenes/zombies", "res://enemies")   # a file or a folder
+print(report)      # moved 6 file(s), rewrote 9 reference(s) in 3 file(s); Godot loaded every affected file
+```
+
+A move works like the editor's FileSystem dock. The `.import` and `.uid` files go along, so
+UIDs and import settings are kept, and every reference is rewritten. Then the editor rescans the
+project and Godot loads every scene, resource and script again. If something that loaded before
+the move does not load now, every file is put back and `MoveFailed` names what broke. It is
+refused up front when the destination exists, when the extension would change, or when a binary
+`.scn`/`.res` refers to what moves (its bytes cannot be rewritten). Inside a session,
+`project.files.move()` refuses while `project.unsaved()` lists work, then restarts the engine,
+because its caches hold the old paths.
+
+Two kinds of reference cannot be rewritten: paths built in code (`"res://levels/%d.tscn" % n`)
+and relative preloads (`preload("icon.png")`). The load check after the move catches a script
+that stops compiling because of one. A path built at run time only fails when the game runs.
+
+Command line: `gdweaver deps game res://player.tscn [--references] [--recursive]`,
+`gdweaver deps game --missing`, `gdweaver deps game --unused` and
+`gdweaver mv game res://player.tscn res://characters/player.tscn`.
+
+## Exporting a build
+
+```python
+result = gd.export_project("game", "linux", "dist/linux/mygame.x86_64")
+print(result)    # linux release build from preset 'Linux': 2 file(s), 71.6 MB at ...; it ran headless without errors
+gd.export_project("game", "windows", "dist/windows/mygame.exe")
+gd.export_project("game", "web", "dist/web/index.html")
+gd.export_project("game", "linux", "dist/mygame.pck", mode="pack")     # project data only, no templates
+```
+
+Godot's own exporter does the work (`--export-release`, `--export-debug`, `--export-pack`).
+Around it GDWeaver:
+
+- **picks the preset**: `preset="Name"` from `export_presets.cfg`, or the platform's runnable
+  preset. If there is none, it adds one with Godot's defaults, as the editor's Export dialog would
+  (`result.preset_created`). `options={"binary_format/embed_pck": True}` goes into a preset it
+  creates. To change an existing preset, use `gd.export_presets("game").add(name, platform,
+  options=..., overwrite=True)`. Other presets are kept byte for byte.
+- **refuses before Godot runs** when the export templates are missing
+  (`ExportTemplatesMissing`: `gdweaver templates --download` installs the official ones and checks
+  their SHA-512), when a reference points at a missing file (`allow_missing=True` exports anyway),
+  when there is no main scene, when the output is inside the project (the next export would pack
+  it), and when the build files exist (`overwrite=True`).
+- **exports into a staging folder**, and fails with Godot's own messages (`ExportFailed`, full log
+  on `e.log`) when Godot exits with an error, logs an error or skips an expected file. A failed
+  export leaves nothing behind, and an old build is replaced only when the new one passed.
+- **checks the build**: nothing from GDWeaver is in the pack, and with `run=True` (the default)
+  the Linux build or pack runs headless for `run_frames` frames without an engine error. A
+  Windows build runs the same way under Wine when Wine is installed. A Web build is checked for
+  its files (`.html`, `.js`, `.wasm`, `.pck`), not run in a browser.
+
+Inside a session, `project.export(...)` takes the same arguments. It refuses while
+`project.unsaved()` lists work the build would miss. On the command line:
+`gdweaver export game --platform linux --platform windows --platform web` writes to
+`dist/<platform>/`. Android, iOS and macOS exports are not supported yet.
 
 ## Speed
 

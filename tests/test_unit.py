@@ -1,7 +1,7 @@
 """Tests that run without Godot: variant codec, value math, framing, and the client
 against a fake bridge.
 
-The fake bridge speaks protocol 3 like godot_sdk_bridge.gd, so the client side (handshake,
+The fake bridge speaks protocol 3 like gdweaver_bridge.gd, so the client side (handshake,
 batching, $r references, error propagation, protocol checks, shutdown) is exercised.
 It proves nothing about Godot itself; the engine tests do that.
 """
@@ -16,12 +16,12 @@ import time
 
 import pytest
 
-from godot_sdk import variant as v
-from godot_sdk.errors import (BatchError, BatchStateError, EngineLost, EngineTimeout,
+from gdweaver import variant as v
+from gdweaver.errors import (BatchError, BatchStateError, EngineLost, EngineTimeout,
                               ImmutableValue, NotCommitted, OperationNotExecuted, ProtocolError,
                               StaleObjectError, UnsupportedValue)
-from godot_sdk.runtime import BatchState, Session
-from godot_sdk.transport import BridgeError, Connection
+from gdweaver.runtime import BatchState, Session
+from gdweaver.transport import BridgeError, Connection
 
 
 def wire(x):
@@ -405,7 +405,7 @@ def test_batch_failure_partial_results_and_no_replay(fake):
 
 def test_ref_before_commit():
     b = Session.__new__(Session)
-    from godot_sdk.runtime import Batch
+    from gdweaver.runtime import Batch
     batch = Batch(b)
     r = batch.new("Node")
     with pytest.raises(NotCommitted):
@@ -456,7 +456,7 @@ def test_loopback_only():
 
 
 def test_bridge_ships_in_package():
-    from godot_sdk.runtime import _bridge_source
+    from gdweaver.runtime import _bridge_source
     src = _bridge_source()
     assert src.startswith("extends SceneTree")
-    assert '"127.0.0.1"' in src and "GODOT_SDK_TOKEN" in src
+    assert '"127.0.0.1"' in src and "GDWEAVER_TOKEN" in src

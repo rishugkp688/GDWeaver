@@ -17,7 +17,7 @@ import warnings
 
 import pytest
 
-import godot_sdk as gd
+import gdweaver as gd
 from conftest import GODOT, ROOT, needs_godot
 
 pytestmark = needs_godot
@@ -93,7 +93,7 @@ def test_generated_files(game_dir):
     assert 'theme/custom="res://ui/theme.tres"' in settings
     for p in game_dir.rglob("*"):
         if p.is_file() and p.suffix in {".tscn", ".tres", ".gd", ".godot", ".gdshader"}:
-            assert "godot_sdk" not in p.read_text(), p
+            assert "gdweaver" not in p.read_text(), p
 
 
 def test_stock_editor_imports_cleanly(game_dir):

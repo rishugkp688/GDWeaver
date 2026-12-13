@@ -14,7 +14,7 @@ import re
 import numpy as np
 import pytest
 
-import godot_sdk as gd
+import gdweaver as gd
 from conftest import GODOT, needs_godot
 
 pytestmark = needs_godot

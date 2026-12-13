@@ -7,7 +7,7 @@ What Python does here that is awkward inside Godot: fractal noise and erosion on
 grid in a few vectorised numpy lines, terrain colours from height and slope, forest placement
 by rejection sampling on slope and height, and the heightmap written out as an EXR file. All
 of it lands in ordinary Godot resources (ArrayMesh, HeightMapShape3D, MultiMesh, an imported
-texture) saved in the scene, so the game needs neither numpy nor godot_sdk.
+texture) saved in the scene, so the game needs neither numpy nor gdweaver.
 """
 from __future__ import annotations
 
@@ -17,8 +17,8 @@ from pathlib import Path
 
 import numpy as np
 
-import godot_sdk as gd
-from godot_sdk import geometry as geo
+import gdweaver as gd
+from gdweaver import geometry as geo
 
 SIZE = 257            # grid samples per side
 CELL = 1.5            # metres between samples: a 384 m island
