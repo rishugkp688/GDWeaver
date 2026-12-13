@@ -37,6 +37,7 @@ else:
 __all__ = [
     "array_mesh", "smooth_normals", "flat_normals", "grid", "heightmap_mesh", "heightmap_shape",
     "terrain", "transforms", "multimesh", "multimesh_buffer", "image", "texture", "curve3d",
+    "fetch_numpy", "mesh_arrays",
 ]
 
 
@@ -128,19 +129,21 @@ def array_mesh(vertices: ArrayLike, indices: ArrayLike | None = None, *,
         n = _f32(normals, 3, "normals")
     else:
         n = None
+    # The arrays go to Godot as raw float32/int32 bytes straight from numpy (variant.Wire).
+    wire = variant.packed_wire
     arrays: list[Any] = [None] * gd.Mesh.ARRAY_MAX
-    arrays[gd.Mesh.ARRAY_VERTEX] = variant.PackedVector3Array(v)
+    arrays[gd.Mesh.ARRAY_VERTEX] = wire("PackedVector3Array", v)
     count = len(v)
     if n is not None:
         if len(n) != count:
             raise ValueError(f"{len(n)} normals for {count} vertices")
-        arrays[gd.Mesh.ARRAY_NORMAL] = variant.PackedVector3Array(n)
+        arrays[gd.Mesh.ARRAY_NORMAL] = wire("PackedVector3Array", n)
     for slot, data, w, name in ((gd.Mesh.ARRAY_TEX_UV, uvs, 2, "uvs"), (gd.Mesh.ARRAY_TEX_UV2, uv2, 2, "uv2")):
         if data is not None:
             a = _f32(data, w, name)
             if len(a) != count:
                 raise ValueError(f"{len(a)} {name} for {count} vertices")
-            arrays[slot] = variant.PackedVector2Array(a)
+            arrays[slot] = wire("PackedVector2Array", a)
     if colors is not None:
         c = np.asarray(colors, dtype=np.float64)
         if c.ndim == 2 and c.shape[1] == 3:
@@ -148,9 +151,9 @@ def array_mesh(vertices: ArrayLike, indices: ArrayLike | None = None, *,
         c = _f32(c, 4, "colors")
         if len(c) != count:
             raise ValueError(f"{len(c)} colors for {count} vertices")
-        arrays[gd.Mesh.ARRAY_COLOR] = variant.PackedColorArray(c)
+        arrays[gd.Mesh.ARRAY_COLOR] = wire("PackedColorArray", c)
     if idx is not None:
-        arrays[gd.Mesh.ARRAY_INDEX] = variant.PackedInt32Array(idx)
+        arrays[gd.Mesh.ARRAY_INDEX] = wire("PackedInt32Array", idx)
     if mesh is None:
         mesh = gd.ArrayMesh()
     surface = mesh.get_surface_count()
@@ -216,7 +219,7 @@ def heightmap_shape(heights: ArrayLike, cell_size: float = 1.0) -> tuple[Any, fl
         raise ValueError("cell_size must be positive")
     rows, cols = h.shape
     shape = gd.HeightMapShape3D(map_width=cols, map_depth=rows)
-    shape.map_data = variant.PackedFloat32Array((h / cell_size).ravel())
+    shape.map_data = variant.packed_wire("PackedFloat32Array", (h / cell_size).ravel())
     return shape, float(cell_size)
 
 
@@ -318,7 +321,7 @@ def multimesh(mesh: Any, xforms: Any, *, colors: ArrayLike | None = None,
     mm = gd.MultiMesh(transform_format=gd.MultiMesh.TRANSFORM_3D, use_colors=colors is not None,
                       use_custom_data=custom_data is not None, mesh=mesh)
     mm.instance_count = len(buf) // stride
-    mm.buffer = variant.PackedFloat32Array(buf)
+    mm.buffer = variant.packed_wire("PackedFloat32Array", buf)
     return mm
 
 
@@ -379,3 +382,44 @@ def curve3d(points: ArrayLike, *, smooth: float = 0.0, closed: bool = False) -> 
     if curve.point_count != n:
         raise RuntimeError(f"Curve3D took {curve.point_count} of {n} points")
     return curve
+
+
+# --- reading large data back -----------------------------------------------------------------
+
+def fetch_numpy(obj: Any, member: str, *args: Any) -> Any:
+    """Read a property, or call a method, with numeric packed arrays in the result coming back
+    as numpy arrays: (n,) for number arrays, (n, components) for vectors and colours. Much
+    faster than the packed lists a normal read gives for large data (no object per element).
+
+        heights = geo.fetch_numpy(shape, "map_data")                 # property
+        arrays = geo.fetch_numpy(mesh, "surface_get_arrays", 0)      # method: a list of arrays
+
+    Runs at once; not inside project.batch()."""
+    from .objects import GodotObject
+    if not isinstance(obj, GodotObject):
+        raise TypeError(f"fetch_numpy needs a Godot object, got {type(obj).__name__}")
+    s = object.__getattribute__(obj, "_s")
+    if s._batch is not None:
+        raise RuntimeError("fetch_numpy runs at once: call it outside project.batch()")
+    b = s.batch()
+    cls = type(obj)
+    if not args and member in cls._prop_types:
+        ref = b.get(obj, member)
+    else:
+        ref = b.call(obj, member, *args)
+    b.as_numpy(ref)
+    b.commit()
+    return ref.value
+
+
+_ARRAY_NAMES = ("vertex", "normal", "tangent", "color", "uv", "uv2", "custom0", "custom1",
+                "custom2", "custom3", "bones", "weights", "index")
+
+
+def mesh_arrays(mesh: Any, surface: int = 0) -> dict[str, NDArray]:
+    """One surface of a Mesh as numpy arrays, by name: vertex (n, 3), normal (n, 3), tangent
+    (n*4,), color (n, 4), uv / uv2 (n, 2), index (m,), ... Arrays the surface lacks are left
+    out. The reverse of array_mesh()."""
+    arrays = fetch_numpy(mesh, "surface_get_arrays", int(surface))
+    return {name: a for name, a in zip(_ARRAY_NAMES, arrays) if a is not None and hasattr(a, "shape")}
+

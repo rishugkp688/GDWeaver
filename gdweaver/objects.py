@@ -72,6 +72,10 @@ class GodotObject:
         if cls._godot_class in _singletons():
             raise TypeError(f"{cls._godot_class} is an engine singleton; use project.{cls._godot_class}")
         s = current_session()
+        if cls._meta.get("api") == "editor" and s.role != "editor":
+            from .errors import EditorOnly
+            raise EditorOnly(f"{cls._godot_class} is an editor class: it exists only inside the editor. "
+                             "Open the project with gd.open_editor(path)")
         _init_slots(self, s)
         for k in props:
             _check_settable(cls, k)
@@ -649,9 +653,11 @@ def get_class(name: str) -> type:
     meta = bindings.metadata()["classes"].get(name)
     if meta is None:
         raise AttributeError(f"Godot has no class '{name}'.{_suggest(name, bindings.metadata()['classes'])}")
-    if meta["api"] == "editor":
-        raise AttributeError(f"{name} is an editor class: sessions run headless Godot without the "
-                             "editor, so it does not exist there (no live editor connection yet)")
+    if meta["api"] == "editor" and name not in bindings.EDITOR_BINDINGS:
+        raise AttributeError(f"{name} is an editor class outside gdweaver's editor bindings "
+                             f"({', '.join(sorted(bindings.EDITOR_BINDINGS))}); in a session from "
+                             "gd.open_editor() its objects arrive as their nearest bound base class, "
+                             "and obj.call('method', ...) reaches any method")
     parent = get_class(meta["p"]) if meta["p"] else GodotObject
     ns: dict[str, Any] = {"__slots__": (), "_godot_class": name, "_meta": meta, "__module__": "gdweaver",
                           "__qualname__": name, "__doc__": f"Godot {name}. See https://docs.godotengine.org/en/4.6/classes/class_{name.lower()}.html"}
@@ -691,6 +697,22 @@ def get_class(name: str) -> type:
     return cls
 
 
+def _nearest_class(name: str) -> type:
+    """The proxy class for an engine object of class `name`: the class itself, or its nearest
+    base class with bindings (an unbound editor class, an engine class ClassDB does not list)."""
+    classes = bindings.metadata()["classes"]
+    while name:
+        try:
+            return get_class(name)
+        except AttributeError:
+            name = classes.get(name, {}).get("p", "")
+    return get_class("Object")
+
+
+def is_editor_class(cls: type) -> bool:
+    return any(c._meta.get("api") == "editor" for c in cls.__mro__ if issubclass(c, GodotObject) and c._meta)
+
+
 # --- the session that hands out proxies -----------------------------------------------------
 
 class ProxySession(Session):
@@ -702,6 +724,7 @@ class ProxySession(Session):
         self._batch: Batch | None = None
         self._script_props: dict[int, dict[str, int]] = {}
         self._script_meths: dict[int, dict[str, dict]] = {}
+        self._chains: dict[str, list[str]] = {}     # engine class -> its ancestors (from the bridge)
         self._decode_hook = self._proxy_for
 
     # handle <-> proxy ---------------------------------------------------------------------
@@ -712,11 +735,14 @@ class ProxySession(Session):
             if h.get("path"):
                 object.__setattr__(p, "_path", h["path"])
             return p
-        cname = h.get("class", "Object")
-        try:
-            cls = get_class(cname)
-        except AttributeError:
-            cls = get_class("Object")
+        name = h.get("class", "Object")
+        if "chain" in h:
+            self._chains[name] = [str(c) for c in h["chain"]]
+        classes = bindings.metadata()["classes"]
+        if name not in classes:
+            # an engine class the bindings lack (EditorNode, IPUnix): its nearest bound ancestor
+            name = next((c for c in self._chains.get(name, []) if c in classes), "Object")
+        cls = _nearest_class(name)
         p = cls.__new__(cls)
         _init_slots(p, self, hid)
         object.__setattr__(p, "_kind", h.get("kind", ""))
@@ -751,6 +777,8 @@ class ProxySession(Session):
                 if r._batch.state is BatchState.UNKNOWN:
                     raise BatchStateError(f"{type(v).__name__} has an unknown outcome: the connection dropped")
                 raise OperationNotExecuted(f"{type(v).__name__} was never created: its batch failed first")
+            if batch is not None:
+                batch._keep.append(v)
             return {"$h": variant.enc_int(v._id)}
         if isinstance(v, BoundValueMixin):
             obj = object.__getattribute__(v, "_obj")
@@ -761,6 +789,7 @@ class ProxySession(Session):
         return NotImplemented
 
     def _resolve_pending(self, batch: Batch, results: list) -> None:
+        swap: dict[int, GodotObject] = {}       # id(decoded proxy) -> the placeholder it becomes
         for idx, ph in batch._pending.items():
             if idx < len(results) and isinstance(results[idx], GodotObject):
                 d = results[idx]
@@ -771,9 +800,12 @@ class ProxySession(Session):
                 object.__setattr__(ph, "_id", d._id)
                 object.__setattr__(ph, "_kind", d._kind)
                 self._register(ph, d._id)
-                for i, r in enumerate(results):
-                    if r is d:
-                        results[i] = ph
+                swap[id(d)] = ph
+        if swap:                                # one pass, not one per placeholder
+            for i, r in enumerate(results):
+                ph = swap.get(id(r))
+                if ph is not None:
+                    results[i] = ph
         batch._pending.clear()
 
     # operations: immediate, or recorded into the active batch -------------------------------

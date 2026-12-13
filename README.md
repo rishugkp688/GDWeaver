@@ -8,7 +8,7 @@ play-tests of the result. What ends up on disk is an ordinary Godot project (`.t
 `.gd`, `project.godot`) that the stock editor opens and the stock binary runs, with no
 dependency on this package.
 
-> Status: **0.5.0a1 (alpha)**: Godot 4.6 and 4.5, Linux, Python 3.10 to 3.14. The test suite runs against the real engine; see TEST_RESULTS.md.
+> Status: **0.7.0a1 (alpha)**: Godot 4.6 and 4.5, Linux, Python 3.10 to 3.14. The test suite runs against the real engine; see TEST_RESULTS.md.
 > See [KNOWN_LIMITATIONS.md](https://github.com/rishugkp688/GDWeaver/blob/main/KNOWN_LIMITATIONS.md) before relying on it.
 
 ## Why this exists
@@ -36,7 +36,9 @@ are built and checked that way in the test suite.
   itself builds, saves and reloads every file, so Godot stays the source of truth.
 - **Not an engine fork or plugin.** There is no GDExtension, custom build or MCP server. It
   drives the official editor binary through a small GDScript bridge.
-- **Not a live editor remote (yet).** Sessions run headless; no GUI editor is attached.
+- **Not an editor addon.** `gd.open_editor()` starts the editor with the bridge inside it,
+  headless or with its window. It does not attach to an editor you opened yourself, because
+  that would need an addon in your project, and GDWeaver installs nothing in projects.
 
 ## How it works
 
@@ -65,6 +67,9 @@ Start here:
 - [Cookbook](https://github.com/rishugkp688/GDWeaver/blob/main/docs/cookbook.md): scenes, prefabs, materials, scripts, signals, input, UI, navigation and editing existing projects.
 - [Python data](https://github.com/rishugkp688/GDWeaver/blob/main/docs/python-data.md): numpy to meshes, terrain, MultiMesh, images and curves; importing assets made by other libraries.
 - [Testing](https://github.com/rishugkp688/GDWeaver/blob/main/docs/testing.md): play-tests from pytest, stock runs, screenshots, CI.
+- [Rendering](https://github.com/rishugkp688/GDWeaver/blob/main/docs/rendering.md): render sessions, colour/depth/instance-id captures, visual regression tests.
+- [Editor](https://github.com/rishugkp688/GDWeaver/blob/main/docs/editor.md): drive the Godot editor: scene tabs, selection, undoable edits, viewport captures.
+- [Performance](https://github.com/rishugkp688/GDWeaver/blob/main/docs/performance.md): the scale benchmark and how to write fast builds.
 - [Troubleshooting](https://github.com/rishugkp688/GDWeaver/blob/main/docs/troubleshooting.md): every error, its cause and the fix.
 
 Reference:
@@ -268,10 +273,14 @@ Frost, an ice raft to stand on, falling into the lake, the Wind Dash, gems and t
 | Navigation | `region.bake_navigation_mesh()` / `bake_navigation_polygon()` while authoring: baked through a script-free copy, saved with the scene, identical to Godot's own bake |
 | Stock run | `project.run(frames=300, user_args=[...])` / `gd.run_project(path)`: the stock binary with no bridge |
 | Screenshots | `project.screenshot(scene, at_seconds=[0.5, 3], out_dir="shots", user_args=(...))`: PNGs at fixed game times from the stock binary (Movie Maker, fixed fps; needs a display and a GPU) |
+| Rendering | `gd.open_project(path, render=True)`, `project.renderer(size)`: `load`, `look_at`, `use_camera`, `frame`, `capture()` (colour), `capture_depth()` (metres), `capture_instances()` (object ids), `intrinsics()`; `game.capture()` during `play()` |
+| Visual tests | `gdweaver.visual`: `assert_matches(image, golden)`, `compare`, `write_png`/`read_png` (numpy only), `colorize_ids`, `depth_to_png` |
+| Editor | `gd.open_editor(path, headless=True)`: `edit_scene`, `save_scene`, `close_scene`, `selection`, `action()` (undoable steps: `set`, `call`, `add_child`, `remove`), `undo`/`redo`/`history`, `capture_viewport`, `files.move` with open tabs; bindings for the main editor classes (`EditorInterface`, `EditorSelection`, `EditorUndoRedoManager`, `EditorFileSystem`, ...) |
+| Scale | `python -m gdweaver.bench`: nodes, properties, a 200k-vertex mesh, 10k MultiMesh instances, memory, orphans, startup. `geometry.mesh_arrays` / `fetch_numpy` read large data as numpy |
 | Materials | `mesh_instance.make_material_unique(surface)` |
 | Input | `project.settings.input_actions({"jump": ["Space", "joy:0"], "fire": ["mouse:left"]})` |
 | Assets | `project.import_files()` imports files added mid-session; `project.save_image(array_or_image, "res://t.png")` writes, imports and returns a Texture2D |
-| numpy | `gd.PackedVector3Array(np_array)`, `.to_numpy()`; `gdweaver.geometry`: `array_mesh`, `terrain`, `heightmap_mesh`/`_shape`, `transforms`, `multimesh`, `image`, `texture`, `curve3d` |
+| numpy | `gd.PackedVector3Array(np_array)`, `.to_numpy()`; `gdweaver.geometry`: `array_mesh`, `terrain`, `heightmap_mesh`/`_shape`, `transforms`, `multimesh`, `image`, `texture`, `curve3d`, `mesh_arrays`, `fetch_numpy` |
 | MultiMesh | `set_instance_transform/_2d/_color/_custom_data` work while authoring (written into `buffer`) |
 | Command line | `gdweaver doctor / new / play / edit / run / import / screenshot / export / templates / deps / mv / skill` (also `python -m gdweaver`) |
 | Existing projects | `gd.project_files(path)` (or `project.files`): `dependencies(path, recursive=)`, `references_to(path)`, `missing()`, `unreferenced()`, `move(src, dst)`. The graph matches Godot's `ResourceLoader.get_dependencies`; a move keeps UIDs and import settings, rewrites every reference, and is undone unless Godot loads everything it loaded before |
@@ -303,6 +312,10 @@ These cases are covered by VB-01…VB-07 and the extra scenarios in `tests/test_
 
 - `gdweaver/project.py`: authoring API (Project, Scene, Scripts, Settings, Game, node helpers).
 - `gdweaver/geometry.py`: numpy to meshes, terrain, MultiMesh, images and curves.
+- `gdweaver/render.py`, `gdweaver/visual.py`: captures in render sessions, PNG and golden-image comparison.
+- `gdweaver/editor.py`: the Godot editor driven from Python.
+- `gdweaver/bench.py`: the scale and performance benchmark (`python -m gdweaver.bench`).
+- `geo/`: **GDWeaver Geo**, a separate prototype package (`gdweaver-geo`): OpenStreetMap buildings and roads on SRTM terrain, as Godot scenes.
 - `gdweaver/cli.py`: the `gdweaver` command.
 - `gdweaver/files.py`: the project reference graph and reference-updating moves.
 - `gdweaver/export.py`: export presets, templates and builds.
@@ -312,7 +325,7 @@ These cases are covered by VB-01…VB-07 and the extra scenarios in `tests/test_
 - `gdweaver/generate.py`: `python -m gdweaver.generate --godot $GODOT_BIN` regenerates the bindings.
 - `gdweaver/verify.py`: `python -m gdweaver.verify` checks the bindings against the engine and writes BINDING_COVERAGE.md.
 - `gdweaver/runtime.py`, `transport.py`, `variant.py`, `engine.py`: the low-level session, wire protocol, codec and launcher. These are still usable directly; see `examples/poc.py`.
-- `gdweaver/bridge/gdweaver_bridge.gd`: the bridge GDScript, run with `--script` and copied into `<project>/.gdweaver/` only while a session is open.
+- `gdweaver/bridge/gdweaver_bridge.gd`: the bridge GDScript, run with `--script` from gdweaver's cache folder, never from the project. The same script serves headless, render and editor sessions.
 
 ## Tests
 

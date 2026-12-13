@@ -1,0 +1,116 @@
+# Rendering, captures and visual regression tests
+
+A normal session runs Godot headless, with a renderer that draws nothing. For pictures, open
+a **render session**. It is the same engine with its real renderer (Vulkan or OpenGL), in a
+small window:
+
+```python
+import gdweaver as gd
+
+with gd.open_project("game", render=True, window_size=(640, 360)) as project:
+    r = project.renderer(size=(640, 360))
+    r.load("res://world.tscn")                 # a copy of the scene, without its scripts
+    r.look_at(eye=(8, 6, 8), target=(0, 0, 0), fov=60)
+    rgb = r.capture()                          # (360, 640, 3) uint8: what the game shows
+    depth = r.capture_depth()                  # (360, 640) float32: metres along the view axis
+    ids, legend = r.capture_instances()        # (360, 640) int32 and {id: "World/House/Door"}
+```
+
+A render session needs a display and a GPU, plus numpy. It starts in about 1 s (a headless
+session takes 0.2 s). Everything else in the session works as usual: authoring, saving,
+`project.play()`. A headless session raises `RequiresCapability` with the fix (`render=True`)
+when it is asked for a picture.
+
+## The renderer
+
+`project.renderer(size, transparent=False)` adds an offscreen `SubViewport` with its own
+`World3D` to the session. Nothing it shows touches the project's files or a running game.
+Each capture waits until Godot has drawn the frame (`RenderingServer.frame_post_draw`), so a
+capture shows the current state, never an earlier frame. Close it with `r.close()` or a `with`
+block; the session's end frees it too.
+
+| Call | What it does |
+| --- | --- |
+| `r.load("res://x.tscn", scripts=False)` | Shows a scene. Without scripts by default, so game code does not run (`scripts=True` runs `_ready`/`_process`) |
+| `r.show(node)` | Shows a copy of a node you built |
+| `r.look_at(eye, target, fov=, near=, far=, orthographic_size=)` | The renderer's own camera |
+| `r.use_camera("Player/Camera3D")` | A camera from the shown scene instead |
+| `r.frame(yaw=, pitch=, fov=)` | Fits everything shown in view |
+| `r.studio()` | Neutral sun, fill light and background, for scenes without their own lighting |
+| `r.preview("res://models/tree.glb")` | Frames and renders a scene, a Mesh or a Material (on a sphere) |
+| `r.capture()` | Colour: `(h, w, 3)` uint8 sRGB, `(h, w, 4)` with `transparent=True` |
+| `r.capture_depth()` | Linear depth in metres, `inf` where nothing was drawn |
+| `r.capture_instances()` | Per-pixel object ids, 0 for nothing, with `legend[id]` = node path |
+| `r.capture_all()` | `rgb`, `depth`, `ids` and `legend` from one camera position |
+| `r.intrinsics()` | Pinhole `fx, fy, cx, cy` in pixels, matching Godot's `keep_aspect` |
+
+The depth and id passes use the camera's own transform and projection. They replace the
+environment with a neutral one (no fog, glow, tonemapping or exposure), so the numbers are
+exact rather than looking right:
+
+- Depth is reconstructed from the depth buffer with the inverse projection. It is accurate to
+  about 1e-6 relative. Transparent surfaces write no depth, so the depth pass sees through them.
+- Ids are exact integers. Every `GeometryInstance3D` gets one (meshes, CSG, sprites, particles,
+  MultiMesh: all instances of one MultiMesh share an id). The pass draws a flat replacement
+  material, so vertex animation in an object's own shader and alpha cut-outs are not reproduced.
+
+## The game's own window
+
+In a render session, `game.capture()` returns what the running game shows:
+
+```python
+with gd.open_project("game", render=True, window_size=(800, 450)) as project:
+    with project.play() as game:
+        game.seconds(1.0)
+        frame = game.capture()                 # (450, 800, 3) uint8
+```
+
+## Visual regression tests
+
+`gdweaver.visual` compares pictures with saved goldens. It needs numpy only (no Pillow), and
+it reads and writes PNG.
+
+```python
+from gdweaver import visual
+
+def test_title_screen(project):                 # a render session
+    with project.renderer((640, 360)) as r:
+        r.load("res://title.tscn")
+        r.use_camera("Camera3D")
+        visual.assert_matches(r.capture(), "goldens/title.png", threshold=2, max_changed=0.001)
+```
+
+- The first run writes the golden and passes. Review the image and commit it.
+- When a later run differs by more than `threshold` (0..255 per channel) on more than
+  `max_changed` of the pixels, `ImageMismatch` (an `AssertionError`) is raised. It writes
+  `title.actual.png` and `title.diff.png` next to the golden and reports the PSNR and the
+  changed share.
+- `GDWEAVER_UPDATE_GOLDENS=1 pytest` rewrites goldens after an intended change.
+- Float images (depth) are stored as `.npy` and compared with the same rules.
+- `visual.compare(a, b)` returns a `Diff` (`max_diff`, `mean_diff`, `changed`, `psnr`,
+  `diff_image`) without asserting anything.
+- `visual.colorize_ids(ids)` and `visual.depth_to_png(depth)` turn data passes into pictures
+  you can inspect.
+
+GPU drivers differ slightly in filtering and anti-aliasing, so goldens are only valid for the
+machine (or CI runner image) that made them. Keep a small `threshold` instead of demanding
+identical bytes, and store goldens per platform when you test on more than one.
+
+## Datasets
+
+`capture_all()` gives aligned colour, depth and instance ids, with `intrinsics()` for the
+camera. Together they make labelled images for computer-vision work:
+
+```python
+for i, yaw in enumerate(range(0, 360, 30)):
+    r.frame(yaw=yaw, pitch=-20)
+    shot = r.capture_all()
+    visual.write_png(f"out/{i}_rgb.png", shot["rgb"])
+    visual.save(f"out/{i}_depth.npy", shot["depth"])
+    visual.write_png(f"out/{i}_ids.png", visual.colorize_ids(shot["ids"]))
+```
+
+## The editor's viewports
+
+A windowed editor (`gd.open_editor(path, headless=False)`) can capture its 3D and 2D views,
+gizmos and selection included: `editor.capture_viewport("3d")`. See [editor.md](editor.md).

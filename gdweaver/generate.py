@@ -191,7 +191,7 @@ def stub_type(t: str, meta: dict, arg: bool = False, own: str = "") -> str:
         e = t.split("::", 1)[1]
         if "." in e:
             c, n = e.split(".", 1)
-            if c in meta["classes"] and meta["classes"][c]["api"] != "editor":
+            if _bound(meta, c):
                 return f"{c}.{n}" + (" | int" if arg else "")
             return "int"
         return e + (" | int" if arg else "") if e not in ("Variant.Type", "Variant.Operator") else "int"
@@ -208,7 +208,7 @@ def stub_type(t: str, meta: dict, arg: bool = False, own: str = "") -> str:
     if "," in t:
         return " | ".join(stub_type(x, meta, arg) for x in t.split(",")) + " | None"
     if t in meta["classes"]:
-        if meta["classes"][t]["api"] == "editor":
+        if not _bound(meta, t):
             return "Any"
         return f"{t} | None"
     return "Any"
@@ -228,9 +228,16 @@ HELPER_STUBS = {
 }
 
 
+def _bound(meta: dict, name: str) -> bool:
+    """Classes with Python bindings: runtime classes and the selected editor classes."""
+    from .bindings import EDITOR_BINDINGS
+    c = meta["classes"].get(name)
+    return c is not None and (c["api"] != "editor" or name in EDITOR_BINDINGS)
+
+
 def write_stubs(meta: dict, path: Path) -> None:
     classes = meta["classes"]
-    runtime = {n: c for n, c in classes.items() if c["api"] != "editor"}
+    runtime = {n: c for n, c in classes.items() if _bound(meta, n)}
     order: list[str] = []
     seen: set[str] = set()
 

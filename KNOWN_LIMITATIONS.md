@@ -1,4 +1,4 @@
-# Known limitations (0.5.0a1)
+# Known limitations (0.7.0a1)
 
 Status words: **verified** = tested against the real Godot 4.6 binary; **partial** = works
 for the tested cases, with known gaps; **unsupported** = refused with an error;
@@ -13,7 +13,11 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
   `UnsupportedEngine`). Other versions are refused; they need
   `python -m gdweaver.generate --godot <binary>` and a test run. The local math parity tests
   and the labs ran on both versions; the binding verifier, ledger and coverage report are
-  for 4.6 only.
+  for 4.6 only. On 2026-12-14 the current releases were 4.6.3 (last 4.6 patch), 4.7.2 and
+  4.8 (stable since 2026-12-10). The 4.6 patch releases state no incompatibilities, but
+  4.6.1 to 4.6.3 have not been run here. 4.7 and 4.8 are refused until they have bindings and
+  a test run. 4.8 is known to turn the editor's main screens into docks (GH-113051), which
+  `editor.show_screen()` depends on.
 - **Linux only (verified).** Windows and macOS have not been run. The launcher and paths are
   written portably, but that is untested. The wheel was installed and tested on Python 3.10.22
   and 3.14.10. Exporting *for* Windows and the Web from Linux is verified (below).
@@ -257,3 +261,72 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
   dedicated-server or encryption presets made by gdweaver (edit those in the editor;
   `preset="Name"` uses them). Exports for Godot 4.5 need its own templates: the 4.5.1 suite run
   skipped the template-based export tests, because only 4.6's templates are installed here.
+
+## Rendering (0.6)
+
+- **Verified on one machine.** Render sessions, the renderer's colour, depth and id captures,
+  `game.capture()` and editor viewport captures were tested on Linux with an NVIDIA GTX 1650
+  (Vulkan, Forward+) under Wayland, with Godot 4.6 and 4.5.1. Other GPUs, drivers, the Compatibility renderer and
+  machines without a display are untested. The render tests are skipped unless
+  `GDWEAVER_VISUAL_TESTS=1` is set.
+- **Goldens are per machine.** Different GPUs and drivers filter and anti-alias slightly
+  differently. Compare with a small `threshold`, and keep goldens per platform.
+- **Depth pass:**
+  - transparent surfaces write no depth and are seen through;
+  - depth beyond 65,504 m from the camera is not represented (half-float range);
+  - accuracy is about 1e-6 relative.
+- **Id pass:** objects are drawn with a flat replacement material, so vertex animation in an
+  object's own shader and alpha cut-outs (leaves, fences) are not reproduced, and their edges
+  can differ from the colour capture. All instances of one MultiMesh share an id. Decals and fog
+  volumes are hidden in the pass. 2D nodes get no ids.
+- **The renderer shows a copy.** `r.load()` instantiates the scene without scripts by default,
+  so what scripts do in `_ready` is not shown unless `scripts=True`.
+
+## Editor (0.7)
+
+- **Verified headless and windowed** on Godot 4.6 and 4.5.1 (`tests/test_editor.py`).
+- **gdweaver starts the editor itself.** It cannot attach to an editor already opened by a
+  developer: that would need an addon in the project, and gdweaver installs nothing in projects.
+- **`play()` is refused in the editor** (`NotInEditor`). The game would run in the editor's own
+  scene tree. Use `editor.run()` or a `gd.open_project` session.
+- **The editor camera is read-only.** Python can read where the developer looks, but not move it.
+- **Only edits through `editor.action()`, `editor.set()` and the selection are undoable.**
+  Plain property assignments change the node immediately, as a script would.
+- **Saves skip the thumbnail.** gdweaver saves through `save_scene_as(path, with_preview=False)`,
+  because the thumbnail logs engine errors when the editor is headless or its window has no
+  focus. The file is the same, but the file dialog's preview image is not refreshed.
+- **Leaving the `with` block drops unsaved tabs**, as quitting without saving does.
+  `editor.unsaved()` lists them first, and `restart()` refuses while there are any.
+- **Editor bindings cover 17 classes** (`gd.bindings.EDITOR_BINDINGS`). Other editor classes
+  (import, export and gizmo plugins, inspector plugins) raise `AttributeError`. They are for
+  addons that live in the editor.
+
+## Scale (0.6)
+
+- **Measured on one machine** (`docs/performance.md`). The benchmark asserts correctness and
+  zero orphans, not timings.
+- **Decoded packed arrays are lists of Python objects.** Reading 200,000 vertices that way
+  takes 0.8 to 1.6 s. Use `geometry.mesh_arrays` or `geometry.fetch_numpy` (0.24 s).
+- **One proxy costs about 640 bytes of Python memory**, and Godot keeps each object a proxy
+  refers to alive until the proxy is collected.
+- **Each `get`/`set` in a batch still costs about 20 to 30 µs in the bridge** (GDScript
+  dispatch per operation). There is no bulk "set this property on 10,000 nodes" operation yet.
+
+## GDWeaver Geo (prototype, separate package)
+
+- **Partial.** Inputs: local `.osm` XML and `.hgt` tiles (or a numpy grid), with no network
+  fetch. Built: terrain, flat-roofed buildings and draped roads.
+- **Skipped and counted:** multipolygon relations (buildings with courtyards) and
+  self-intersecting footprints.
+- **Not built:** roof shapes, bridges, tunnels, layers, water, land use and vegetation.
+- **One elevation tile at a time.**
+- **A local tangent-plane projection**, which is right to well under a metre across a few
+  kilometres and distorts over tens of kilometres.
+- **Verified** with synthetic sample data only (`geo/tests`), including a stock run with
+  physics. Real OpenStreetMap exports have not been tested here.
+- **Areas are capped.** A terrain grid of more than 4097 x 4097 samples is refused, with the
+  area's size and the fix (a larger `cell_size` or a smaller area). This includes data that
+  spans the antimeridian: `OsmData.bbox()` takes plain min and max longitudes, so such data
+  looks as wide as the globe. `LocalFrame` itself wraps longitudes correctly, and refuses
+  origins within 1 degree of a pole.
+

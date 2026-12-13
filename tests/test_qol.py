@@ -70,9 +70,13 @@ def test_wait_for_navigation_with_no_regions(project):
 
 
 def test_editor_singleton_is_refused_clearly(project):
-    """EditorInterface exists only in the editor: a clear AttributeError, not a raw engine error."""
-    for get in (lambda: project.EditorInterface, lambda: gd.EditorInterface):
-        with pytest.raises(AttributeError, match="editor class") as e:
-            get()
-        assert "Godot error" not in str(e.value)
+    """EditorInterface exists only in the editor: a clear error naming open_editor, raised
+    before the engine is asked, not a raw engine error."""
+    from gdweaver.errors import EditorOnly
+    with pytest.raises(EditorOnly, match=r"gd.open_editor\(path\)"):
+        project.EditorInterface  # noqa: B018
+    with pytest.raises(EditorOnly, match="exists only inside the editor"):
+        gd.EditorSettings()
+    with pytest.raises(AttributeError, match="editor class outside"):
+        gd.EditorImportPlugin  # noqa: B018
     assert project.diagnostics == [] or all("EditorInterface" not in str(d) for d in project.diagnostics)

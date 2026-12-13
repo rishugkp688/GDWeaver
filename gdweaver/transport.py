@@ -11,6 +11,7 @@ import os
 import socket
 import struct
 import threading
+import time
 from typing import Any, Callable
 
 from .errors import (AuthenticationError, BridgeError, EngineLost, EngineTimeout,
@@ -35,10 +36,18 @@ class Connection:
         self.closed = False
         self.close_reason = ""
         self._on_lost = on_lost  # returns (exit code, log tail) for error messages
+        # traffic counters (gdweaver.bench reads them): requests, bytes each way, seconds in
+        # JSON encoding and decoding on this side
+        self.stats = {"requests": 0, "sent": 0, "received": 0, "encode_s": 0.0, "decode_s": 0.0}
 
     # -- low level ------------------------------------------------------------------
     def _send(self, obj: dict) -> None:
+        t = time.perf_counter()
         data = json.dumps(obj, separators=(",", ":"), allow_nan=False).encode("utf-8")
+        st = self.stats
+        st["encode_s"] += time.perf_counter() - t
+        st["requests"] += 1
+        st["sent"] += len(data) + 4
         if len(data) > MAX_FRAME:
             raise ProtocolError(f"request of {len(data)} bytes exceeds the {MAX_FRAME} byte frame limit")
         if DEBUG:
@@ -61,10 +70,13 @@ class Connection:
         raw = self._recv_exact(n)
         if DEBUG:
             print("gdweaver <<", raw[:2000].decode("utf-8", "replace"))
+        t = time.perf_counter()
         try:
             msg = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as e:
             raise ProtocolError(f"malformed reply frame: {e}") from None
+        self.stats["decode_s"] += time.perf_counter() - t
+        self.stats["received"] += n + 4
         if not isinstance(msg, dict):
             raise ProtocolError("reply frame is not a JSON object")
         return msg

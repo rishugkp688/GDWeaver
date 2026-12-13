@@ -342,7 +342,7 @@ class ProjectFiles:
                     prev = rewrites.get(b)
                     rewrites[b] = (old, text, prev[2] if prev else 0)
 
-        baseline = godot_check_load(self._binary(), self.root, self.loadable(), timeout) if verify else None
+        baseline = self._load_check(self.loadable(), timeout) if verify else None
 
         # 4. apply; undo everything on any failure
         done: list[tuple[Path, Path]] = []
@@ -410,6 +410,11 @@ class ProjectFiles:
         rep = engine.run_import(self._binary(), self.root, timeout=timeout, force=True)
         return rep.log
 
+    def _load_check(self, paths: list[str], timeout: float) -> "LoadCheck":
+        """Load every path in Godot (a separate stock process here; inside the editor for
+        gdweaver.editor, which must not race a second process on the project's cache)."""
+        return godot_check_load(self._binary(), self.root, paths, timeout)
+
     def loadable(self) -> list[str]:
         """Every scene, resource, script and shader in the project (what a move check loads)."""
         kinds = TEXT_RESOURCES + BINARY_RESOURCES + (".gd", ".gdshader")
@@ -419,7 +424,7 @@ class ProjectFiles:
         """Rescan, load everything again, and fail on anything that loaded before the move and
         does not now, or on an error that still names a path that moved away."""
         log = self._rescan(timeout)
-        after = godot_check_load(self._binary(), self.root, self.loadable(), timeout)
+        after = self._load_check(self.loadable(), timeout)
         before = {new_path(p) or p: why for p, why in baseline.failed.items()}
         broke = {p: why for p, why in after.failed.items() if p not in before}
         dangling = [e for e in after.errors

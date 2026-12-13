@@ -1,6 +1,6 @@
 ---
 name: gdweaver
-description: Build, edit, play-test, refactor and export Godot 4.5/4.6 projects from Python with the gdweaver package (import gdweaver as gd). Use when asked to make or change a Godot game or scene from code, generate levels or meshes procedurally, write automated play-tests for a Godot project, move or rename Godot assets safely, find broken references, or export a Godot build for Linux, Windows or the Web.
+description: Build, edit, play-test, render, refactor and export Godot 4.5/4.6 projects from Python with the gdweaver package (import gdweaver as gd). Use when asked to make or change a Godot game or scene from code, generate levels or meshes procedurally, write automated play-tests or visual regression tests for a Godot project, drive the Godot editor (selection, undoable edits), move or rename Godot assets safely, find broken references, or export a Godot build for Linux, Windows or the Web.
 ---
 
 # GDWeaver: Godot from Python
@@ -93,12 +93,16 @@ assert result.ok, result.output
 | Autoload, `class_name` | create the script, set `autoload/Name`, then `project.restart()` |
 | Preloads of later files | `with project.scripts.deferred(): ...` |
 | Assets | copy files in, then `project.import_files()`; `project.save_image(array, "res://t.png")` |
-| numpy geometry | `gdweaver.geometry`: `array_mesh`, `terrain`, `multimesh`, `image`, `curve3d` |
+| numpy geometry | `gdweaver.geometry`: `array_mesh`, `terrain`, `multimesh`, `image`, `curve3d`, `mesh_arrays`, `fetch_numpy` |
+| Large data back as numpy | `geo.mesh_arrays(mesh)` (named arrays), `geo.fetch_numpy(obj, "map_data")`: no Python object per element |
 | Play-test | `with project.play(scene) as game:` then `advance(n, physics=True)`, `seconds(t)`, `press`/`release`, `wait_for(obj, "signal")`, `wait_for_navigation()`. `game.find(path)` returns a live proxy of the running node (reads are current). It raises `NodeNotFound` once the node is gone, and a proxy you hold reports `node.is_valid() == False` after the node is freed |
 | Stock run | `gd.run_project(path, scene="res://level.tscn", frames=300)` runs any scene, not only the main one (`.ok`, `.errors`, `.output`) |
 | Evaluate in the engine | `project.session.vcall(value, "slerp", other, 0.5)` for value methods Python lacks |
 | What a restart would lose | `project.unsaved()` |
 | Screenshots (needs a display) | `project.screenshot(at_seconds=[1, 2], out_dir="shots")` or `gdweaver screenshot` |
+| Render inside a session (display + GPU) | `gd.open_project(path, render=True)`, then `r = project.renderer((640, 360))`, `r.load(scene)`, `r.look_at(eye, target)`, `r.capture()` / `capture_depth()` / `capture_instances()`; `game.capture()` in `play()` |
+| Visual regression | `from gdweaver import visual`; `visual.assert_matches(image, "goldens/x.png", threshold=2)` (first run writes the golden; `GDWEAVER_UPDATE_GOLDENS=1` rewrites) |
+| Many nodes, big meshes | `with project.batch():` around loops; numpy into `gdweaver.geometry`; `python -m gdweaver.bench` measures |
 
 ## Existing projects: references and moves
 
@@ -123,6 +127,25 @@ before no longer loads, everything is put back and `MoveFailed` says why. Paths 
 (`"res://levels/%d.tscn" % n`) and relative preloads are not rewritten: the check catches what they
 break. CLI: `gdweaver deps game res://x.tscn [--references|--recursive]`, `gdweaver deps game --missing`,
 `gdweaver mv game res://a.tscn res://b/a.tscn`.
+
+## The Godot editor
+
+```python
+with gd.open_editor("game") as editor:               # headless; headless=False shows the window
+    root = editor.edit_scene("res://level.tscn")     # a tab; root is the editor's own node
+    editor.selection.set([root.find("Player")])
+    with editor.action("Raise player") as act:       # one undoable step, in the History dock
+        act.set(root.find("Player"), "position", gd.Vector3(0, 2, 0))
+        act.add_child(root, gd.OmniLight3D(name="Lamp"))
+    editor.undo(); editor.redo()
+    editor.save_scene()                              # saved, then checked
+```
+
+`editor` is a `Project` (scripts, settings, `files.move`, export work). `play()` raises
+`NotInEditor`: run the game with `editor.run()`. `close_scene()` and `editor.files.move()` refuse
+tabs with unsaved changes (`UnsavedChanges`). Plain `node.prop = v` is not undoable; use
+`editor.set(node, "prop", v)` or an action. `editor.capture_viewport("3d")` needs
+`headless=False`. Editor singletons in a normal session raise `EditorOnly`.
 
 ## Export
 
@@ -163,6 +186,9 @@ files checked.
 | `MoveFailed` | The message names what broke; the project is as before |
 | `ExportTemplatesMissing` | `gdweaver templates --download` |
 | `ExportFailed` | Godot's export output is in the message and on `e.log` |
+| `RequiresCapability` | The session lacks a feature; the message names the fix (`render=True`, `headless=False`, `gd.open_editor`) |
+| `EditorOnly` / `NotInEditor` | Editor classes need `gd.open_editor(path)`; `play()` needs `gd.open_project(path)` |
+| `ImageMismatch` | A picture differs from its golden: look at the `.actual.png` and `.diff.png` written next to it |
 
 ## Engine facts that surprise people
 
@@ -177,4 +203,5 @@ files checked.
 - Godot 4.6 Movie Maker cannot run headless: screenshots need a display.
 
 More, offline: `gdweaver docs` lists the pages shipped with the package (concepts, cookbook,
-python-data, testing, troubleshooting, known-limitations), and `gdweaver docs cookbook` prints one.
+python-data, testing, rendering, editor, performance, troubleshooting, known-limitations), and
+`gdweaver docs cookbook` prints one.

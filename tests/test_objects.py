@@ -38,8 +38,9 @@ def test_inheritance_matches_godot():
     assert gd.KEY_SPACE == gd.Key.KEY_SPACE == 32
     with pytest.raises(AttributeError, match="did you mean 'Node3D'"):
         gd.Nod3D  # noqa: B018
-    with pytest.raises(AttributeError, match="editor class"):
-        gd.EditorInterface  # noqa: B018
+    with pytest.raises(AttributeError, match="editor class outside gdweaver's editor bindings"):
+        gd.EditorImportPlugin  # noqa: B018
+    assert gd.EditorInterface.__name__ == "EditorInterface"     # a bound editor class (0.7)
 
 
 def test_ol01_identity(project):
@@ -360,3 +361,30 @@ def test_vb_precision_follows_engine(project):
     got = n.position.copy()
     assert got != gd.Vector3(0.1, 0.2, 0.3)                   # single-precision build
     assert got.is_equal_approx(gd.Vector3(0.1, 0.2, 0.3))
+
+
+def test_object_properties_can_be_set_back_to_none(project):
+    """Godot reads an emptied object property back as a null Object, not as NIL; the set
+    check used to call that a refusal (found in 0.6)."""
+    mi = gd.MeshInstance3D(material_override=gd.StandardMaterial3D())
+    mi.material_override = None
+    assert mi.material_override is None
+    cam = gd.Camera3D()
+    cam.environment = None                     # already null: setting it again is accepted too
+    assert cam.environment is None
+    mi.free()
+    cam.free()
+
+
+def test_a_temporary_proxy_used_in_a_batch_stays_valid_until_commit(project):
+    """A proxy that only lives inside a batch (a method's return value) used to be garbage
+    collected before the commit; its release travelled ahead of the ops (found in 0.6)."""
+    s = project.session
+    holder = gd.Node(name="Holder")
+    s.call(holder, "add_child", gd.Node(name="Kid"))
+    with project.batch() as b:
+        for _ in range(3):
+            ref = b.get(s.call(holder, "get_child", 0), "name")   # the proxy is dropped at once
+            gc.collect()
+    assert str(ref.value) == "Kid"
+    holder.free()

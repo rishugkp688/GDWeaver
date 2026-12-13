@@ -20,6 +20,7 @@ from .files import MoveReport, ProjectFiles, Reference, project_files
 from .errors import *  # noqa: F401,F403
 from .objects import BoundSignal, GodotObject, Vars, get_class
 from .project import Game, Project, Scene, create_project, open_project
+from .editor import Editor, open_editor
 from .runtime import Batch, BatchState, GodotWarning, Ref, Session, launch
 from .variant import (AABB, RID, Basis, Callable, Color, Handle, NodePath, PackedByteArray,
                       PackedColorArray, PackedFloat32Array, PackedFloat64Array, PackedInt32Array,
@@ -28,7 +29,7 @@ from .variant import (AABB, RID, Basis, Callable, Color, Handle, NodePath, Packe
                       Transform2D, Transform3D, TypedArray, TypedDict, Vector2, Vector2i, Vector3,
                       Vector3i, Vector4, Vector4i)
 
-__version__ = "0.5.0a1"
+__version__ = "0.7.0a1"
 
 if TYPE_CHECKING:
     from .bindings.v4_6 import *  # noqa: F401,F403  (generated stubs)

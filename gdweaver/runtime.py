@@ -100,7 +100,12 @@ class Batch:
         self.warnings: list[dict] = []
         self.diagnostics: list[dict] = []
         self._pending: dict[int, Any] = {}   # op index -> placeholder proxy created in this batch
+        # Proxies the ops refer to, kept alive until the batch commits: a temporary proxy
+        # (project.tree, a method's return value) collected before then would queue a release
+        # that reaches the bridge ahead of the ops, which would then see a stale handle.
+        self._keep: list[Any] = []
         self._ledger: dict[int, tuple[str, Any, str]] = {}   # filled only when ledger.enabled()
+        self._numpy: set[int] = set()        # op indices whose packed arrays decode to numpy
 
     # encoding --------------------------------------------------------------------
     def _hook(self, v: Any) -> Any:
@@ -140,6 +145,11 @@ class Batch:
 
     def get(self, target: Any, prop: str) -> Ref:
         return self._add({"op": "get", "target": self._enc(target), "prop": prop}, target, prop)
+
+    def as_numpy(self, ref: Ref) -> Ref:
+        """Decode this operation's numeric packed arrays as numpy arrays (no per-element objects)."""
+        self._numpy.add(ref.index)
+        return ref
 
     def set(self, target: Any, prop: str, value: Any, check: bool = True) -> Ref:
         return self._add({"op": "set", "target": self._enc(target), "prop": prop,
@@ -231,6 +241,7 @@ class Batch:
         self.results = raw
         self.warnings = warns
         self.state = BatchState.COMMITTED
+        self._keep.clear()
         self.session._resolve_pending(self, raw)
         ledger.record_batch(self)
         return raw
@@ -284,6 +295,16 @@ class Session:
     @property
     def capabilities(self) -> list[str]:
         return list(self.info.get("capabilities", []))
+
+    @property
+    def role(self) -> str:
+        """"runtime" (a SceneTree that authors and plays) or "editor" (inside the Godot editor)."""
+        return str(self.info.get("role", "runtime"))
+
+    @property
+    def renders(self) -> bool:
+        """True when the engine has a real renderer (a window): viewports produce pixels."""
+        return "render" in self.capabilities
 
     @property
     def engine_version(self) -> tuple[int, int, int]:
@@ -353,7 +374,7 @@ class Session:
                 idx = data.get("op_index")
                 if isinstance(idx, int):
                     idx -= n
-                completed = [self._decode(r) for r in data.get("results", [])][n:]
+                completed = self._decode_results(data.get("results", []), batch)[n:]
                 warns = self._warnings(data.get("warnings", []), n)
                 cls = {-32020: StaleObjectError, -32011: EngineError}.get(e.code, BatchError)
                 if batch is not None:
@@ -365,7 +386,12 @@ class Session:
             warns = self._warnings(res.get("warnings", []), len(pre))
             for w in warns:
                 warnings.warn(GodotWarning(w.get("message", str(w))), stacklevel=4)
-            return [self._decode(r) for r in res["results"]][len(pre):], warns
+            return self._decode_results(res["results"], batch)[len(pre):], warns
+
+    def _decode_results(self, results: list, batch: Batch | None) -> list:
+        want = batch._numpy if batch is not None else ()
+        return [variant.decode(r, self._decode_hook, True) if i in want else self._decode(r)
+                for i, r in enumerate(results)]
 
     def _warnings(self, ws: list[dict], offset: int) -> list[dict]:
         out = []
@@ -483,8 +509,14 @@ def launch(project: str | os.PathLike, godot: str | None = None, timeout: float 
            extra_args: tuple[str, ...] = (), import_assets: str = "auto",
            strict_import: bool = False, import_timeout: float = 300.0,
            startup_timeout: float = 30.0, session_class: type[Session] = Session,
-           user_args: tuple[str, ...] = ()) -> Session:
-    """Start a headless Godot process on `project` with the runtime bridge and connect.
+           user_args: tuple[str, ...] = (), render: bool = False, editor: bool = False,
+           window_size: tuple[int, int] = (640, 360)) -> Session:
+    """Start a Godot process on `project` with the bridge and connect.
+
+    By default Godot runs headless (no window, a dummy renderer). render=True runs the real
+    renderer in a small window of window_size (needs a display and a GPU): viewports then
+    produce pixels. editor=True runs the Godot editor itself with the bridge inside it,
+    headless unless render=True.
 
     user_args reach game code as OS.get_cmdline_user_args() (they follow "--").
 
@@ -492,7 +524,7 @@ def launch(project: str | os.PathLike, godot: str | None = None, timeout: float 
     stale, "always" forces it, "never" skips it."""
     proc, port, token, log, project, run_dir, lock, report = start_bridge(
         project, godot, startup_timeout, extra_args, import_assets, strict_import, import_timeout,
-        user_args)
+        user_args, render=render, editor=editor, window_size=window_size)
     conn = None
     try:
         conn = Connection("127.0.0.1", port, timeout=timeout,
@@ -536,8 +568,9 @@ def _abort(proc: subprocess.Popen | None, run_dir: Path | None, lock: engine.Pro
 def start_bridge(project: str | os.PathLike, godot: str | None = None, timeout: float = 30.0,
                  extra_args: tuple[str, ...] = (), import_assets: str = "auto",
                  strict_import: bool = False, import_timeout: float = 300.0,
-                 user_args: tuple[str, ...] = ()):
-    """Start the bridge process without connecting.
+                 user_args: tuple[str, ...] = (), *, render: bool = False, editor: bool = False,
+                 window_size: tuple[int, int] = (640, 360)):
+    """Start the bridge process without connecting (see launch for render and editor).
 
     Returns (process, port, token, log, project, run_dir, lock, import_report)."""
     project = Path(project).resolve()
@@ -566,8 +599,17 @@ def start_bridge(project: str | os.PathLike, godot: str | None = None, timeout: 
         port_file = run_dir / "port"
         token = secrets.token_urlsafe(32)
         env = dict(os.environ, GDWEAVER_TOKEN=token, GDWEAVER_PORT_FILE=str(port_file),
-                   GDWEAVER_STARTUP_TIMEOUT=str(int(max(timeout, 5))))
-        cmd = [binary, "--headless", "--path", str(project), *extra_args, "--script", str(bridge)]
+                   GDWEAVER_STARTUP_TIMEOUT=str(int(max(timeout, 5))),
+                   GDWEAVER_ROLE="editor" if editor else "runtime")
+        cmd = [binary]
+        if render:
+            w, h = (int(x) for x in window_size)
+            cmd += ["--windowed", "--resolution", f"{w}x{h}"]
+        else:
+            cmd += ["--headless"]
+        if editor:
+            cmd += ["--editor"]
+        cmd += ["--path", str(project), *extra_args, "--script", str(bridge)]
         if user_args:
             cmd += ["--", *(str(a) for a in user_args)]
         proc = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

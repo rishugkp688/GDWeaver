@@ -460,3 +460,17 @@ def test_bridge_ships_in_package():
     src = _bridge_source()
     assert src.startswith("extends SceneTree")
     assert '"127.0.0.1"' in src and "GDWEAVER_TOKEN" in src
+
+
+def test_looking_at_refuses_degenerate_input():
+    # Godot errors on these (and returns an identity Basis); a silent zero basis would break
+    # a camera pointed straight down with the default up vector.
+    from gdweaver.variant import Basis, Transform3D, Vector3
+    for args, msg in [((Vector3(0, -1, 0),), "parallel"), ((Vector3(0, 0, 0),), "target"),
+                      ((Vector3(0, 0, -1), Vector3(0, 0, 0)), "up vector")]:
+        with pytest.raises(ValueError, match=msg):
+            Basis.looking_at(*args)
+    with pytest.raises(ValueError, match="parallel"):
+        Transform3D(origin=Vector3(0, 5, 0)).looking_at(Vector3(0, 0, 0))
+    b = Basis.looking_at(Vector3(0, -1, 0), Vector3(0, 0, -1))
+    assert b.z.is_equal_approx(Vector3(0, 1, 0))

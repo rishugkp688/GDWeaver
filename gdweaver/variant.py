@@ -708,10 +708,21 @@ class Basis(_Value):
     @staticmethod
     def looking_at(target, up=None, use_model_front: bool = False) -> "Basis":
         up = Vector3(0, 1, 0) if up is None else Vector3(*up)
-        vz = Vector3(*target).normalized()
+        target = Vector3(*target)
+        # Godot refuses these (and returns an identity Basis with an error): a zero basis
+        # here would silently break whatever uses it, such as a camera.
+        if target.is_zero_approx():
+            raise ValueError("looking_at: the target vector can't be zero")
+        if up.is_zero_approx():
+            raise ValueError("looking_at: the up vector can't be zero")
+        vz = target.normalized()
         if not use_model_front:
             vz = -vz
-        vx = up.cross(vz).normalized()
+        vx = up.cross(vz)
+        if vx.is_zero_approx():
+            raise ValueError("looking_at: the target vector and up vector can't be parallel "
+                             "to each other (pass another up vector)")
+        vx = vx.normalized()
         vy = vz.cross(vx)
         return Basis(vx, vy, vz)
 
@@ -1118,7 +1129,7 @@ class _Packed(list):
             items = _from_numpy(items, self._width, type(self).__name__)
             if self._width:
                 vt = _PACKED_FLAT[type(self).__name__][1]
-                super().__init__(_fast(vt, r) for r in items)
+                super().__init__(_fast_many(vt, items, self._width))
                 return
         super().__init__(self._elem(v) for v in items)
 
@@ -1133,7 +1144,10 @@ class _Packed(list):
         """A numpy copy: shape (n,) for number arrays, (n, components) for vectors and colours."""
         import numpy as np
         if self._width:
-            return np.array([e._tuple() for e in self], dtype=self._dtype or np.float64).reshape(-1, self._width)
+            vt: Any = _PACKED_FLAT[type(self).__name__][1]
+            fields = vt._fields
+            flat = [getattr(e, f) for e in self for f in fields]
+            return np.array(flat, dtype=self._dtype or np.float64).reshape(-1, self._width)
         return np.array(list(self), dtype=self._dtype or None)
 
     def __repr__(self) -> str:
@@ -1148,6 +1162,87 @@ def _fast(cls: Any, vals: Any) -> Any:
     return o
 
 
+def _fast_many(cls: Any, nums: list, w: int) -> list:
+    """Value types from a flat list of floats, w components each: the bulk form of _fast."""
+    new, sa, fields = object.__new__, object.__setattr__, cls._fields
+    out: list[Any] = []
+    append = out.append
+    if w == 2:
+        fx, fy = fields
+        for i in range(0, len(nums), 2):
+            o = new(cls); sa(o, fx, nums[i]); sa(o, fy, nums[i + 1]); append(o)
+    elif w == 3:
+        fx, fy, fz = fields
+        for i in range(0, len(nums), 3):
+            o = new(cls); sa(o, fx, nums[i]); sa(o, fy, nums[i + 1]); sa(o, fz, nums[i + 2]); append(o)
+    else:
+        fx, fy, fz, fw = fields
+        for i in range(0, len(nums), 4):
+            o = new(cls)
+            sa(o, fx, nums[i]); sa(o, fy, nums[i + 1]); sa(o, fz, nums[i + 2]); sa(o, fw, nums[i + 3])
+            append(o)
+    return out
+
+
+class Wire:
+    """A packed array already encoded for the wire, made from numpy by packed_wire().
+
+    The geometry helpers send large arrays this way: the numbers go from numpy to the
+    socket without becoming Python objects. It is write-only: Python cannot read it back
+    (call .to_packed() for an ordinary packed array). Mostly internal."""
+    __slots__ = ("type", "count", "_payload")
+
+    def __init__(self, type_name: str, count: int, payload: dict) -> None:
+        self.type, self.count, self._payload = type_name, count, payload
+
+    def __len__(self) -> int:
+        return self.count
+
+    def to_packed(self) -> Any:
+        return decode(self._payload)
+
+    def __repr__(self) -> str:
+        return f"<{self.type} of {self.count} (numpy, sent as raw bytes)>"
+
+
+def packed_wire(type_name: str, data: Any) -> Wire:
+    """numpy data -> a Wire for the packed type `type_name` (PackedVector3Array,
+    PackedInt32Array, ...). Same checks and rounding as the packed classes: integers must
+    fit, floats round to float32 as Godot does, out-of-range float32 values become infinity."""
+    import numpy as np
+    a = np.asarray(data)
+    if type_name in _PACKED_FLAT:
+        w = _PACKED_FLAT[type_name][2]
+        if a.ndim == 1 and a.size % w == 0:
+            a = a.reshape(-1, w)
+        if a.ndim != 2 or a.shape[1] != w:
+            raise UnsupportedValue(f"{type_name} needs an (n, {w}) array, got shape {a.shape}")
+        if not (np.issubdtype(a.dtype, np.floating) or np.issubdtype(a.dtype, np.integer)) or a.dtype == np.bool_:
+            raise UnsupportedValue(f"{type_name} needs numbers, got dtype {a.dtype}")
+        with np.errstate(over="ignore"):
+            b = np.ascontiguousarray(a, dtype="<f4")
+        return Wire(type_name, len(a), {"type": type_name, "f": 4,
+                                        "raw": base64.b64encode(b.tobytes()).decode("ascii")})
+    code = _PACKED_CODE.get(type_name)
+    if code is None:
+        raise UnsupportedValue(f"no numpy wire form for {type_name}")
+    a = a.reshape(-1)
+    if code in "iq":
+        if a.dtype == np.bool_ or not (np.issubdtype(a.dtype, np.integer) or a.size == 0):
+            if np.issubdtype(a.dtype, np.floating) and np.all(np.mod(a, 1) == 0):
+                a = a.astype(np.int64)
+            else:
+                raise UnsupportedValue(f"{type_name} needs integers, got dtype {a.dtype}")
+        lo, hi = (-(2 ** 31), 2 ** 31 - 1) if code == "i" else (INT64_MIN, INT64_MAX)
+        if a.size and (int(a.min()) < lo or int(a.max()) > hi):
+            raise UnsupportedValue(f"{type_name} values must fit {'32' if code == 'i' else '64'}-bit integers")
+        b = np.ascontiguousarray(a, dtype="<i4" if code == "i" else "<i8")
+    else:
+        with np.errstate(over="ignore"):
+            b = np.ascontiguousarray(a, dtype="<f4" if code == "f" else "<f8")
+    return Wire(type_name, len(a), {"type": type_name, "raw": base64.b64encode(b.tobytes()).decode("ascii")})
+
+
 def _from_numpy(a: Any, width: int, what: str) -> list:
     import numpy as np
     arr = np.asarray(a)
@@ -1156,7 +1251,7 @@ def _from_numpy(a: Any, width: int, what: str) -> list:
             arr = arr.reshape(-1, width)
         if arr.ndim != 2 or arr.shape[1] != width:
             raise UnsupportedValue(f"{what} needs an (n, {width}) array, got shape {arr.shape}")
-        return arr.astype(np.float64).tolist()
+        return arr.astype(np.float64).ravel().tolist()      # flat: _fast_many groups it
     if arr.ndim != 1:
         arr = arr.ravel()
     if np.issubdtype(arr.dtype, np.integer) or arr.dtype == np.bool_:
@@ -1440,6 +1535,8 @@ def encode(value: Any, hook: Callable[[Any], Any] | None = None) -> Any:
         return enc_int(value)
     if isinstance(value, float):
         return enc_float(value)
+    if isinstance(value, Wire):
+        return value._payload
     if isinstance(value, NodePath):
         return "np:" + str(value)
     if isinstance(value, StringName):
@@ -1491,8 +1588,9 @@ def _dec_desc(d: dict) -> TypeDesc:
     return TypeDesc(int(d.get("b", 0)), str(d.get("c", "")), d.get("s") or None)
 
 
-def decode(value: Any, hook: Callable[[dict], Any] | None = None) -> Any:
-    """Wire value -> Python value. `hook` turns handle dicts into proxies."""
+def decode(value: Any, hook: Callable[[dict], Any] | None = None, as_numpy: bool = False) -> Any:
+    """Wire value -> Python value. `hook` turns handle dicts into proxies. as_numpy: numeric
+    packed arrays become numpy arrays ((n,) or (n, components)) instead of packed lists."""
     if value is None or isinstance(value, bool):
         return value
     if isinstance(value, (int, float)):
@@ -1511,7 +1609,7 @@ def decode(value: Any, hook: Callable[[dict], Any] | None = None) -> Any:
             return NodePath(rest)
         raise UnsupportedValue(f"unknown wire tag {tag!r}")
     if isinstance(value, list):
-        return [decode(v, hook) for v in value]
+        return [decode(v, hook, as_numpy) for v in value]
     if isinstance(value, dict):
         if "$h" in value:
             if hook is not None:
@@ -1529,10 +1627,10 @@ def decode(value: Any, hook: Callable[[dict], Any] | None = None) -> Any:
         if t in _STRUCTS:
             return _STRUCTS[t][2]([dec_num(x) for x in a])
         if t == "Array":
-            items = [decode(v, hook) for v in a]
+            items = [decode(v, hook, as_numpy) for v in a]
             return TypedArray(items, of=_dec_desc(value["of"])) if "of" in value else items
         if t == "Dictionary":
-            d = {_hashable(decode(a[i], hook)): decode(a[i + 1], hook) for i in range(0, len(a), 2)}
+            d = {_hashable(decode(a[i], hook, as_numpy)): decode(a[i + 1], hook, as_numpy) for i in range(0, len(a), 2)}
             if "key" in value:
                 return TypedDict(d, key=_dec_desc(value["key"]), value=_dec_desc(value["value"]))
             return d
@@ -1540,6 +1638,8 @@ def decode(value: Any, hook: Callable[[dict], Any] | None = None) -> Any:
             return PackedByteArray(base64.b64decode(value.get("b64", "")))
         if t == "PackedStringArray":
             return PackedStringArray(a)
+        if as_numpy and "raw" in value and (t in _PACKED_NUM or t in _PACKED_FLAT):
+            return _numpy_raw(t, value)
         if t in _PACKED_NUM:
             if "raw" in value:
                 return _PACKED_NUM[t]._trusted(_unraw(_PACKED_CODE[t], value["raw"]))
@@ -1552,9 +1652,21 @@ def decode(value: Any, hook: Callable[[dict], Any] | None = None) -> Any:
                 nums = [dec_num(x) for x in a]
             if len(nums) % w:
                 raise UnsupportedValue(f"{t} needs a multiple of {w} numbers")
-            return cls._trusted([_fast(vt, nums[i:i + w]) for i in range(0, len(nums), w)])
+            return cls._trusted(_fast_many(vt, nums, w))
         raise UnsupportedValue(f"unknown wire type {t!r}")
     raise UnsupportedValue(f"unexpected wire value {value!r}")
+
+
+def _numpy_raw(t: str, value: dict) -> Any:
+    import numpy as np
+    raw = base64.b64decode(value["raw"])
+    if t in _PACKED_NUM:
+        return np.frombuffer(raw, dtype={"i": "<i4", "q": "<i8", "f": "<f4", "d": "<f8"}[_PACKED_CODE[t]]).copy()
+    w = _PACKED_FLAT[t][2]
+    a = np.frombuffer(raw, dtype="<f8" if int(value.get("f", 4)) == 8 else "<f4")
+    if a.size % w:
+        raise UnsupportedValue(f"{t} needs a multiple of {w} numbers")
+    return a.reshape(-1, w).copy()
 
 
 def handle_id(d: dict) -> int:
@@ -1593,6 +1705,10 @@ def coerce(value: Any, type_name: str, what: str = "value") -> Any:
     ints become floats for float targets. Anything else is passed through unchanged, or
     rejected with UnsupportedValue when it clearly does not fit."""
     if value is None or type_name in ("", "Variant"):
+        return value
+    if isinstance(value, Wire):
+        if value.type != type_name:
+            raise UnsupportedValue(f"{what} expects {type_name}, got {value!r}")
         return value
     if type_name == "float":
         if isinstance(value, bool) or not isinstance(value, (int, float)):

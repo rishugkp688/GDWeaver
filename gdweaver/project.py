@@ -69,18 +69,24 @@ def create_project(path: str | os.PathLike, name: str | None = None, minor: str 
 
 def open_project(path: str | os.PathLike, *, create: bool = False, name: str | None = None,
                  godot: str | None = None, import_assets: str = "auto", timeout: float = 60.0,
-                 user_args: tuple[str, ...] | list[str] = ()) -> "Project":
+                 user_args: tuple[str, ...] | list[str] = (), render: bool = False,
+                 window_size: tuple[int, int] = (640, 360)) -> "Project":
     """A Godot project for authoring. The engine starts when the `with` block is entered
     and stops when it ends, even after an exception.
 
     create=True makes a new project when the folder is missing or empty. user_args are the
-    engine's command-line user arguments (OS.get_cmdline_user_args() in game code)."""
+    engine's command-line user arguments (OS.get_cmdline_user_args() in game code).
+
+    render=True runs Godot with its real renderer in a small window (window_size) instead of
+    headless: project.renderer() and game.capture() then return pixels. It needs a display
+    and a GPU; everything else works the same."""
     p = Path(path).expanduser().resolve()
     if not (p / "project.godot").exists():
         if not create:
             raise FileNotFoundError(f"no project.godot in {p}; pass create=True to make a new project")
         create_project(p, name, godot=godot)
-    return Project(p, godot=godot, import_assets=import_assets, timeout=timeout, user_args=user_args)
+    return Project(p, godot=godot, import_assets=import_assets, timeout=timeout, user_args=user_args,
+                   render=render, window_size=window_size)
 
 
 def _engine_minor(godot: str | None) -> str:
@@ -93,9 +99,15 @@ def _engine_minor(godot: str | None) -> str:
 
 
 class Project:
+    _editor = False                 # Editor (gdweaver.editor) runs the bridge inside the editor
+    _startup_timeout = 30.0
+
     def __init__(self, path: Path, godot: str | None = None, import_assets: str = "auto",
-                 timeout: float = 60.0, user_args: tuple[str, ...] | list[str] = ()):
+                 timeout: float = 60.0, user_args: tuple[str, ...] | list[str] = (),
+                 render: bool = False, window_size: tuple[int, int] = (640, 360)):
         self.path = path
+        self.render = bool(render)
+        self.window_size = (int(window_size[0]), int(window_size[1]))
         self.user_args = _user_args(user_args)
         self._godot = godot
         self._import = import_assets
@@ -124,7 +136,9 @@ class Project:
         self._saved_res.clear()
         self._s = launch(self.path, godot=self._godot, timeout=self._timeout,
                          import_assets=self._import, session_class=ProxySession,
-                         user_args=self.user_args)  # type: ignore[assignment]
+                         user_args=self.user_args, render=self.render, editor=self._editor,
+                         window_size=self.window_size,
+                         startup_timeout=self._startup_timeout)  # type: ignore[assignment]
         self._token = objects._current.set(self._s)
         return self
 
@@ -256,7 +270,11 @@ class Project:
         from . import bindings
         if name in bindings.metadata()["singletons"]:
             if bindings.metadata()["classes"].get(name, {}).get("api") == "editor":
-                get_class(name)        # raises the editor-class AttributeError, before the engine is asked
+                get_class(name)        # raises for editor classes outside the bindings
+                if self.session.role != "editor":
+                    from .errors import EditorOnly
+                    raise EditorOnly(f"project.{name} exists only inside the editor; open the project "
+                                     "with gd.open_editor(path)")
             if name not in self._singletons:
                 obj = self.session.singleton(name)
                 cls = get_class(name)
@@ -442,6 +460,14 @@ class Project:
 
     def orphans(self) -> dict:
         return self.session._one("orphans")
+
+    # rendering ----------------------------------------------------------------------------
+    def renderer(self, size: tuple[int, int] = (640, 360), *, transparent: bool = False,
+                 settle_frames: int = 2) -> Any:
+        """An offscreen view inside this session for colour, depth and instance-id captures
+        from any camera (see gdweaver.render.Renderer). Needs open_project(..., render=True)."""
+        from .render import Renderer
+        return Renderer(self, size, transparent=transparent, settle_frames=settle_frames)
 
     # assets -------------------------------------------------------------------------------
     def import_files(self, *, force: bool = False) -> engine.ImportReport:
@@ -1185,6 +1211,12 @@ class Game:
 
     def find(self, path: str, cls: type | None = None) -> Any:
         return self.scene.find(path, cls)
+
+    def capture(self, frames: int = 1) -> Any:
+        """The game window's current picture as a (h, w, 3) uint8 array, after `frames` more
+        draws. Needs open_project(..., render=True); the size is its window_size."""
+        from .render import capture_viewport
+        return capture_viewport(self.root, frames)[..., :3]
 
 
 # --- hand-written conveniences mixed into generated classes ---------------------------------

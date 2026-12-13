@@ -1,13 +1,17 @@
 extends SceneTree
-## gdweaver runtime bridge (protocol 3). Run with:
+## gdweaver bridge (protocol 3). Run with:
 ##   godot --headless --path <project> --script <absolute path outside the project>
+## Without --headless it has a real renderer ("render" capability); with --editor and
+## GDWEAVER_ROLE=editor it runs inside the Godot editor ("editor" capability).
 ## Trusted local development tool: listens on 127.0.0.1 only and requires the
 ## per-session token passed in the GDWEAVER_TOKEN environment variable.
 ## The bridge is generic: it knows no engine classes, only the operations in _run_op.
 
 const PROTOCOL := 3
-const CAPABILITIES := ["object", "resource.save", "scene.save", "script.attach",
-	"script.validate", "play", "input", "logger", "navigation.bake"]
+const BASE_CAPABILITIES := ["object", "resource.save", "scene.save", "script.attach",
+	"script.validate", "play", "input", "logger", "navigation.bake", "load.check"]
+# Added at startup: "render" when a real renderer runs (not --headless), "editor" inside the editor.
+var CAPABILITIES: Array = BASE_CAPABILITIES.duplicate()
 const MAX_FRAME := 64 * 1024 * 1024          # bytes per incoming or outgoing frame
 const BURST_USEC := 12000                    # most time per frame spent serving requests
 const IDLE_WAIT_USEC := 3000                 # how long to wait for a follow-up request
@@ -28,6 +32,7 @@ const OP_CAPABILITY := {
 	"save": "resource.save", "save_scene": "scene.save", "validate_script": "script.validate",
 	"wait_frames": "play", "flush": "play", "await_signal": "play", "node_info": "object",
 	"orphans": "object", "bake_navigation": "navigation.bake", "script_users": "object",
+	"check_load": "load.check",
 }
 
 
@@ -82,6 +87,9 @@ var _next_waiter := 1
 var _logger := SdkLogger.new()
 var _diagnostics: Array = []
 var _main_thread := 0
+var _role := "runtime"      # "editor" when the bridge runs inside the Godot editor
+var _announced := false     # the port file is written (the editor waits until it is ready)
+var _editor_frames := 0
 var _start_ms := 0
 var _startup_timeout_ms := 30000
 var OUT_CAP := 64 * 1024 * 1024   # unsent bytes before the client counts as dead
@@ -111,11 +119,28 @@ func _initialize() -> void:
 		printerr("GDWEAVER_ERROR no token in GDWEAVER_TOKEN")
 		_stop(2)
 		return
+	if OS.get_environment("GDWEAVER_ROLE") == "editor":
+		_role = "editor"
+		CAPABILITIES.append("editor")
+	if DisplayServer.get_name() != "headless":
+		CAPABILITIES.append("render")
+		# The window is a work surface, not a display: with vsync a compositor that stops
+		# presenting a hidden window would stall every frame (and every request).
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var err := _server.listen(0, "127.0.0.1")
 	if err != OK:
 		printerr("GDWEAVER_ERROR listen failed: ", error_string(err))
 		_stop(2)
 		return
+	if _role == "runtime":
+		_announce()
+
+
+func _announce() -> void:
+	## Publish the port. In the editor this waits until the editor is up and its first
+	## filesystem scan is done, so the first request finds EditorInterface ready.
+	_announced = true
+	_start_ms = Time.get_ticks_msec()
 	var port := _server.get_local_port()
 	var port_file := OS.get_environment("GDWEAVER_PORT_FILE")
 	if not port_file.is_empty():
@@ -133,7 +158,28 @@ func _stop(code: int) -> void:
 	_quit_code = code
 
 
+func _editor_ready() -> bool:
+	var ei = Engine.get_singleton("EditorInterface") if Engine.has_singleton("EditorInterface") else null
+	if ei == null:
+		return false
+	var fs = ei.get_resource_filesystem()
+	if fs == null or fs.is_scanning():
+		_editor_frames = 0
+		return false
+	_editor_frames += 1
+	return _editor_frames > 5      # a few quiet frames: deferred editor setup has run
+
+
 func _process(_delta: float) -> bool:
+	if not _announced and not _quit:
+		if _editor_ready():
+			_announce()
+		elif Time.get_ticks_msec() - _start_ms > _startup_timeout_ms * 4:
+			printerr("GDWEAVER_ERROR the editor did not become ready within %d s" % (_startup_timeout_ms * 4 / 1000))
+			_stop(3)
+		if _quit:
+			quit(_quit_code)
+		return _quit
 	if _peer == null and _server.is_listening():
 		if _server.is_connection_available():
 			_peer = _server.take_connection()
@@ -330,7 +376,7 @@ func _dispatch(req: Dictionary) -> void:
 		else:
 			_authed = true
 			_reply(id, {
-				"role": "runtime",
+				"role": _role,
 				"protocol": PROTOCOL,
 				"engine": Engine.get_version_info(),
 				"precision": "double" if OS.has_feature("double") else "single",
@@ -742,6 +788,8 @@ func _run_op(op: Dictionary, results: Array) -> Array:
 			if not t[0]:
 				return t
 			return await _bake_navigation(t[1])
+		"check_load":
+			return _ok(_check_load(op.get("paths", []), op.get("deps", [])))
 		"node_info":
 			var t := _target(op, results)
 			if not t[0]:
@@ -754,6 +802,59 @@ func _run_op(op: Dictionary, results: Array) -> Array:
 				"parent": n.get_parent(), "owner": n.owner, "scene_file_path": n.scene_file_path,
 				"children": n.get_children()})
 	return _fail("unknown op " + kind)
+
+
+func _check_load(paths: Array, deps: Array) -> Dictionary:
+	## Load each path bypassing the cache (scenes are also instantiated, scripts must compile)
+	## and report, as files.godot_check_load does from a separate process. Errors logged while
+	## loading are results here, not failures of the operation.
+	var ok := []
+	var failed := {}
+	var errors := []
+	for e in _logger.take():
+		_diagnostics.append(e)
+	for p in paths:
+		p = str(p)
+		var why := ""
+		var is_script := false
+		if not ResourceLoader.exists(p):
+			why = "missing"
+		else:
+			var r = ResourceLoader.load(p, "", ResourceLoader.CACHE_MODE_IGNORE_DEEP)   # dependencies from disk too
+			if r == null:
+				why = "load() returned null"
+			elif r is PackedScene:
+				var n = r.instantiate()
+				if n == null:
+					why = "instantiate"
+				else:
+					n.free()
+			elif p.ends_with(".gd") and r is GDScript:
+				is_script = true
+				# Inside the editor scripting is off, so can_instantiate() is false for every
+				# script that is not @tool: there, only the errors logged while compiling count.
+				if _role != "editor" and not r.can_instantiate() and not r.is_abstract():
+					why = "does not compile"
+		var logged := 0
+		for e in _logger.take():
+			if e["thread"] == _main_thread and e["kind"] != "warning":
+				errors.append("%s: %s (%s:%d)" % [p, e["message"], e["file"], e["line"]])
+				logged += 1
+			else:
+				_diagnostics.append(e)
+		if is_script and why.is_empty() and logged > 0:
+			why = "does not compile"
+		if why.is_empty():
+			ok.append(p)
+		else:
+			failed[p] = why
+	var dep := {}
+	for p in deps:
+		var lst := []
+		for d in ResourceLoader.get_dependencies(str(p)):
+			lst.append(str(d).get_slice("::", str(d).get_slice_count("::") - 1))
+		dep[str(p)] = lst
+	return {"ok": ok, "failed": failed, "errors": errors, "dependencies": dep}
 
 
 func _on_signal(...args: Array) -> void:
@@ -1115,7 +1216,14 @@ func _layout_mode_note(c: Control, requested: int):
 	return null
 
 
+func _is_null(v) -> bool:
+	return typeof(v) == TYPE_NIL or (typeof(v) == TYPE_OBJECT and v == null)
+
+
 func _same(a, b, depth: int = 0) -> bool:
+	if _is_null(a) or _is_null(b):
+		# An object property set to null reads back as a null Object, not as NIL.
+		return _is_null(a) and _is_null(b)
 	if _both_numeric(a, b):
 		return a == b or is_equal_approx(float(a), float(b)) or (is_nan(float(a)) and is_nan(float(b)))
 	if _both_text(a, b):
@@ -1170,9 +1278,24 @@ func _show(v) -> String:
 	return var_to_str(v).left(200)
 
 
+var _class_props := {}   # engine class -> {property name: true}, from ClassDB
+
+
 func _has_prop(o: Object, p: String) -> bool:
 	## For an indexed path such as "transform:origin:y" the property is the first part.
 	p = p.get_slice(":", 0)
+	# Engine-class properties: a ClassDB lookup. Script, dynamic (shader_parameter/...,
+	# metadata/...) and unregistered-class properties: the instance's own list.
+	var cls := o.get_class()
+	var known = _class_props.get(cls)
+	if known == null:
+		known = {}
+		if ClassDB.class_exists(cls):
+			for d in ClassDB.class_get_property_list(cls):
+				known[d["name"]] = true
+		_class_props[cls] = known
+	if known.has(p):
+		return true
 	for d in o.get_property_list():
 		if d["name"] == p:
 			return true
@@ -1192,7 +1315,13 @@ func _wrap(o: Object) -> Dictionary:
 	_handles[id] = o
 	_known[id] = o.get_class()
 	var kind := "node" if o is Node else ("ref" if o is RefCounted else "obj")
-	var h := {"$h": "i:" + String.num_int64(id), "class": o.get_class(), "kind": kind}
+	var cls := o.get_class()
+	var h := {"$h": "i:" + String.num_int64(id), "class": cls, "kind": kind}
+	if not _chain_sent.has(cls):
+		# First handle of this class in the session: its ancestors, so Python can bind an
+		# object of a class its bindings lack (EditorNode, IPUnix) as the nearest one it has.
+		_chain_sent[cls] = true
+		h["chain"] = _ancestors(o, cls)
 	if o is Resource and not o.resource_path.is_empty():
 		h["path"] = o.resource_path
 	var s = o.get_script()
@@ -1203,6 +1332,33 @@ func _wrap(o: Object) -> Dictionary:
 		if not s.resource_path.is_empty():
 			h["script"] = s.resource_path
 	return h
+
+
+var _chain_sent := {}
+
+
+func _ancestors(o: Object, cls: String) -> Array:
+	var out := []
+	var p := cls
+	if not ClassDB.class_exists(p):
+		# Not registered at all: the deepest registered class the object is.
+		var depth := -1
+		for c in ClassDB.get_class_list():
+			if o.is_class(c):
+				var d := 0
+				var q := String(c)
+				while not q.is_empty():
+					d += 1
+					q = ClassDB.get_parent_class(q)
+				if d > depth:
+					depth = d
+					p = c
+		out.append(p)
+	p = ClassDB.get_parent_class(p) if out.is_empty() else ClassDB.get_parent_class(out[0])
+	while not p.is_empty():
+		out.append(p)
+		p = ClassDB.get_parent_class(p)
+	return out
 
 
 func _enc_num(v) -> String:

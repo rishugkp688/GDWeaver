@@ -112,10 +112,28 @@ class NoActiveSession(GDWeaverError):
 class RequiresCapability(GDWeaverError):
     """The connected bridge does not offer a capability this call needs."""
 
-    def __init__(self, capability: str, what: str = ""):
+    HINTS = {
+        "render": "open the project with rendering: gd.open_project(path, render=True) (it opens a "
+                  "small window, so it needs a display and a GPU)",
+        "editor": "open the project in the editor: gd.open_editor(path)",
+        "import": "close the session and open it again (the import step runs at launch), or use "
+                  "project.import_files()",
+        "fs.move": "use project.files.move(src, dst)",
+    }
+
+    def __init__(self, capability: str, what: str = "", hint: str = ""):
+        hint = hint or self.HINTS.get(capability, "")
         super().__init__(f"{what or 'this call'} requires the '{capability}' capability, which "
-                         f"the runtime bridge does not provide (editor mode is not part of v1)")
+                         f"this session's bridge does not provide" + (f"; {hint}" if hint else ""))
         self.capability = capability
+
+
+class EditorOnly(GDWeaverError):
+    """The call is for the editor's own state and needs a session from gd.open_editor()."""
+
+
+class NotInEditor(GDWeaverError):
+    """The call would disturb a running editor (play(), changing the main loop's scene)."""
 
 
 class UnsupportedEngine(GDWeaverError):

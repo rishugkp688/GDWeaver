@@ -46,4 +46,4 @@ include = ["gdweaver*"]
 gdweaver = ["bridge/*.gd", "bindings/*.json.gz", "bindings/*.pyi", "bindings/*.json", "py.typed", "skill/*.md", "docs/*.md"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "geo/tests"]

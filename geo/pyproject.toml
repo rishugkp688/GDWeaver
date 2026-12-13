@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gdweaver-geo"
+dynamic = ["version"]
+description = "Prototype: real places (OpenStreetMap + elevation files) as native Godot scenes, with GDWeaver"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = ["gdweaver", "numpy>=1.24"]
+
+[tool.setuptools.dynamic]
+version = {attr = "gdweaver_geo.__version__"}
+
+[tool.setuptools.packages.find]
+include = ["gdweaver_geo*"]

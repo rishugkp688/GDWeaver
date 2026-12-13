@@ -1,38 +1,82 @@
-# Test results (0.5.0a1)
+# Test results (0.7.0a1)
 
 ## Environment
 
 - Engine: Godot v4.6.stable.official.89cea1439 and v4.5.1.stable, the Linux x86_64 editor
-  binaries run headless. Godot 4.6's official export templates are installed (SHA-512 checked
-  against the release's SHA512-SUMS.txt). Wine 11.23 runs the Windows builds.
+  binaries, run headless, with a window for render and editor-window tests. Godot 4.6's
+  official export templates are installed (SHA-512 checked against the release's
+  SHA512-SUMS.txt). Wine 11.23 runs the Windows builds.
+- GPU: NVIDIA GTX 1650, Vulkan Forward+, Wayland.
 - OS: Linux (CachyOS, kernel 7.3), Python 3.14.7, pytest 9.2.0, mypy 2.4.1.
 
 ## Full suite
 
-    GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64 GDWEAVER_VISUAL_TESTS=1 .venv/bin/python -m pytest -q -rfEs
+    GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64 GDWEAVER_VISUAL_TESTS=1 .venv/bin/python -m pytest -q -rs
 
-**358 passed, 0 skipped, 0 failed** on Godot 4.6-stable (507 s), and **351 passed, 7 skipped,
-0 failed** on Godot 4.5.1-stable (479 s), back to back on 2026-12-14. On 4.5.1 the 7 skips are
-the export tests that need export templates. Only 4.6's templates are installed, and the skip
-reason says so. The pack export, which needs no templates, passed on 4.5.1. This run is after
-the rename to gdweaver and the 0.5 additions: `tests/test_files.py` (6), `tests/test_export.py`
-(8), `tests/test_skill.py` (5), the editor-singleton test and the stricter AT-15. The warnings
-are expected: 3 probe warnings in test_b05 and 6 autoload-restart notices in test_files.
+`testpaths` now includes `geo/tests`, the GDWeaver Geo prototype.
 
-Before the 0.5 changes, the same tree gave 338 passed, 0 failed on 4.6 (2026-12-13, 413 s).
-After the rename alone, test_unit, test_cli, test_bindings and test_hardening gave 124 passed.
+Results on 2026-12-14:
+- **Godot 4.6-stable, with `GDWEAVER_VISUAL_TESTS=1`: 418 passed, 0 skipped, 0 failed** (541 s),
+  after the edge-case pass (8 new regression tests; see CHANGELOG). 10 warnings, all expected:
+  3 probe warnings in `test_b05` and 7 autoload-restart warnings from the `tests/test_files.py`
+  fixture. The 4.5.1 numbers below are from before that pass (410 tests then).
+- **Godot 4.5.1-stable, without visual tests: 388 passed, 22 skipped, 0 failed** (504 s).
+  - 7 skips are the export tests that need templates; only 4.6's are installed.
+  - 15 skips are the visual tests.
+- **Godot 4.5.1-stable, the files with visual tests, `GDWEAVER_VISUAL_TESTS=1`**
+  (`test_render`, `test_editor`, `test_dx`, `test_examples`): **36 passed, 0 failed**.
+
+The 10 warnings are expected: 3 probe warnings in test_b05, and autoload-restart notices from
+the test_files game that test_editor reuses.
+
+New tests in 0.6 and 0.7:
+- `test_render.py` (13)
+- `test_visual.py` (14)
+- `test_editor.py` (10)
+- `test_scale.py` (7)
+- `geo/tests/test_geo.py` (6)
+- 2 in `test_objects.py`: a temporary proxy in a batch; setting an object property to None.
+  Both fail on the 0.5 code.
+
+Changed tests:
+- `test_objects.py::test_inheritance_matches_godot` and
+  `test_qol.py::test_editor_singleton_is_refused_clearly` now expect editor classes to be
+  bound and editor singletons to raise `EditorOnly`.
+
+Before these changes, the same tree gave 358 passed on 4.6.
+
+Bindings: after the generator change (stubs for 17 editor classes), `python -m gdweaver.generate`
+ran for 4.6 and 4.5.1, and `python -m gdweaver.verify` verified 792 of 807 instantiable classes.
+The coverage numbers moved slightly: 3,652 properties matched, against 3,647 before.
+`tests/test_bindings.py`, which includes the mypy stub check, gave 24 passed.
 
 Checks of the new code against the real engine, including failures it should catch:
-- The reference graph equals `ResourceLoader.get_dependencies` for every scene and resource of
-  the test project. The first move check ran its loader in `_init`, where autoload names do
-  not compile. It refused a correct move, and that was fixed by loading on the first frame.
-- A relative preload broken by a move makes the move fail and be undone. The project snapshot
-  is then equal except for the `.uid` files Godot's editor scan adds.
-- Godot logs an error for an empty `[preset.N.options]` section. The old AT-15 passed with that
-  error in the log; it now fails on it. A preset for a template that is not installed
-  (`rv64`) fails with Godot's detail lines in the message and leaves no files.
+- **Rendering:**
+  - colour captures are compared with expected colours;
+  - depth is compared with analytic distances to planes and boxes;
+  - every pixel's instance id is checked against the geometry;
+  - a headless session refuses captures with the fix.
+- **Editor:**
+  - undo and redo restore positions, child order and owners;
+  - a closed tab and a restart refuse unsaved changes;
+  - a move Godot's check rejects (a relative preload) is undone while tabs are open;
+  - selection gizmos show up in, and disappear from, the windowed editor's viewport capture.
+- **Scale:**
+  - the fast paths (raw numpy arrays, numpy decode) give exactly what the slow paths give;
+  - a benchmark run leaves 0 orphan nodes.
+  - Timings are in docs/performance.md and are not asserted.
+- **Geo:**
+  - a sample town is built, saved and run in stock Godot;
+  - a ball dropped on a roof stops on the roof (trimesh collider), and one dropped near the
+    road stops on the terrain (heightmap collider);
+  - a self-intersecting footprint and a multipolygon are skipped and counted.
 
-## Installed wheel
+## Earlier run (0.5.0a1)
+
+**358 passed, 0 skipped, 0 failed** on Godot 4.6-stable (507 s), and **351 passed, 7 skipped,
+0 failed** on 4.5.1-stable (479 s), on 2026-12-14.
+
+## Installed wheel (0.5.0a1; not rebuilt for 0.7.0a1)
 
 `python -m build` and `twine check` pass for `gdweaver-0.5.0a1` (sdist and wheel). The wheel
 was installed with `[dev]` into clean venvs on Python 3.10.22 and 3.14.10, outside the source

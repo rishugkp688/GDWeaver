@@ -1,5 +1,142 @@
 # Changelog
 
+## 0.7.0a1: rendering, scale, the editor (0.6 and 0.7)
+
+### Fixed: edge cases from a bug-testing pass (2026-12-14)
+- `Basis.looking_at` / `Transform3D.looking_at` raise `ValueError` for a zero target, a zero up
+  vector, or an up vector parallel to the view. Before, they silently returned a zero basis,
+  where Godot errors. Godot's `is_zero_approx` (1e-5) decides "parallel", as in the engine.
+- `renderer.frame(pitch=-90)` (or +90) picked +Y as up, which is parallel to a straight-down
+  view; the top of the picture now points along the yaw direction.
+- `editor.edit_scene()` normalises `res://./a.tscn`, `res://x/../a.tscn` and `res://a//b.tscn`.
+  Before, it opened the tab but never matched the editor's path, so it waited about 90 frames
+  and then raised a misleading "did not open".
+- `visual.compare` on empty images gave `mean_diff = nan` and a numpy warning.
+  `visual.depth_to_png(near=, far=)` with far <= near now raises, instead of giving a white
+  image.
+- `python -m gdweaver.bench --tier <typo>` silently ran nothing; unknown tiers and non-positive
+  `--scale` are now refused.
+- Geo: `LocalFrame` wraps longitude differences across the antimeridian. Before, 179.9 E and
+  179.9 W ended up about 40,000 km apart. It also refuses non-finite origins and origins within
+  1 degree of a pole.
+- Geo: `terrain_grid` refuses `cell_size <= 0` and grids over 4097 x 4097 samples. Before, a
+  large area meant a multi-gigabyte allocation.
+- Geo: `load_osm` no longer crashes on nodes without coordinates, does not treat `building=no`
+  as a building, and treats `building:levels <= 0` as unknown, not as a negative height.
+- Geo: `from_array` refuses bounds with max <= min (division by zero in `sample`).
+
+### Added: rendering and visual tests (0.6)
+- **Render sessions**: `gd.open_project(path, render=True, window_size=(w, h))` runs the session
+  with Godot's real renderer in a small window (capability `render`; vsync off). Headless
+  sessions refuse picture calls with `RequiresCapability` and the fix.
+- `project.renderer(size, transparent=False)` (`gdweaver.render.Renderer`): an offscreen
+  SubViewport with its own World3D.
+  - Showing content: `load(scene, scripts=False)`, `show(node)`.
+  - Cameras: `look_at`, `use_camera`, `frame`, `studio`, `preview(asset)`.
+  - Captures: `capture()` (sRGB colour), `capture_depth()` (linear metres, about 1e-6 relative),
+    `capture_instances()` (exact object ids and a legend of node paths), `capture_all()`,
+    `intrinsics()`.
+  - Each capture waits for `RenderingServer.frame_post_draw`.
+- `game.capture()` returns what a running game shows (render sessions).
+- `gdweaver.visual`: PNG read and write with numpy only (every PNG filter), `compare` →
+  `Diff` (max, mean, changed share, PSNR, diff image), and `assert_matches(image, golden,
+  threshold, max_changed)`.
+  - The first run writes the golden; `GDWEAVER_UPDATE_GOLDENS=1` rewrites it.
+  - A failure writes `.actual` and `.diff` images and raises `ImageMismatch`.
+  - Also `colorize_ids` and `depth_to_png`.
+- Docs: `docs/rendering.md`.
+
+### Added: scale (0.6)
+- `python -m gdweaver.bench` (`gdweaver.bench.run`, `report`) measures, in tiers:
+  - 1,000 nodes and 10,000 property writes and reads;
+  - a 200,000-vertex ArrayMesh and 10,000 MultiMesh instances;
+  - Python memory per proxy;
+  - bridge traffic (round trips and bytes), peak RSS of Godot and Python, orphan nodes,
+    and session startup (headless, render, editor).
+  - Results before and after are in `docs/performance.md`.
+- `geometry.mesh_arrays(mesh, surface)` and `geometry.fetch_numpy(obj, member, *args)` read
+  packed arrays straight into numpy. `Batch.as_numpy(ref)` does the same inside a batch.
+- `variant.packed_wire(type, array)` (`variant.Wire`): numpy data sent to Godot as raw bytes
+  without per-element Python objects. The geometry helpers use it.
+- The transport counts requests, bytes and JSON time (`session.conn.stats`).
+
+### Changed: faster (0.6)
+- Binding the objects created in a batch to their ids was quadratic: 10,000 nodes in one batch
+  took 14.6 s. That step is now linear, and the batch takes 1.1 s.
+- The bridge checks properties with a per-class table from `ClassDB` instead of building the
+  object's property list on every `get`/`set`. Batched writes went from 65 to 32 µs, and
+  batched reads from 56 to 22 µs.
+- The geometry helpers send numpy arrays as raw bytes: a 200,000-vertex mesh is built in
+  0.45 s (was 2.0 s), and 10,000 MultiMesh instances in 0.02 s (was 0.10 s). Packed vector
+  arrays from numpy, and decoded ones, are built in bulk.
+
+### Added: the Godot editor (0.7)
+- `gd.open_editor(path, headless=True)` (`gdweaver.editor.Editor`, a `Project`) starts the
+  real editor with the bridge inside it, headless or windowed. Nothing is installed in the
+  project. The session is published once `EditorInterface` exists and the first scan has
+  finished.
+- Scene tabs: `edit_scene`, `create_scene`, `current_scene`, `open_scenes`, `save_scene`,
+  `save_scene_as`, `save_all`, `reload_scene`, `close_scene`.
+  - Saves are checked by loading them back.
+  - `unsaved()` reports tabs whose scene differs from its file.
+  - Closing a tab with changes needs `discard_unsaved=True`.
+- `editor.selection`: the editor's selection. `set`, `add`, `remove` and `clear`, limited to
+  nodes of the current scene.
+- Undo and redo through `EditorUndoRedoManager`:
+  - `editor.action(name)` is an all-or-nothing step with `set`, `call(..., undo=)`,
+    `add_child` (owners set) and `remove` (index and owners restored on undo);
+  - also `editor.set`, `editor.undo`, `editor.redo` and `editor.history()`.
+- Viewports: `viewport_3d`, `viewport_2d`, `viewport_camera`, `show_screen`, and
+  `capture_viewport` (windowed editor).
+- `editor.files.move` and `editor.rescan`:
+  - the editor rescans;
+  - tabs the move touches are closed and reopened at their new paths;
+  - tabs with unsaved changes block the move;
+  - stock Godot checks the result.
+- Editor bindings and stubs for 17 editor classes (`gd.bindings.EDITOR_BINDINGS`: `EditorInterface`,
+  `EditorSelection`, `EditorUndoRedoManager`, `EditorFileSystem`, ...). Objects of classes the
+  bindings lack (`EditorNode`) get the nearest bound ancestor; the bridge sends each class's
+  ancestor chain once per session.
+- Errors: `EditorOnly` (editor class or singleton outside an editor session), `NotInEditor`
+  (`play()` in the editor), `RequiresCapability` now says how to get the capability.
+- Bridge op `check_load` (capability `load.check`): load checks inside a running session.
+- Docs: `docs/editor.md`.
+
+### Added: GDWeaver Geo prototype (separate package, `geo/`)
+- `gdweaver-geo` (`gdweaver_geo`):
+  - reads OpenStreetMap XML (stdlib) and SRTM `.hgt` tiles (or any numpy grid);
+  - projects to a local metric frame;
+  - builds a Godot scene with terrain (mesh and heightmap collider), extruded buildings
+    (trimesh collider) and road ribbons draped on the terrain.
+- Synthetic sample data, and tests that run the scene in stock Godot with physics. The core
+  does not depend on it. See `geo/README.md`.
+
+### Fixed
+- A temporary proxy used in a batch (`project.tree`, a method's return value) could be
+  collected before the batch committed. Its release then reached the bridge before the
+  operations, which failed with a stale handle. Batches now keep their proxies alive until
+  commit.
+- Setting an object property to `None` failed with "requested null, got null": the bridge's
+  value check did not treat a null Object as equal to null.
+
+### Engine facts found (Godot 4.6)
+- `Image` formats: `RGBH` is 14 and `RGBAH` is 15. An HDR 2D viewport returns RGBH. Color
+  instance-shader parameters are converted from sRGB to linear, so ids travel as an `int`
+  instance uniform.
+- The GPU shader compiler folds `unpackHalf2x16(packHalf2x16(x))` to `x`, so a depth split
+  into half floats must round by hand.
+- `EditorUndoRedoManager` has no `undo()`. Undo goes through
+  `get_history_undo_redo(get_object_history_id(obj))`.
+- `EditorInterface.save_scene()` in a headless editor logs an engine error while it makes the
+  thumbnail, and in a windowed editor without focus its progress dialog logs one too. gdweaver
+  saves with `save_scene_as(path, with_preview=False)`.
+- `open_scene_from_path` for a tab that is already open switches tabs over the next frames
+  (deferred), not at once.
+- The editor runs in low-processor mode and draws only when something changes, so editor
+  viewport captures force a draw (`RenderingServer.force_draw`).
+- `ClassDB.class_has_property` does not exist in GDScript 4.6. Use
+  `ClassDB.class_get_property_list`.
+
 ## 0.5.0a1: one name, existing projects, export, agents (first PyPI alpha)
 
 ### Changed (breaking)

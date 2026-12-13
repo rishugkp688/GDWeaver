@@ -13,6 +13,17 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DEFAULT = "v4_6"
+
+# Editor classes with Python bindings (0.7). They exist only inside the editor, so their
+# objects reach Python only in a session from gd.open_editor(); the other editor classes
+# (importers, export platforms, plugin bases, inspector widgets) are left out on purpose and
+# their objects arrive as the nearest class that is bound (EditorNode as Node).
+EDITOR_BINDINGS = frozenset({
+    "EditorInterface", "EditorSelection", "EditorUndoRedoManager", "EditorFileSystem",
+    "EditorFileSystemDirectory", "EditorResourcePreview", "EditorSettings", "EditorPaths",
+    "EditorInspector", "EditorToaster", "EditorCommandPalette", "EditorDock", "FileSystemDock",
+    "ScriptEditor", "ScriptEditorBase", "EditorFeatureProfile", "EditorExportPreset",
+})
 _active: str | None = None      # the tag this process uses; fixed once classes are built from it
 _used = False
 

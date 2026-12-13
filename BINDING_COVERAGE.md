@@ -111,13 +111,13 @@ Counted per property on the class that declares it, over all instantiated classe
 | What | Count | Share of writable |
 | --- | ---: | ---: |
 | Read-write generated properties (runtime classes) | 3973 | |
-| Round-tripped: **match** on every class tested | 3647 | 91.8% |
+| Round-tripped: **match** on every class tested | 3652 | 91.9% |
 | Accepted without error, but **adjusted** or **unchanged** on at least one class | 70 | 1.8% |
 | Godot logged an error (or crashed) on at least one class | 51 | 1.3% |
-| Not written: no test value for the type | 136 | 3.4% |
-| Not written: on no class the verifier creates | 69 | 1.7% |
+| Not written: no test value for the type | 139 | 3.5% |
+| Not written: on no class the verifier creates | 61 | 1.5% |
 
-Individual writes (property on an instantiated class): 16968, of which 16713 match, 67 adjusted, 116 unchanged, 72 error, 0 crash; 1201 skipped.
+Individual writes (property on an instantiated class): 16973, of which 16718 match, 67 adjusted, 116 unchanged, 72 error, 0 crash; 1204 skipped.
 
 ### Why properties were not written
 
@@ -126,10 +126,10 @@ Individual writes (property on an instantiated class): 16968, of which 16713 mat
 | untyped Array: its expected content is not declared | 28 |
 | its read failed, so there is nothing to compare against | 21 |
 | untyped Dictionary: its expected content is not declared | 19 |
-| typed array of RID | 12 |
-| RIDs are engine-made handles | 10 |
+| typed array of RID | 13 |
+| RIDs are engine-made handles | 11 |
 | Object is not a resource (object references are not written) | 6 |
-| enum with a single value | 3 |
+| enum with a single value | 4 |
 | Callables travel only as object + method | 2 |
 | Viewport is not a resource (object references are not written) | 2 |
 | no declared type | 2 |
@@ -347,7 +347,7 @@ Engine behaviour, not binding errors: each row is Godot refusing or logging an e
 
 ## Engine crashes that depend on earlier classes
 
-Godot 4.6 crashed (signal 11) while releasing these objects after many other classes had been instantiated in the same process; each passed when re-run alone in a fresh engine, so they are counted as verified. Which class crashes varies between runs: RDPipelineColorBlendStateAttachment.
+None in this run.
 
 ## Properties that need a running scene tree (106 classes)
 
