@@ -38,6 +38,7 @@ from .objects import GodotObject, ProxyBatch, get_class
 from .project import Project, Unsaved, _run_dir, create_project, scene_text_diff
 
 GLOBAL_HISTORY = 0          # EditorUndoRedoManager.GLOBAL_HISTORY
+DISCARDED = "(gdweaver: failed action, discarded)"   # the empty step that replaces a failed action's redo entry
 
 
 def open_editor(path: str | os.PathLike, *, create: bool = False, name: str | None = None,
@@ -52,8 +53,11 @@ def open_editor(path: str | os.PathLike, *, create: bool = False, name: str | No
     Closing (the end of the `with` block, or editor.close()) is refused with UnsavedChanges
     while a tab has changes that are not saved, and the editor stays open so they can still be
     saved, by Python (editor.save_all()) or in the window. discard_unsaved=True closes anyway,
-    as quitting without saving does. When the `with` block ends with an exception, the editor
-    closes without that check, so the exception is what you see."""
+    as quitting without saving does. When the `with` block ends with an exception, that
+    exception propagates; if tabs have unsaved changes the editor is left open (save them with
+    editor.save_all() in an except clause, or in the window) and a copy of each such scene is
+    written to ~/.cache/gdweaver/recovery/, which a GodotWarning (and, on Python 3.11+, a note on
+    the exception) names. With nothing unsaved, or discard_unsaved=True, it simply closes."""
     p = Path(path).expanduser().resolve()
     if not (p / "project.godot").exists():
         if not create:
@@ -77,11 +81,69 @@ class Editor(Project):
         self._startup_timeout = startup_timeout
         self.discard_unsaved = bool(discard_unsaved)
 
-    def __exit__(self, exc_type: Any, *exc: Any) -> None:
-        if exc_type is not None:
-            Project.close(self)       # the block failed: report that, not the unsaved tabs
-        else:
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        if exc_type is None:
             self.close()
+            return
+        # The block failed. Its exception is what the caller sees, but the unsaved tabs are not
+        # thrown away with it: a copy of each goes to a recovery folder, and the editor stays
+        # open so they can still be saved (editor.save_all() in an except clause, or in the window).
+        s = self._s
+        if s is None or s.closed or s.dead or self.discard_unsaved:
+            Project.close(self)
+            return
+        try:
+            dirty = self._unsaved_tabs()
+        except Exception as e:                       # cannot tell: keep it, say why
+            self._note(exc, f"gdweaver: the editor was left open because its tabs could not be "
+                            f"checked for unsaved changes ({e}); close it with editor.close()")
+            return
+        if not dirty:
+            Project.close(self)
+            return
+        try:
+            folder = str(self._save_recovery([root for root, _ in dirty]))
+        except Exception as e:
+            folder = f"(the recovery copy failed: {e})"
+        self._note(exc, "gdweaver: the editor was left open because the block failed with unsaved "
+                        f"changes in {', '.join(t for _, t in dirty)}. Recovery copies: {folder}. "
+                        "Save with editor.save_all(), then editor.close(); or editor.close(discard_unsaved=True)")
+
+    @staticmethod
+    def _note(exc: Any, text: str) -> None:
+        import warnings
+        from .runtime import GodotWarning
+        if exc is not None and hasattr(exc, "add_note"):         # Python 3.11+
+            exc.add_note(text)
+        warnings.warn(text, GodotWarning, stacklevel=3)
+
+    def _unsaved_tabs(self) -> list[tuple[GodotObject, str]]:
+        """(root, description) for each open tab whose scene differs from its file."""
+        out = []
+        for root in self._roots():
+            diff = self._scene_changes(root)
+            if diff:
+                out.append((root, f"{root.scene_file_path or '(new scene)'}: {diff[0]}"))
+        return out
+
+    def _save_recovery(self, roots: list[GodotObject]) -> Path:
+        """Save the open scenes as they are now to a folder outside the project
+        (~/.cache/gdweaver/recovery/<project>-<time>/<path in the project>), and return it."""
+        from .engine import cache_dir
+        folder = cache_dir() / "recovery" / f"{self.path.name}-{time.strftime('%Y%m%d-%H%M%S')}"
+        s = self.session
+        for i, root in enumerate(roots):
+            p = str(root.scene_file_path)
+            rel = p[len("res://"):] if p.startswith("res://") else f"new_scene_{i}.tscn"
+            dst = folder / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            ps = get_class("PackedScene")()
+            err = s.call(ps, "pack", root)
+            if err == 0:
+                err = s.call(self.ResourceSaver, "save", ps, str(dst))
+            if err != 0:
+                raise GDWeaverError(f"could not save a copy of {p or '(new scene)'}: error {err}")
+        return folder
 
     def close(self, *, discard_unsaved: bool | None = None) -> int | None:
         """Close the editor. Refused with UnsavedChanges, leaving the editor open, while a tab
@@ -90,11 +152,7 @@ class Editor(Project):
         s = self._s
         discard = self.discard_unsaved if discard_unsaved is None else discard_unsaved
         if s is not None and not s.closed and not s.dead and not discard:
-            tabs = []
-            for root in self._roots():
-                diff = self._scene_changes(root)
-                if diff:
-                    tabs.append(f"{root.scene_file_path or '(new scene)'} (open in the editor): {diff[0]}")
+            tabs = [f"{t} (open in the editor)" for _, t in self._unsaved_tabs()]
             if tabs:
                 raise UnsavedChanges("closing the editor (it is still open: save with editor.save_all(), "
                                      "then close; or editor.close(discard_unsaved=True))", Unsaved(scenes=tabs))
@@ -526,7 +584,7 @@ class Action:
         s = self.e.session
         ur = self.e.undo_redo
         hist = self._history()
-        v_before = int(hist._call("get_version")) if hist is not None else None
+        before = hist._state()
         try:
             with ProxyBatch(s):
                 s._op("call", ur, "create_action", self.name, self.merge, None, False, self.mark_unsaved)
@@ -534,13 +592,15 @@ class Action:
                     s._op("call", ur, method, *args)
                 s._op("call", ur, "commit_action", True)
         except BatchError as e:
-            self._recover(e, hist, v_before)
+            self._recover(e, hist, before)
 
-    def _history(self) -> "History | None":
-        for method, args in self._steps:
-            if args and isinstance(args[0], GodotObject) and isinstance(args[0], get_class("Node")):
+    def _history(self) -> "History":
+        """The history the action lands in: EditorUndoRedoManager picks it from the first
+        object a step names (a node: its scene's; a saved resource: the global one)."""
+        for _method, args in self._steps:
+            if args and isinstance(args[0], GodotObject):
                 return History(self.e, args[0])
-        return None
+        return History(self.e)
 
     def _validate(self) -> None:
         """Refuse steps Godot would reject while the action is being recorded, before
@@ -565,24 +625,43 @@ class Action:
                 raise ActionFailed(f"action {self.name!r}: {obj!r} has no method {name!r} "
                                    f"({method}); nothing was changed")
 
-    def _recover(self, err: BatchError, hist: "History | None", v_before: int | None) -> None:
-        """Undo whatever part of a failed action reached Godot, then raise ActionFailed."""
+    def _recover(self, err: BatchError, hist: "History", before: tuple[int, int, str]) -> None:
+        """Undo whatever part of a failed action reached Godot, drop it from the redo list so
+        neither editor.redo() nor Ctrl+Shift+Z can run it again, then raise ActionFailed."""
         s = self.e.session
         ur = self.e.undo_redo
         last = len(self._steps) + 1                     # index of commit_action in the batch
-        notes = []
+        v_before, current_before, name_before = before
+        notes: list[str] = []
+        undone = True
         try:
-            if err.op_index is not None and err.op_index < last:
-                # stopped while recording: close the open action without running it, then step
-                # back over it so neither undo nor redo applies a half-recorded action
+            if err.op_index is not None and 0 < err.op_index < last:
+                # stopped while recording: close the open action without running it
                 s.call(ur, "commit_action", False)
-            # a commit (even a closing one that ran nothing) moves the history's version on
-            if hist is not None and v_before is not None and int(hist._call("get_version")) != v_before:
-                hist.undo()
+            v_after, current_after, name_after = hist._state()
+            # A new entry moves the version on. A merge into the previous entry of the same
+            # name (merge=1 or 2) keeps version and index, but the entry now holds this
+            # action's steps too: it is undone whole, with the earlier steps merged into it.
+            pushed = v_after != v_before
+            merged = (not pushed and self.merge != 0 and current_after == current_before >= 0
+                      and name_after == self.name and name_before == self.name
+                      and err.op_index is not None and err.op_index > 0)
+            if pushed or merged:
+                try:
+                    hist.undo()
+                except GDWeaverError as e2:
+                    undone = False
+                    notes.append(f"undoing it also failed, so the scene may be partly changed "
+                                 f"(editor.reload_scene() drops unsaved changes): {e2}")
+                hist._discard_redo()
+                if merged:
+                    notes.append(f"it was merged into the previous {self.name!r} step, so that step "
+                                 "was undone too")
         except GDWeaverError as e2:
-            notes.append(f"undoing it also failed: {e2}")
-        raise ActionFailed(f"action {self.name!r} failed and was undone: {err}"
-                           + ("\n" + "\n".join(notes) if notes else "")) from err
+            undone = False
+            notes.append(f"recovering from it also failed: {e2}")
+        raise ActionFailed(f"action {self.name!r} failed and " + ("was undone" if undone else "was NOT fully undone")
+                           + f": {err}" + ("\n" + "\n".join(notes) if notes else "")) from err
 
 
 def _unowned_descendants(s: Any, node: GodotObject) -> list[GodotObject]:
@@ -611,13 +690,35 @@ class History:
     def _call(self, m: str, *a: Any) -> Any:
         return self.e.session.call(self.undo_redo, m, *a)
 
+    def _state(self) -> tuple[int, int, str]:
+        with ProxyBatch(self.e.session) as b:
+            v = b.call(self.undo_redo, "get_version")
+            i = b.call(self.undo_redo, "get_current_action")
+            n = b.call(self.undo_redo, "get_current_action_name")
+        return int(v.value), int(i.value), str(n.value)
+
+    def _discard_redo(self) -> None:
+        """Drop the redo entries. UndoRedo only does that when an action is created, so this
+        records an empty step (it runs nothing) and steps back over it; the empty step, named
+        DISCARDED, is all that redo can reach, and History hides it."""
+        if not self._call("has_redo"):
+            return
+        with ProxyBatch(self.e.session):
+            self.e.session._op("call", self.undo_redo, "create_action", DISCARDED, 0, False)
+            self.e.session._op("call", self.undo_redo, "commit_action", False)
+            self.e.session._op("call", self.undo_redo, "undo")
+
+    def _next_is_discarded(self) -> bool:
+        i = int(self._call("get_current_action")) + 1
+        return i < int(self._call("get_history_count")) and str(self._call("get_action_name", i)) == DISCARDED
+
     @property
     def actions(self) -> list[str]:
-        """Names of the steps in this history, oldest first."""
+        """Names of the steps in this history, oldest first (redo entries included)."""
         n = int(self._call("get_history_count"))
         with ProxyBatch(self.e.session) as b:
             names = [b.call(self.undo_redo, "get_action_name", i) for i in range(n)]
-        return [str(x.value) for x in names]
+        return [str(x.value) for x in names if str(x.value) != DISCARDED]
 
     @property
     def current(self) -> str:
@@ -632,7 +733,9 @@ class History:
         return ok
 
     def redo(self) -> bool:
-        if not self._call("has_redo"):
+        """Redo the next step. False if there is none (a failed action, which ActionFailed
+        reported and undid, is not one: it cannot be redone)."""
+        if not self._call("has_redo") or self._next_is_discarded():
             return False
         ok = bool(self._call("redo"))
         self.e.session._one("wait_frames", 1)

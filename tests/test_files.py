@@ -213,3 +213,28 @@ def test_paths_in_comments_are_not_references(tmp_path):
     missing = sorted(r.target for r in files.missing())
     assert missing == ["res://missing_in_string.tscn"]
     assert files.dependencies("res://a.gd") == ["res://b.gd", "res://missing_in_string.tscn"]
+
+
+def test_single_quoted_paths_and_moves_keep_other_text(game):
+    """GDScript's single-quoted preload('res://...') is a reference (found, reported missing,
+    rewritten by a move in its own quote style). A move changes only the moved path's
+    literals: comments, longer paths that share a prefix and paths inside other strings stay
+    byte for byte, and the game still runs in stock Godot."""
+    gd.engine.run_import(GODOT, game, force=True)
+    script = game / "player.gd"
+    script.write_text(PLAYER.replace('preload("res://fx/spark.tscn")', "preload('res://fx/spark.tscn')")
+                      + "# was preload('res://fx/spark.tscn') before\n"
+                      + "var note := \"say 'res://fx/spark.tscn' here\"\n"
+                      + "var other := 'res://fx/spark.tscn.bak'\n"
+                      + "var also := \"res://fx/sparks.tscn\"\n")
+    files = gd.project_files(game, godot=GODOT)
+    deps = files.dependencies("res://player.gd")
+    assert "res://fx/spark.tscn" in deps and "res://fx/spark.tscn.bak" in deps
+    before = script.read_text()
+    rep = files.move("res://fx/spark.tscn", "res://vfx/spark.tscn")
+    assert rep.verified and "res://player.gd" in rep.rewritten
+    after = script.read_text()
+    assert "preload('res://vfx/spark.tscn')" in after
+    assert after == before.replace("preload('res://fx/spark.tscn')\nfunc", "preload('res://vfx/spark.tscn')\nfunc")
+    assert [r.target for r in files.missing()] == ["res://fx/spark.tscn.bak", "res://fx/sparks.tscn"]
+    stock_run(game)

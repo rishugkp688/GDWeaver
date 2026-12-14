@@ -15,6 +15,7 @@ the pack, and (on a Linux host, for Linux builds) the exported binary starts and
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -459,6 +460,12 @@ def _export(root: Path, key: str, binary: str, presets: "ExportPresets", output:
     out.parent.mkdir(parents=True, exist_ok=True)
     # Godot writes into a staging folder; the files move next to `output` only after every
     # check passed, so a failed export never leaves a partial build or touches an old one.
+    for d in _interrupted_installs(out.parent):
+        import warnings
+        from .runtime import GodotWarning
+        warnings.warn(f"{d} is left from an export install that was interrupted (killed or crashed): "
+                      f"it holds the previous build's files, and {d / 'manifest.json'} says where "
+                      "each belongs. Move them back or delete the folder.", GodotWarning, stacklevel=2)
     stage = Path(tempfile.mkdtemp(prefix=".gdweaver-export-", dir=out.parent))
     flag = {"release": "--export-release", "debug": "--export-debug", "pack": "--export-pack"}[mode]
     t0 = time.monotonic()
@@ -495,13 +502,30 @@ def _export(root: Path, key: str, binary: str, presets: "ExportPresets", output:
         shutil.rmtree(stage, ignore_errors=True)
 
 
+ASIDE_PREFIX = ".gdweaver-export-old-"
+
+
 def _install(produced: list[Path], final: list[Path]) -> None:
-    """Move the staged build files to their final paths, all or nothing: files they replace
-    are kept aside until every move succeeded, and put back if one fails."""
-    aside = Path(tempfile.mkdtemp(prefix=".gdweaver-export-old-", dir=final[0].parent)) if final else None
+    """Move the staged build files to their final paths, all or nothing as far as Python can
+    see: files they replace are kept aside until every move succeeded, and put back if one
+    fails (any exception, KeyboardInterrupt included). This is not crash-atomic: if the process
+    is killed or the machine stops mid-install, the output folder can hold a mix of old and new
+    files. The old files are then still in the .gdweaver-export-old-* folder next to the
+    output, whose manifest.json says where each one belongs; the next export warns about it."""
+    aside = Path(tempfile.mkdtemp(prefix=ASIDE_PREFIX, dir=final[0].parent)) if final else None
     kept: list[tuple[Path, Path]] = []        # (old file aside, its path)
     placed: list[Path] = []
     made: list[Path] = []
+    if aside is not None:
+        plan = [{"old": str(aside / f"{i}_{dst.name}"), "path": str(dst), "replaced": dst.exists()}
+                for i, dst in enumerate(final)]
+        with open(aside / "manifest.json", "w") as fh:
+            json.dump({"about": "gdweaver export install in progress: each 'old' file is the "
+                                "previous build's file at 'path'. If this folder is still here, the "
+                                "install was interrupted; move the old files back to restore the "
+                                "previous build.", "files": plan}, fh, indent=1)
+            fh.flush()
+            os.fsync(fh.fileno())
     try:
         for i, (src, dst) in enumerate(zip(produced, final)):
             for d in reversed([dst.parent, *dst.parent.parents]):
@@ -516,27 +540,43 @@ def _install(produced: list[Path], final: list[Path]) -> None:
             os.replace(src, dst)
             placed.append(dst)
     except BaseException as e:
+        # every step of the rollback is tried, whatever the others do
         lost = []
+        stranded = False                      # an old file is still in the aside folder
+        restored = {dst for _, dst in kept}
         for f in placed:
-            f.unlink(missing_ok=True)
+            if f in restored:
+                continue                      # the old file is moved back over it below
+            try:
+                f.unlink(missing_ok=True)
+            except OSError as e2:
+                lost.append(f"{f} is from the failed build and could not be removed ({e2})")
         for old, dst in kept:
             try:
                 os.replace(old, dst)
-            except OSError:
-                lost.append(f"{dst} (kept as {old})")
+            except OSError as e2:
+                stranded = True
+                lost.append(f"{dst} could not be put back ({e2}; the old file is kept as {old})")
         for d in reversed(made):
             try:
                 d.rmdir()
             except OSError:
                 pass
-        if lost:
-            raise ExportFailed(f"installing the build failed ({e}), and these old files could not be put "
-                               "back: " + ", ".join(lost)) from e
-        if aside is not None:
+        if aside is not None and not stranded:
             shutil.rmtree(aside, ignore_errors=True)
+        if lost:
+            raise ExportFailed(f"installing the build failed ({e}), and the rollback was incomplete: "
+                               + "; ".join(lost)) from e
         raise
     if aside is not None:
         shutil.rmtree(aside, ignore_errors=True)
+
+
+def _interrupted_installs(folder: Path) -> list[Path]:
+    """Folders left by an install that was killed before it finished (see _install)."""
+    if not folder.is_dir():
+        return []
+    return sorted(d for d in folder.glob(ASIDE_PREFIX + "*") if (d / "manifest.json").exists())
 
 
 def _safe_name(root: Path) -> str:

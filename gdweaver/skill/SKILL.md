@@ -145,7 +145,10 @@ with gd.open_editor("game") as editor:               # headless; headless=False 
 `NotInEditor`: run the game with `editor.run()`. `close_scene()`, `editor.files.move()` and the
 end of the `with` block refuse tabs with unsaved changes (`UnsavedChanges`; the editor stays
 open: `editor.save_all()` then `editor.close()`, or `gd.open_editor(..., discard_unsaved=True)`).
-An action with a step that fails raises `ActionFailed` and leaves the scene as it was.
+If the block raises with unsaved tabs, the exception propagates, the editor stays open and a
+copy of each such scene goes to `~/.cache/gdweaver/recovery/` (a `GodotWarning` names it).
+An action with a step that fails raises `ActionFailed`, is undone and cannot be redone
+(the message says so if its undo failed too).
 Plain `node.prop = v` is not undoable; use
 `editor.set(node, "prop", v)` or an action. `editor.capture_viewport("3d")` needs
 `headless=False`. Editor singletons in a normal session raise `EditorOnly`.
@@ -205,7 +208,7 @@ files checked.
 - `add_to_group("g", True)`: groups must be persistent, or the save is refused.
 - A script typed as a native class (`var car: VehicleBody3D`) cannot reach script members; leave
   such variables untyped or use `preload` types.
-- Godot 4.6 Movie Maker cannot run headless: screenshots need a display.
+- Godot's Movie Maker cannot run headless (it crashes; verified on 4.6): screenshots need a display.
 
 More, offline: `gdweaver docs` lists the pages shipped with the package (concepts, cookbook,
 python-data, testing, rendering, editor, performance, troubleshooting, known-limitations), and

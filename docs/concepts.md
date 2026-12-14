@@ -5,7 +5,7 @@ Read this page once. It explains the few ideas that make the rest of the API pre
 ## The engine does the work
 
 ```
-build.py ──JSON-RPC over 127.0.0.1──▶ godot --headless --script bridge.gd   (stock Godot 4.6)
+build.py ──JSON-RPC over 127.0.0.1──▶ godot --headless --script bridge.gd   (stock Godot 4.5-4.8)
                                                  │
                                                  ▼
                                    game/  .tscn  .tres  .gd  project.godot
@@ -33,7 +33,7 @@ with gd.open_project("game", create=True) as project:
 reads and writes and method calls go to the engine. Proxies belong to their session; after
 `project.close()` or `project.restart()` they are dead, and using one raises `SessionClosed`.
 
-Names are Godot's own. Anything in the [Godot class reference](https://docs.godotengine.org/en/4.6/classes/)
+Names are Godot's own. Anything in the [Godot class reference](https://docs.godotengine.org/en/stable/classes/)
 works the same way:
 
 | GDScript | Python |

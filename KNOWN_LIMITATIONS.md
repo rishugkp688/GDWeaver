@@ -1,6 +1,6 @@
 # Known limitations (0.7.0a1)
 
-Status words: **verified** = tested against the real Godot 4.6 binary; **partial** = works
+Status words: **verified** = tested against the real Godot binaries (4.5.1, 4.6, 4.7.2 and 4.8; see TEST_RESULTS.md); **partial** = works
 for the tested cases, with known gaps; **unsupported** = refused with an error;
 **design-only** = described, not built; **blocked** = needs something not available here.
 
@@ -263,14 +263,18 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
   - The test is skipped unless `GDWEAVER_VISUAL_TESTS=1` is set.
   - `project.screenshot()` uses the same windowed Movie Maker run and keeps only the requested
     frames. Its pixel check (`tests/test_dx.py::test_screenshot_at_times`) has the same opt-in.
-- **Verified: export for Linux, Windows and the Web (`tests/test_export.py`)** with Godot 4.6's
-  official templates. Linux release and debug builds and packs are run headless after the export.
+- **Verified: export for Linux, Windows and the Web (`tests/test_export.py`)** with the official
+  templates of Godot 4.6, 4.7.2 and 4.8. Linux release and debug builds and packs are run headless after the export.
   Windows builds are run under Wine (11.23 here) when Wine is installed. Web builds
   are checked for their files only; no browser is started. Presets are read and appended
-  without changing the others. Exports are all or nothing: a refused or failed export leaves
-  `export_presets.cfg` byte for byte as it was, including a preset it would have added, and
-  the new build files replace the old ones only when every one can, with the old files put
-  back if an install fails half way (failure injection in `test_export.py`). A preset gdweaver writes always contains one option: Godot logs
+  without changing the others. A refused or failed export leaves `export_presets.cfg` byte
+  for byte as it was, including a preset it would have added. The new build files replace the
+  old ones transactionally: if an install fails half way (any exception), the old files are
+  put back, and each rollback step is tried even when another fails (failure injection in
+  `test_export.py`). **Not crash-atomic:** a killed process or a power loss mid-install can
+  leave a mix of old and new files. The old ones stay in `.gdweaver-export-old-*/` next to
+  the output, with a `manifest.json` of where each belongs, and the next export warns. No
+  automatic journal replay is done. A preset gdweaver writes always contains one option: Godot logs
   an error for an empty `[preset.N.options]` section and drops it. AT-15 used to write one and
   did not check the export log for errors; it does now.
 - **Not supported: Android, iOS and macOS exports** (they need SDKs, signing or a Mac), and

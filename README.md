@@ -1,6 +1,8 @@
 # GDWeaver
 
-**Build real Godot 4.6 projects from Python, then throw the Python away.**
+**Build native Godot 4 projects from Python, then throw the Python away.**
+
+Supported: Godot 4.5, 4.6, 4.7 and 4.8 (other versions are refused). Linux; Python 3.10 to 3.14.
 
 GDWeaver is a `bpy`-style authoring and automation layer for Godot. A Python script creates
 and edits scenes, nodes, resources, materials, scripts and project settings, and drives
@@ -8,7 +10,7 @@ play-tests of the result. What ends up on disk is an ordinary Godot project (`.t
 `.gd`, `project.godot`) that the stock editor opens and the stock binary runs, with no
 dependency on this package.
 
-> Status: **0.7.0a1 (alpha)**: Godot 4.5 to 4.8, Linux, Python 3.10 to 3.14. The test suite runs against the real engine; see TEST_RESULTS.md.
+> Status: **0.7.0a1 (alpha)**. The test suite runs against the real engine; see TEST_RESULTS.md.
 > See [KNOWN_LIMITATIONS.md](https://github.com/rishugkp688/GDWeaver/blob/main/KNOWN_LIMITATIONS.md) before relying on it.
 
 ## Why this exists
@@ -25,8 +27,8 @@ review, and hard to regenerate. GDWeaver lets you treat a Godot project as **bui
   safely, without hand-writing `.tscn` text.
 
 The goal is a simple contract: *Python creates a playable Godot game, and that game opens
-and runs in an unmodified Godot editor without this library.* The three benchmark games below
-are built and checked that way in the test suite.
+and runs in an unmodified Godot editor without this library.* The five example games below
+(two benchmarks and three complete 3D games) are built and checked that way in the test suite.
 
 ## What it is not
 
@@ -44,14 +46,14 @@ are built and checked that way in the test suite.
 
 ```
 your_script.py ──JSON-RPC over 127.0.0.1──▶ godot --headless --script bridge.gd
-   (gdweaver)                                  (stock Godot 4.6 editor binary)
+   (gdweaver)                                  (stock Godot 4.5-4.8 editor binary)
                                                         │
                                                         ▼
                                           my_game/  .tscn  .tres  .gd  project.godot
 ```
 
-The Python classes (`gd.Node3D`, `gd.BoxMesh`, … all 944 runtime classes) are generated from
-Godot's own `extension_api.json`, with `.pyi` stubs for IDEs and mypy. Every save is
+The Python classes (`gd.Node3D`, `gd.BoxMesh`, … every runtime class: 893 on 4.5, 944 on 4.6, 954 on
+4.7, 985 on 4.8) are generated from Godot's own `extension_api.json`, with `.pyi` stubs for IDEs and mypy. Every save is
 reloaded and compared with what you authored; on any difference the old file is restored.
 
 **This is a trusted local development tool.** The bridge listens on 127.0.0.1 only and uses
@@ -260,7 +262,7 @@ Frost, an ice raft to stand on, falling into the lake, the Wind Dash, gems and t
 | Area | API |
 | --- | --- |
 | Projects | `gd.open_project(path, create=False, godot=None)`, `project.close()`, `project.restart()` |
-| Classes | `gd.Node3D(name=..., position=...)`: all 944 runtime classes, generated from `extension_api.json`, with `.pyi` stubs for IDEs and mypy |
+| Classes | `gd.Node3D(name=..., position=...)`: every runtime class of the running version (944 on 4.6), generated from `extension_api.json`, with `.pyi` stubs for IDEs and mypy |
 | Scenes | `project.new_scene(path, root)`, `project.open_scene(path, read_only=False)`, `scene.save()`, `node.add(child, name, **props)`, `node.find(path, cls)`, `node.find_all(cls)` |
 | Resources | `project.load(path, cls)`, `project.save(res, path)`, `PackedScene.instantiate()` (edit-state instance by default) |
 | Scripts | `project.scripts.create(path, source)` (compiled first; nothing is written on error), `node.script = script`, `node.vars.speed = 3`, script methods called directly: `player.take_damage(10, source="zombie")` (arguments checked against the script; `_private` methods through `node.call`) |
@@ -275,7 +277,7 @@ Frost, an ice raft to stand on, falling into the lake, the Wind Dash, gems and t
 | Screenshots | `project.screenshot(scene, at_seconds=[0.5, 3], out_dir="shots", user_args=(...))`: PNGs at fixed game times from the stock binary (Movie Maker, fixed fps; needs a display and a GPU) |
 | Rendering | `gd.open_project(path, render=True)`, `project.renderer(size)`: `load`, `look_at`, `use_camera`, `frame`, `capture()` (colour), `capture_depth()` (metres), `capture_instances()` (object ids), `capture_all()` (all three, content frozen), `intrinsics()`; `game.capture()` during `play()` |
 | Visual tests | `gdweaver.visual`: `assert_matches(image, golden)`, `compare`, `write_png`/`read_png` (numpy only), `colorize_ids`, `depth_to_png` |
-| Editor | `gd.open_editor(path, headless=True)`: `edit_scene`, `save_scene`, `close_scene`, `selection`, `action()` (undoable steps: `set`, `call`, `add_child`, `remove`; all or nothing), `undo`/`redo`/`history`, closing refuses unsaved tabs, `capture_viewport`, `files.move` with open tabs; bindings for the main editor classes (`EditorInterface`, `EditorSelection`, `EditorUndoRedoManager`, `EditorFileSystem`, ...) |
+| Editor | `gd.open_editor(path, headless=True)`: `edit_scene`, `save_scene`, `close_scene`, `selection`, `action()` (undoable steps: `set`, `call`, `add_child`, `remove`; all or nothing), `undo`/`redo`/`history` (a failed action is undone and cannot be redone), closing refuses unsaved tabs (an exception in the block keeps the editor open and writes recovery copies), `capture_viewport`, `files.move` with open tabs; bindings for the main editor classes (`EditorInterface`, `EditorSelection`, `EditorUndoRedoManager`, `EditorFileSystem`, ...) |
 | Scale | `python -m gdweaver.bench`: nodes, properties, a 200k-vertex mesh, 10k MultiMesh instances, memory, orphans, startup. `geometry.mesh_arrays` / `fetch_numpy` read large data as numpy |
 | Materials | `mesh_instance.make_material_unique(surface)` |
 | Input | `project.settings.input_actions({"jump": ["Space", "joy:0"], "fire": ["mouse:left"]})` |

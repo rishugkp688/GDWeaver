@@ -221,3 +221,51 @@ def test_a_failed_install_puts_the_old_build_back(fresh, tmp_path, monkeypatch):
         gd.export_project(fresh, "linux", out, mode="debug", overwrite=True, godot=GODOT)
     assert len(calls) == 2
     assert {f.name: f.read_bytes() for f in out.parent.iterdir()} == old   # old build, no leftovers
+
+
+def test_install_rollback_survives_a_failing_cleanup_and_leaves_a_manifest(tmp_path, monkeypatch):
+    """_install alone (no Godot): a new file that cannot be removed during the rollback does
+    not stop the old files from going back, and the files a crash would strand are listed in
+    a manifest written before anything moves."""
+    import json
+    from pathlib import Path
+    stage, out = tmp_path / "stage", tmp_path / "out"
+    stage.mkdir(), out.mkdir()
+    (out / "b.pck").write_bytes(b"old b")
+    (out / "c.so").write_bytes(b"old c")
+    produced = []
+    for n in ("a.x86_64", "b.pck", "c.so"):
+        (stage / n).write_bytes(b"new " + n.encode())
+        produced.append(stage / n)
+    final = [out / f.name for f in produced]
+    real_replace, real_unlink = os.replace, Path.unlink
+    seen = {}
+
+    def replace(src, dst):
+        if not seen:                            # before the first move: the manifest is on disk
+            (aside,) = ex._interrupted_installs(out)
+            seen["manifest"] = json.loads((aside / "manifest.json").read_text())
+        if str(src) == str(stage / "c.so"):          # installing c.so fails
+            raise OSError("disk full (injected)")
+        return real_replace(src, dst)
+
+    def unlink(self, missing_ok=False):
+        if self.name == "a.x86_64":
+            raise PermissionError("busy (injected)")
+        return real_unlink(self, missing_ok=missing_ok)
+    monkeypatch.setattr(ex.os, "replace", replace)
+    monkeypatch.setattr(Path, "unlink", unlink)
+    with pytest.raises(ExportFailed, match="rollback was incomplete") as info:
+        ex._install(produced, final)
+    assert "a.x86_64 is from the failed build" in str(info.value)
+    assert (out / "b.pck").read_bytes() == b"old b" and (out / "c.so").read_bytes() == b"old c"
+    paths = {f["path"]: f["replaced"] for f in seen["manifest"]["files"]}
+    assert paths == {str(out / "a.x86_64"): False, str(out / "b.pck"): True, str(out / "c.so"): True}
+    # a successful install leaves no aside folder behind
+    monkeypatch.setattr(ex.os, "replace", real_replace)
+    monkeypatch.setattr(Path, "unlink", real_unlink)
+    (out / "a.x86_64").unlink()
+    for f in produced:
+        f.write_bytes(b"new " + f.name.encode())
+    ex._install(produced[:2], final[:2])
+    assert ex._interrupted_installs(out) == [] and (out / "b.pck").read_bytes() == b"new b.pck"

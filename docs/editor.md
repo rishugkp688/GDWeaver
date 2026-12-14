@@ -51,8 +51,26 @@ with unsaved tabs is refused, as in a session. So is closing the editor: leaving
 block (or `editor.close()`) with unsaved tabs raises `UnsavedChanges` and leaves the editor
 open, so the work can still be saved, from Python (`editor.save_all()`, then `editor.close()`)
 or in the window. `editor.close(discard_unsaved=True)`, or `gd.open_editor(...,
-discard_unsaved=True)`, closes anyway, as quitting without saving does. When the block ends
-with an exception, the editor closes without the check, so that exception is the one you see.
+discard_unsaved=True)`, closes anyway, as quitting without saving does.
+
+When the block ends with an exception, that exception is the one you see, but unsaved work is
+not thrown away with it. If a tab has unsaved changes, the editor is left open and a copy of
+each such scene is written to `~/.cache/gdweaver/recovery/<project>-<time>/` (outside the
+project, at the same relative path). A `GodotWarning` names the folder (on Python 3.11+ the
+exception carries the same note). Save from an `except` clause, or in the window:
+
+```python
+editor = gd.open_editor("my_game")
+try:
+    with editor:
+        ...                      # raises
+except Exception:
+    editor.save_all()            # or copy the recovery file back by hand
+    editor.close()
+    raise
+```
+
+With nothing unsaved, or with `discard_unsaved=True`, the editor simply closes.
 
 ## Selection
 
@@ -87,8 +105,18 @@ it stays:
 - steps Godot would reject while recording (a freed node, a method the object does not have)
   are refused before anything is sent, so the scene and the history are untouched;
 - a step that fails when Godot runs it (wrong argument types, say) has the action undone at
-  once. The scene is as it was, the failed action sits on the redo side of the history, and
-  the next action drops it. Plain assignments (`node.position = ...`) change the node at once, as a script would,
+  once, in whichever history it landed (a scene's, or the global one for an action that only
+  changes saved resources). It is also taken off the redo side: `editor.redo()` returns False
+  and the editor's own Redo reaches only an empty placeholder step that changes nothing
+  (`History` hides it);
+- with `merge=1` or `2`, an action can merge into the previous step of the same name. If it
+  then fails, that whole merged step is undone, including the earlier part, and the
+  `ActionFailed` message says so;
+- if undoing the failed action fails too, the message says "was NOT fully undone" and
+  includes both errors. The scene may then be partly changed: `editor.reload_scene(path)`
+  goes back to the file.
+
+Plain assignments (`node.position = ...`) change the node at once, as a script would,
 and are not undoable. Use them for building, and `action()` when the change should be a step
 the developer can undo.
 

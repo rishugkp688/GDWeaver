@@ -6,6 +6,7 @@ window and need GDWEAVER_VISUAL_TESTS=1."""
 from __future__ import annotations
 
 import os
+from pathlib import Path as gd_path
 
 import pytest
 
@@ -338,9 +339,77 @@ def test_closing_the_editor_protects_unsaved_tabs(tmp_path):
         editor.set(editor.edit_scene("res://level.tscn").find("Player"), "visible", False)
         s = editor.session
     assert s.closed
-    with pytest.raises(RuntimeError, match="mine"):
+    # an exception in the block propagates, but the unsaved work is kept: the editor stays
+    # open (so the except clause can save it) and a recovery copy is written outside the project
+    with pytest.warns(gd.GodotWarning, match="left open") as w:
+        with pytest.raises(RuntimeError, match="mine"):
+            with gd.open_editor(path, godot=GODOT) as editor:
+                editor.set(editor.edit_scene("res://level.tscn").find("Player"), "visible", False)
+                s = editor.session
+                raise RuntimeError("mine")
+    assert not s.closed and "visible = false" not in (path / "level.tscn").read_text()
+    folder = str(w[0].message).split("Recovery copies: ")[1].split(". Save")[0]
+    copy = gd_path(folder) / "level.tscn"
+    assert "visible = false" in copy.read_text() and not str(copy).startswith(str(path))
+    assert editor.save_all() == ["res://level.tscn"]
+    editor.close()
+    assert s.closed and "visible = false" in (path / "level.tscn").read_text()
+    # an exception with nothing unsaved just closes
+    with pytest.raises(RuntimeError, match="clean"):
         with gd.open_editor(path, godot=GODOT) as editor:
-            editor.set(editor.edit_scene("res://level.tscn").find("Player"), "visible", False)
+            editor.edit_scene("res://level.tscn")
             s = editor.session
-            raise RuntimeError("mine")
-    assert s.closed and "visible = false" not in (path / "level.tscn").read_text()
+            raise RuntimeError("clean")
+    assert s.closed
+
+
+def test_failed_actions_cannot_be_redone_and_every_kind_is_undone(tmp_path, monkeypatch):
+    """Failure injection past the Python-side checks: a failed action is undone and dropped
+    from the redo list, for scene actions, resource-only actions (global history), actions
+    merged into an earlier step, and actions whose undo also fails (reported as such)."""
+    import time
+    from gdweaver.editor import Action
+    from gdweaver.errors import ActionFailed
+    monkeypatch.setattr(Action, "_validate", lambda self: None)
+    path = level(tmp_path / "game")
+    with gd.open_project(path, godot=GODOT) as project:
+        project.save(gd.StandardMaterial3D(albedo_color=gd.Color(1, 0, 0)), "res://m.tres")
+    with gd.open_editor(path, godot=GODOT, discard_unsaved=True) as editor:
+        root = editor.edit_scene("res://level.tscn")
+        player, exit_ = root.find("Player"), root.find("Exit")
+        # 1. redo straight after a failure does nothing
+        with pytest.raises(ActionFailed, match="was undone"):
+            with editor.action("Broken") as act:
+                act.set(player, "position", gd.Vector3(5, 0, 0))
+                act.call(exit_, "set_position", "x", "y")
+        assert editor.redo() is False and tuple(player.position) == (1, 0, 0)
+        assert "Broken" not in editor.history().actions
+        # 2. resource-only action: the global history is used and undone
+        mat = editor.load("res://m.tres")
+        with pytest.raises(ActionFailed, match="was undone"):
+            with editor.action("Recolour") as act:
+                act.set(mat, "albedo_color", gd.Color(0, 1, 0))
+                act.call(mat, "set_albedo", "x")
+        assert tuple(mat.albedo_color) == (1, 0, 0, 1)
+        assert editor.redo(mat) is False and editor.history(mat).actions == []
+        # 3. merged into an earlier step of the same name: the whole step is undone, and said so
+        with editor.action("Move", merge=2) as act:
+            act.set(player, "position", gd.Vector3(2, 0, 0))
+        with pytest.raises(ActionFailed, match="merged into the previous 'Move' step"):
+            with editor.action("Move", merge=2) as act:
+                act.set(exit_, "visible", False)
+                act.call(exit_, "set_position", "x", "y")
+        assert tuple(player.position) == (1, 0, 0) and exit_.visible is True
+        assert editor.redo() is False
+        # 4. the undo fails too: not claimed as undone, and still not redoable
+        time.sleep(1)
+        with pytest.raises(ActionFailed, match="NOT fully undone") as info:
+            with editor.action("Bad undo") as act:
+                act.call(player, "set_position", gd.Vector3(9, 0, 0), undo=("set_position", "bad"))
+                act.call(exit_, "set_position", "x", "y")
+        assert "undoing it also failed" in str(info.value) and editor.redo() is False
+        # the history still works afterwards
+        with editor.action("Good") as act:
+            act.set(player, "position", gd.Vector3(3, 3, 3))
+        assert editor.history().actions[-1] == "Good"
+        assert editor.undo() and editor.redo() and tuple(player.position) == (3, 3, 3)

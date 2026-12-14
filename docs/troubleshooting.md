@@ -66,7 +66,7 @@ involved. The most common ones are below.
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| Navigation path is empty | Godot 4.6 syncs navigation maps asynchronously | `game.wait_for_navigation()` before querying |
+| Navigation path is empty | Godot (4.6 and later) syncs navigation maps asynchronously | `game.wait_for_navigation()` before querying |
 | An action does nothing | The action was never defined, or it is defined only in the scene | `project.settings.input_actions({...})` |
 | `EngineError` while advancing frames | A game script raised an error | The message has the GDScript file, line and backtrace |
 | Game code does not see new `user_args` | Godot reads them at startup | Pass `user_args=` to `play()`, which restarts the engine when they change |

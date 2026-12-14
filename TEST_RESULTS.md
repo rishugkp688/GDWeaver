@@ -16,6 +16,22 @@
 
 `testpaths` now includes `geo/tests`, the GDWeaver Geo prototype.
 
+Results on 2026-12-15, after the second external review (3 new tests; see CHANGELOG):
+- **Godot 4.6-stable, full suite with `GDWEAVER_VISUAL_TESTS=1`: 430 passed, 0 skipped,
+  0 failed** (622 s).
+- The changed areas (`test_editor.py`, `test_files.py`, `test_export.py`, `test_skill.py`,
+  with visual tests) on the other engines: **4.8: 39 passed; 4.7.2: 39 passed; 4.5.1:
+  30 passed, 9 skipped** (export templates, as before). The full suite was not rerun on those three.
+- New tests, each failing on the old code (reproduced by hand first):
+  - `test_editor.py::test_failed_actions_cannot_be_redone_and_every_kind_is_undone`: redo
+    after a failed action, a resource-only action, an action merged into an earlier step, and
+    an action whose undo also fails.
+  - `test_editor.py::test_closing_the_editor_protects_unsaved_tabs` (extended): an exception in
+    the block keeps the editor open with its unsaved tab, writes a recovery copy outside the
+    project, and still closes when nothing is unsaved.
+  - `test_export.py::test_install_rollback_survives_a_failing_cleanup_and_leaves_a_manifest`.
+  - `test_files.py::test_single_quoted_paths_and_moves_keep_other_text`.
+
 Results on 2026-12-15, after adding Godot 4.7 and 4.8 (all with `GDWEAVER_VISUAL_TESTS=1`):
 - **Godot 4.8-stable: 427 passed, 0 skipped, 0 failed** (562 s).
 - **Godot 4.7.2-stable: 427 passed, 0 skipped, 0 failed** (574 s).

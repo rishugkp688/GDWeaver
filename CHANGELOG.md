@@ -2,6 +2,39 @@
 
 ## 0.7.0a1: rendering, scale, the editor (0.6 and 0.7)
 
+### Fixed: second external review (2026-12-15)
+Each claim was reproduced on the old code first; each fix has a test that fails without it.
+- **A failed editor action can no longer be redone.** It was undone but stayed on the redo
+  side, so `editor.redo()` (or the editor's Redo) ran the broken action again. It is now
+  replaced there by an empty placeholder step (hidden by `History`, skipped by `redo()`).
+- **Resource-only actions are recovered.** The history was looked up from the first *node* in
+  the action, so an action that only changed saved resources was never undone after a failure,
+  yet reported "was undone". The first object of any kind now picks the history, as
+  `EditorUndoRedoManager` does.
+- **Merged actions are recovered.** With `merge=1`/`2`, a failing action merged into the
+  previous step of the same name kept the history's version unchanged, so nothing was undone.
+  The merged step is now undone whole, and the message says the earlier part went too.
+- **A failed undo is reported.** If undoing the failed action fails too, `ActionFailed` says
+  "was NOT fully undone" instead of "was undone".
+- **An exception no longer discards unsaved editor work.** When `gd.open_editor()`'s `with`
+  block raises and tabs have unsaved changes, the exception still propagates, but the editor
+  stays open (save from an `except` clause or the window) and a copy of each unsaved scene is
+  written to `~/.cache/gdweaver/recovery/<project>-<time>/`, named by a `GodotWarning` and,
+  on Python 3.11+, a note on the exception.
+- **Export install rollback is sturdier, and its guarantee is stated exactly.** A failure to
+  delete a new file during the rollback stopped the old files from being put back; every
+  rollback step is now tried. A `manifest.json` is written before any file moves, so a killed
+  process leaves a record of where the old files belong, and the next export warns about it.
+  The docs now call this transactional replacement with recovery on exceptions, not
+  crash-atomic.
+- **Single-quoted paths in GDScript are references.** `preload('res://player.tscn')` was
+  invisible to `references()`, `missing()`, exports and moves. Moves now rewrite only whole
+  string literals equal to the moved path, keeping the quote style, so comments, other strings
+  and paths that only share a prefix are left byte for byte.
+- README: the tagline says Godot 4 with the supported minors (4.5 to 4.8) under it, the
+  diagram no longer says 4.6, "three benchmark games" is now five games, and the class count is
+  given per version. Other docs that still said 4.6 only were updated.
+
 ### Added: Godot 4.7 and 4.8 (2026-12-15)
 - **Godot 4.7 and 4.8 are supported** (bindings `v4_7` and `v4_8`, generated from 4.7.2-stable
   and 4.8-stable). The full suite, with export and windowed tests, passes on both (427 passed),

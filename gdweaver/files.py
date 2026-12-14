@@ -27,6 +27,7 @@ import os
 import re
 import shutil
 import subprocess
+from typing import Any
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -43,6 +44,7 @@ _HEADER = re.compile(r'^\[gd_(?:scene|resource)\b([^\]]*)\]', re.M)
 _EXT = re.compile(r'^\[ext_resource\b([^\]]*)\]', re.M)
 _ATTR = re.compile(r'(\w+)="((?:[^"\\]|\\.)*)"')
 _STRING = re.compile(r'"(\*?)(res://(?:[^"\\]|\\.)*)"')
+_UID_STRING = re.compile(r'"(uid://[a-z0-9]+)"|\'(uid://[a-z0-9]+)\'')
 _UID_LINE = re.compile(r'^uid="(uid://[a-z0-9]+)"', re.M)
 _SOURCE_LINE = re.compile(r'^source_file="(res://[^"]*)"', re.M)
 
@@ -172,26 +174,24 @@ class ProjectFiles:
                     target = uids[uid]
                 out.append(Reference(src, target, "ext_resource", _line(text, m.start()), uid, written))
                 ext_spans.append((m.start(), m.end()))
-        kind_of = "cfg" if f.name == "project.godot" else "shader" if f.suffix in (".gdshader", ".gdshaderinc") \
-            else "gd" if f.suffix == ".gd" else None
+        kind_of = _text_kind(f)
         comments = _comment_spans(text, kind_of) if kind_of else []
-        skip = ext_spans + comments
-        for m in _STRING.finditer(text):
-            if any(a <= m.start() < b for a, b in skip):
-                continue
-            star, p = m.group(1), m.group(2)
+        for start, _end, star, p in _string_paths(text, kind_of, ext_spans + comments):
             if f.name == "project.godot":
                 kind = "autoload" if star else "setting"
             else:
                 kind = "string"
-            out.append(Reference(src, p, kind, _line(text, m.start())))
+            out.append(Reference(src, p, kind, _line(text, start)))
         if f.name == "project.godot" or f.suffix in TEXT_CODE:
-            for m in re.finditer(r'"(uid://[a-z0-9]+)"', text):
+            for m in _UID_STRING.finditer(text):
                 if any(a <= m.start() < b for a, b in comments):
                     continue
-                target = uids.get(m.group(1), m.group(1))
+                if m.group(2) and kind_of != "gd":
+                    continue
+                uid = m.group(1) or m.group(2)
+                target = uids.get(uid, uid)
                 out.append(Reference(src, target, "setting" if f.name == "project.godot" else "string",
-                                     _line(text, m.start()), m.group(1)))
+                                     _line(text, m.start()), uid))
         return out
 
     def _exists(self, res_path: str) -> bool:
@@ -336,7 +336,7 @@ class ProjectFiles:
         for holder in holders:
             f = self.abspath(holder)
             old = f.read_bytes()
-            text, count = _rewrite(old.decode("utf-8"), new_path)
+            text, count = _rewrite(old.decode("utf-8"), new_path, _text_kind(f))
             if count:
                 rewrites[moved_from.get(f, f)] = (old, text, count)
         for a, b in pairs:   # .import files name their source
@@ -552,7 +552,13 @@ def _comment_spans(text: str, kind: str) -> list[tuple[int, int]]:
     """(start, end) of each comment in GDScript ("gd"), shader ("shader") or project.godot
     ("cfg") text. String literals are skipped, so a '#' inside a string is not a comment.
     A path in a comment is not a reference: Godot never loads it."""
+    return _lex(text, kind)[0]
+
+
+def _lex(text: str, kind: str) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
+    """(comments, string literals) as (start, end) spans; a literal's span includes its quotes."""
     spans: list[tuple[int, int]] = []
+    strings: list[tuple[int, int]] = []
     i, n = 0, len(text)
 
     def eol(k: int) -> int:
@@ -560,19 +566,20 @@ def _comment_spans(text: str, kind: str) -> list[tuple[int, int]]:
         return n if j < 0 else j
     while i < n:
         c = text[i]
-        if kind == "cfg":
+        if kind == "cfg" and (i == 0 or text[i - 1] == "\n") and text[i:eol(i)].lstrip().startswith(";"):
             j = eol(i)
-            if text[i:j].lstrip().startswith(";"):
-                spans.append((i, j))
-            i = j + 1
+            spans.append((i, j))
+            i = j
         elif c == '"' or (c == "'" and kind == "gd"):
+            start = i
             q = text[i:i + 3] if kind == "gd" and text[i:i + 3] in ('"""', "'''") else c
             i += len(q)
             while i < n and not text.startswith(q, i):
-                if len(q) == 1 and text[i] == "\n":       # an unterminated one-line string
+                if len(q) == 1 and text[i] == "\n" and kind != "cfg":   # an unterminated one-line string
                     break
                 i += 2 if text[i] == "\\" else 1
             i += len(q)
+            strings.append((start, min(i, n)))
         elif (kind == "gd" and c == "#") or (kind == "shader" and text.startswith("//", i)):
             j = eol(i)
             spans.append((i, j))
@@ -584,7 +591,7 @@ def _comment_spans(text: str, kind: str) -> list[tuple[int, int]]:
             i = j
         else:
             i += 1
-    return spans
+    return spans, strings
 
 
 def _line(text: str, pos: int) -> int:
@@ -595,18 +602,52 @@ def _looks_dynamic(p: str) -> bool:
     return any(c in p for c in "%{}") or p.endswith("/")
 
 
-def _rewrite(text: str, new_path) -> tuple[str, int]:
-    n = 0
+def _text_kind(f: Path) -> str | None:
+    """How _comment_spans reads the file: "cfg", "shader", "gd", or None (no comments)."""
+    if f.name == "project.godot":
+        return "cfg"
+    if f.suffix in (".gdshader", ".gdshaderinc"):
+        return "shader"
+    return "gd" if f.suffix == ".gd" else None
 
-    def sub(m: re.Match) -> str:
-        nonlocal n
-        star, p = m.group(1), m.group(2)
+
+_LITERAL_PATH = re.compile(r"(\*?)(res://(?:[^\\]|\\.)*)\Z", re.S)
+
+
+def _string_paths(text: str, kind: str | None,
+                  skip: list[tuple[int, int]]) -> list[tuple[int, int, str, str]]:
+    """(start, end, star, path) for each quoted res:// path outside the skipped spans: a
+    string literal whose whole content is the path. GDScript takes both quote styles
+    (preload('res://a.tscn')); the other formats only double quotes."""
+    if kind is None:                        # .tscn / .tres: one double-quoted string per value
+        found = [(m.start(), m.end(), m.group(1), m.group(2)) for m in _STRING.finditer(text)]
+    else:
+        found = []
+        for a, b in _lex(text, kind)[1]:
+            q = 3 if text[a:a + 3] in ('"""', "'''") else 1
+            if b - a < 2 * q or text[b - q:b] != text[a:a + q]:
+                continue                    # unterminated
+            m = _LITERAL_PATH.match(text, a + q, b - q)
+            if m and "\n" not in m.group(2):
+                found.append((a, b, m.group(1), m.group(2)))
+    return [x for x in found if not any(c <= x[0] < d for c, d in skip)]
+
+
+def _rewrite(text: str, new_path: Any, kind: str | None = None) -> tuple[str, int]:
+    """Replace each quoted res:// path that new_path() maps (the moved file, or one under a
+    moved folder) and keep its quote style. Every other string, and every comment, is kept
+    byte for byte: a path in a comment is not a reference, so it is not rewritten either."""
+    comments = _comment_spans(text, kind) if kind else []
+    out, last, n = [], 0, 0
+    for a, b, star, p in _string_paths(text, kind, comments):
         q = new_path(p)
         if q is None:
-            return m.group(0)
-        n += 1
-        return f'"{star}{q}"'
-    return _STRING.sub(sub, text), n
+            continue
+        quote = text[a:a + 3] if text[a:a + 3] in ('"""', "'''") else text[a]
+        out += [text[last:a], f"{quote}{star}{q}{quote}"]
+        last, n = b, n + 1
+    out.append(text[last:])
+    return "".join(out), n
 
 
 def project_files(path: str | os.PathLike, *, godot: str | None = None) -> ProjectFiles:

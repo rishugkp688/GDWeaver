@@ -1,6 +1,6 @@
 # Getting started
 
-GDWeaver builds Godot 4.6 projects from Python. You write a build script; running it produces
+GDWeaver builds Godot 4 projects (4.5, 4.6, 4.7 or 4.8) from Python. You write a build script; running it produces
 an ordinary Godot project that the stock editor opens and the stock binary runs. This page
 takes you from install to a playable game in about five minutes.
 

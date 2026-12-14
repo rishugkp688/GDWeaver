@@ -3,7 +3,7 @@
 > **Historical (M0).** M0.5 and M1 are complete in 0.2.0.dev0: B-01…B-09 below are fixed,
 > and the bound-vector caution is implemented and covered by VB-01…VB-07. For the current
 > state see README.md, CHANGELOG.md, KNOWN_LIMITATIONS.md and TEST_RESULTS.md. The commands
-> below still work.
+> below still work, but the requirements are current in README.md (Godot 4.5 to 4.8).
 
 **Status:** architecture locked (10 Dec 2026). Design changes paused until M0 results are in.
 Design doc, roadmap, assumptions register and official references:

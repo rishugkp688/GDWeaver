@@ -172,7 +172,7 @@ region.bake_navigation_mesh()          # baked now, saved with the scene
 
 The bake uses a script-free copy of your tree, so no game code runs, and the result matches
 Godot's own bake of the saved scene. In play-tests, call `game.wait_for_navigation()` before
-querying paths, because Godot 4.6 syncs navigation maps asynchronously.
+querying paths, because Godot (4.6 and later) syncs navigation maps asynchronously.
 
 ## Animation
 
@@ -322,6 +322,11 @@ Around it GDWeaver:
 - **exports into a staging folder**, and fails with Godot's own messages (`ExportFailed`, full log
   on `e.log`) when Godot exits with an error, logs an error or skips an expected file. A failed
   export leaves nothing behind, and an old build is replaced only when the new one passed.
+  The replacement is transactional, with recovery on any exception (Ctrl+C included): the old
+  files are moved aside and put back if a file fails to install. It is not crash-atomic. If the
+  process is killed or the machine stops mid-install, the output folder can hold a mix of
+  old and new files. The old ones are then in a `.gdweaver-export-old-*` folder next to it, whose
+  `manifest.json` says where each belongs, and the next export warns about that folder.
 - **checks the build**: nothing from GDWeaver is in the pack, and with `run=True` (the default)
   the Linux build or pack runs headless for `run_frames` frames without an engine error. A
   Windows build runs the same way under Wine when Wine is installed. A Web build is checked for
