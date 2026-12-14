@@ -31,7 +31,7 @@ import time
 from pathlib import Path
 from typing import Any, Iterable, Iterator
 
-from .errors import (FileConflict, GDWeaverError, MoveFailed, NotInEditor,
+from .errors import (ActionFailed, BatchError, FileConflict, GDWeaverError, MoveFailed, NotInEditor,
                      RequiresCapability, SceneError, UnsavedChanges)
 from .files import LoadCheck, MoveReport, ProjectFiles
 from .objects import GodotObject, ProxyBatch, get_class
@@ -43,17 +43,25 @@ GLOBAL_HISTORY = 0          # EditorUndoRedoManager.GLOBAL_HISTORY
 def open_editor(path: str | os.PathLike, *, create: bool = False, name: str | None = None,
                 godot: str | None = None, headless: bool = True,
                 window_size: tuple[int, int] = (1280, 720), import_assets: str = "auto",
-                timeout: float = 60.0, startup_timeout: float = 180.0) -> "Editor":
+                timeout: float = 60.0, startup_timeout: float = 180.0,
+                discard_unsaved: bool = False) -> "Editor":
     """The project in the Godot editor. The editor starts when the `with` block is entered
     and closes when it ends. headless=False opens its window (needs a display and a GPU;
-    editor.capture_viewport() then works). create=True makes a new project first."""
+    editor.capture_viewport() then works). create=True makes a new project first.
+
+    Closing (the end of the `with` block, or editor.close()) is refused with UnsavedChanges
+    while a tab has changes that are not saved, and the editor stays open so they can still be
+    saved, by Python (editor.save_all()) or in the window. discard_unsaved=True closes anyway,
+    as quitting without saving does. When the `with` block ends with an exception, the editor
+    closes without that check, so the exception is what you see."""
     p = Path(path).expanduser().resolve()
     if not (p / "project.godot").exists():
         if not create:
             raise FileNotFoundError(f"no project.godot in {p}; pass create=True to make a new project")
         create_project(p, name, godot=godot)
     return Editor(p, godot=godot, headless=headless, window_size=window_size,
-                  import_assets=import_assets, timeout=timeout, startup_timeout=startup_timeout)
+                  import_assets=import_assets, timeout=timeout, startup_timeout=startup_timeout,
+                  discard_unsaved=discard_unsaved)
 
 
 class Editor(Project):
@@ -63,10 +71,34 @@ class Editor(Project):
 
     def __init__(self, path: Path, *, godot: str | None = None, headless: bool = True,
                  window_size: tuple[int, int] = (1280, 720), import_assets: str = "auto",
-                 timeout: float = 60.0, startup_timeout: float = 180.0):
+                 timeout: float = 60.0, startup_timeout: float = 180.0, discard_unsaved: bool = False):
         super().__init__(path, godot=godot, import_assets=import_assets, timeout=timeout,
                          render=not headless, window_size=window_size)
         self._startup_timeout = startup_timeout
+        self.discard_unsaved = bool(discard_unsaved)
+
+    def __exit__(self, exc_type: Any, *exc: Any) -> None:
+        if exc_type is not None:
+            Project.close(self)       # the block failed: report that, not the unsaved tabs
+        else:
+            self.close()
+
+    def close(self, *, discard_unsaved: bool | None = None) -> int | None:
+        """Close the editor. Refused with UnsavedChanges, leaving the editor open, while a tab
+        has unsaved changes, unless discard_unsaved=True (default: the value given to
+        open_editor)."""
+        s = self._s
+        discard = self.discard_unsaved if discard_unsaved is None else discard_unsaved
+        if s is not None and not s.closed and not s.dead and not discard:
+            tabs = []
+            for root in self._roots():
+                diff = self._scene_changes(root)
+                if diff:
+                    tabs.append(f"{root.scene_file_path or '(new scene)'} (open in the editor): {diff[0]}")
+            if tabs:
+                raise UnsavedChanges("closing the editor (it is still open: save with editor.save_all(), "
+                                     "then close; or editor.close(discard_unsaved=True))", Unsaved(scenes=tabs))
+        return super().close()
 
     def __repr__(self) -> str:
         return f"<Editor {self.path}{'' if self.render else ' headless'}>"
@@ -488,13 +520,67 @@ class Action:
         self._done = True
         if not self._steps:
             return
+        self._validate()
         s = self.e.session
         ur = self.e.undo_redo
-        with ProxyBatch(s):
-            s._op("call", ur, "create_action", self.name, self.merge, None, False, self.mark_unsaved)
-            for method, args in self._steps:
-                s._op("call", ur, method, *args)
-            s._op("call", ur, "commit_action", True)
+        hist = self._history()
+        v_before = int(hist._call("get_version")) if hist is not None else None
+        try:
+            with ProxyBatch(s):
+                s._op("call", ur, "create_action", self.name, self.merge, None, False, self.mark_unsaved)
+                for method, args in self._steps:
+                    s._op("call", ur, method, *args)
+                s._op("call", ur, "commit_action", True)
+        except BatchError as e:
+            self._recover(e, hist, v_before)
+
+    def _history(self) -> "History | None":
+        for method, args in self._steps:
+            if args and isinstance(args[0], GodotObject) and isinstance(args[0], get_class("Node")):
+                return History(self.e, args[0])
+        return None
+
+    def _validate(self) -> None:
+        """Refuse steps Godot would reject while the action is being recorded, before
+        anything is sent: freed objects, methods and properties the object does not have."""
+        s = self.e.session
+        objs = {id(a[0]): a[0] for _, a in self._steps if a and isinstance(a[0], GodotObject)}
+        for o in objs.values():
+            if not o.is_valid():
+                raise ActionFailed(f"action {self.name!r} refers to {o!r}, which was freed; nothing was changed")
+        checks = []
+        try:
+            with ProxyBatch(s) as b:
+                for o in objs.values():          # a StaleObjectError here: freed by game code
+                    b.call(o, "get_instance_id")
+                for method, args in self._steps:
+                    if method in ("add_do_method", "add_undo_method") and len(args) >= 2:
+                        checks.append((method, args[0], args[1], b.call(args[0], "has_method", args[1])))
+        except BatchError as e:
+            raise ActionFailed(f"action {self.name!r} cannot be recorded ({e}); nothing was changed") from e
+        for method, obj, name, ok in checks:
+            if not ok.value:
+                raise ActionFailed(f"action {self.name!r}: {obj!r} has no method {name!r} "
+                                   f"({method}); nothing was changed")
+
+    def _recover(self, err: BatchError, hist: "History | None", v_before: int | None) -> None:
+        """Undo whatever part of a failed action reached Godot, then raise ActionFailed."""
+        s = self.e.session
+        ur = self.e.undo_redo
+        last = len(self._steps) + 1                     # index of commit_action in the batch
+        notes = []
+        try:
+            if err.op_index is not None and err.op_index < last:
+                # stopped while recording: close the open action without running it, then step
+                # back over it so neither undo nor redo applies a half-recorded action
+                s.call(ur, "commit_action", False)
+            # a commit (even a closing one that ran nothing) moves the history's version on
+            if hist is not None and v_before is not None and int(hist._call("get_version")) != v_before:
+                hist.undo()
+        except GDWeaverError as e2:
+            notes.append(f"undoing it also failed: {e2}")
+        raise ActionFailed(f"action {self.name!r} failed and was undone: {err}"
+                           + ("\n" + "\n".join(notes) if notes else "")) from err
 
 
 def _unowned_descendants(s: Any, node: GodotObject) -> list[GodotObject]:

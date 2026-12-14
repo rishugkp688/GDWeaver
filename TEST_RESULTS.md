@@ -15,16 +15,27 @@
 
 `testpaths` now includes `geo/tests`, the GDWeaver Geo prototype.
 
-Results on 2026-12-14:
-- **Godot 4.6-stable, with `GDWEAVER_VISUAL_TESTS=1`: 418 passed, 0 skipped, 0 failed** (541 s),
-  after the edge-case pass (8 new regression tests; see CHANGELOG). 10 warnings, all expected:
-  3 probe warnings in `test_b05` and 7 autoload-restart warnings from the `tests/test_files.py`
-  fixture. The 4.5.1 numbers below are from before that pass (410 tests then).
-- **Godot 4.5.1-stable, without visual tests: 388 passed, 22 skipped, 0 failed** (504 s).
-  - 7 skips are the export tests that need templates; only 4.6's are installed.
-  - 15 skips are the visual tests.
-- **Godot 4.5.1-stable, the files with visual tests, `GDWEAVER_VISUAL_TESTS=1`**
-  (`test_render`, `test_editor`, `test_dx`, `test_examples`): **36 passed, 0 failed**.
+Results on 2026-12-14, after the stabilisation pass (9 new tests; see CHANGELOG):
+- **Godot 4.6-stable, with `GDWEAVER_VISUAL_TESTS=1`: 427 passed, 0 skipped, 0 failed** (582 s).
+  The same command on the tree before the pass gave 418 passed (553 s).
+- **Godot 4.5.1-stable, the full suite with `GDWEAVER_VISUAL_TESTS=1`: 418 passed, 9 skipped,
+  0 failed** (558 s). The 9 skips are export tests that need export templates; only 4.6's are
+  installed. Every visual test ran on 4.5.1 too.
+
+New tests in the stabilisation pass. The two export tests were run against the old
+`export.py` and fail there; the editor-action bug was reproduced by hand on the old code
+(the undo manager stayed inside an open action); the others test new behaviour:
+- `test_export.py`: a refused export leaves no preset behind, and a failed one keeps
+  `export_presets.cfg` byte for byte; an install that fails on its second file (injected
+  `OSError`) leaves the earlier build exactly as it was.
+- `test_editor.py`: a compound action whose second step is invalid, both refused before
+  sending and failing inside Godot (validation switched off), leaves the scene and the history
+  as they were, and later actions, undo and redo still work; a freed node is refused; closing
+  the editor with an unsaved tab raises and keeps the editor open.
+- `test_render.py`: `capture_all()` on a body moving at 30 m/s gives matching colour, depth
+  and id masks when frozen, and mismatched ones with `freeze=False`.
+- `test_files.py`: paths in GDScript, shader and project.godot comments are not references.
+- `geo/tests`: an OSM area across the antimeridian gets a 1 km bounding box, not a global one.
 
 The 10 warnings are expected: 3 probe warnings in test_b05, and autoload-restart notices from
 the test_files game that test_editor reuses.
@@ -76,7 +87,18 @@ Checks of the new code against the real engine, including failures it should cat
 **358 passed, 0 skipped, 0 failed** on Godot 4.6-stable (507 s), and **351 passed, 7 skipped,
 0 failed** on 4.5.1-stable (479 s), on 2026-12-14.
 
-## Installed wheel (0.5.0a1; not rebuilt for 0.7.0a1)
+## Installed wheel (0.7.0a1)
+
+`python -m build` and `twine check` pass for `gdweaver-0.7.0a1` (sdist and wheel, now in
+`dist/`). The wheel contains the render, editor, bench and visual modules, the docs and the
+skill. It was installed with `[dev]` into clean venvs on Python 3.10.22 and 3.14.10, outside the
+source tree, and a copy of `tests/` was run against it with `GDWEAVER_VISUAL_TESTS=1` on Godot
+4.6: **333 passed, 0 failed** on each version. Left out: the game benchmarks and examples, and
+`test_bindings.py` (they need the source tree). `test_acceptance.py` errors on import because it
+loads the `poc` example script from the source tree; it is not a wheel failure.
+`gdweaver doctor` from the wheel reported "all good".
+
+## Installed wheel (0.5.0a1)
 
 `python -m build` and `twine check` pass for `gdweaver-0.5.0a1` (sdist and wheel). The wheel
 was installed with `[dev]` into clean venvs on Python 3.10.22 and 3.14.10, outside the source

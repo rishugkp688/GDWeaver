@@ -204,3 +204,23 @@ def test_terrain_grid_refuses_huge_areas():
         terrain_grid(f, (-1.0, -1.0, 1.0, 1.0), None, 5.0)        # 220 km square
     with pytest.raises(ValueError, match="positive"):
         terrain_grid(f, (-0.001, -0.001, 0.001, 0.001), None, 0.0)
+
+
+def test_bbox_across_the_antimeridian(tmp_path):
+    from gdweaver_geo import bbox_center, lon_span
+    from gdweaver_geo.build import terrain_grid
+    p = tmp_path / "fiji.osm"
+    p.write_text("""<?xml version='1.0'?><osm version="0.6">
+<node id="1" lat="-17.000" lon="179.995"/><node id="2" lat="-17.000" lon="-179.995"/>
+<node id="3" lat="-16.995" lon="-179.995"/><node id="4" lat="-16.995" lon="179.995"/>
+<way id="10"><nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="1"/><tag k="building" v="yes"/></way>
+</osm>""")
+    box = load_osm(p).bbox()
+    assert box == (-17.0, 179.995, -16.995, -179.995)          # west > east: crosses
+    lat, lon = bbox_center(box)
+    assert lat == pytest.approx(-16.9975) and abs(lon) == pytest.approx(180.0)
+    h = terrain_grid(LocalFrame(lat, lon), box, None, 10.0)
+    assert h.shape[1] < 120                                    # about 1.1 km east-west, not the globe
+    assert lon_span([10.0, 12.0, 11.0]) == (10.0, 12.0)
+    assert lon_span([170.0, -170.0, 175.0]) == (170.0, -170.0)
+    assert bbox_center((0.0, 10.0, 1.0, 12.0)) == (0.5, 11.0)

@@ -23,6 +23,7 @@ import sys
 import tempfile
 import time
 import zipfile
+from typing import Any
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -363,8 +364,11 @@ def export_project(project: str | os.PathLike, platform: str = "linux", output: 
     main scene for a runnable build, an output inside the project, an output that exists
     (overwrite=True replaces the build files). After Godot runs, ExportFailed if it exited with
     an error, logged an error, did not write every expected file, or (run=True, Linux build on a
-    Linux host, or any pack) the build did not run cleanly headless for `run_frames` frames."""
-    from .files import ProjectFiles
+    Linux host, or any pack) the build did not run cleanly headless for `run_frames` frames.
+
+    All or nothing: a refused or failed export leaves export_presets.cfg and any earlier build
+    at `output` exactly as they were (the new files are installed only after every check, and
+    an install that fails half way puts the old files back)."""
     root = Path(project).expanduser().resolve()
     if not (root / "project.godot").exists():
         raise FileNotFoundError(f"no project.godot in {root}")
@@ -374,8 +378,28 @@ def export_project(project: str | os.PathLike, platform: str = "linux", output: 
     binary = engine.find_godot(godot)
     engine.check_engine(binary)
 
-    # preset
+    # A refused or failed export leaves export_presets.cfg as it was: a preset added for this
+    # export stays only if the export succeeds.
     presets = ExportPresets(root)
+    presets_before = presets.path.read_bytes() if presets.path.exists() else None
+    try:
+        return _export(root, key, binary, presets, output, mode, preset, options, overwrite, run,
+                       run_frames, allow_missing, timeout)
+    except BaseException:
+        now = presets.path.read_bytes() if presets.path.exists() else None
+        if now != presets_before:
+            if presets_before is None:
+                presets.path.unlink(missing_ok=True)
+            else:
+                presets.path.write_bytes(presets_before)
+        raise
+
+
+def _export(root: Path, key: str, binary: str, presets: "ExportPresets", output: Any, mode: str,
+            preset: str | None, options: dict[str, object] | None, overwrite: bool, run: bool,
+            run_frames: int, allow_missing: bool, timeout: float) -> ExportResult:
+    from .files import ProjectFiles
+    # preset
     created = False
     if preset is not None:
         p = presets.get(preset)
@@ -463,14 +487,56 @@ def export_project(project: str | os.PathLike, platform: str = "linux", output: 
         if clash and not overwrite:
             raise FileConflict(f"{', '.join(map(str, clash))} already exist(s); pass overwrite=True "
                                "to replace the build")
-        for src, dst in zip(produced, final):
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            os.replace(src, dst)
+        _install(produced, final)
         res.output, res.files = out, final
         res.seconds = time.monotonic() - t0
         return res
     finally:
         shutil.rmtree(stage, ignore_errors=True)
+
+
+def _install(produced: list[Path], final: list[Path]) -> None:
+    """Move the staged build files to their final paths, all or nothing: files they replace
+    are kept aside until every move succeeded, and put back if one fails."""
+    aside = Path(tempfile.mkdtemp(prefix=".gdweaver-export-old-", dir=final[0].parent)) if final else None
+    kept: list[tuple[Path, Path]] = []        # (old file aside, its path)
+    placed: list[Path] = []
+    made: list[Path] = []
+    try:
+        for i, (src, dst) in enumerate(zip(produced, final)):
+            for d in reversed([dst.parent, *dst.parent.parents]):
+                if not d.exists():
+                    d.mkdir()
+                    made.append(d)
+            if dst.exists():
+                assert aside is not None
+                old = aside / f"{i}_{dst.name}"
+                os.replace(dst, old)
+                kept.append((old, dst))
+            os.replace(src, dst)
+            placed.append(dst)
+    except BaseException as e:
+        lost = []
+        for f in placed:
+            f.unlink(missing_ok=True)
+        for old, dst in kept:
+            try:
+                os.replace(old, dst)
+            except OSError:
+                lost.append(f"{dst} (kept as {old})")
+        for d in reversed(made):
+            try:
+                d.rmdir()
+            except OSError:
+                pass
+        if lost:
+            raise ExportFailed(f"installing the build failed ({e}), and these old files could not be put "
+                               "back: " + ", ".join(lost)) from e
+        if aside is not None:
+            shutil.rmtree(aside, ignore_errors=True)
+        raise
+    if aside is not None:
+        shutil.rmtree(aside, ignore_errors=True)
 
 
 def _safe_name(root: Path) -> str:

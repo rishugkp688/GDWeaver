@@ -10,6 +10,7 @@ import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Iterable
 
 LEVEL_HEIGHT = 3.0       # metres per building:levels when no height tag is given
 
@@ -46,14 +47,38 @@ class OsmData:
     skipped: dict[str, int]                              # reason -> count
 
     def bbox(self) -> tuple[float, float, float, float]:
-        """The file's <bounds>, or the extent of everything read."""
+        """The file's <bounds>, or the extent of everything read: (min_lat, west, max_lat,
+        east). Longitudes take the shortest span, so an area across the antimeridian has
+        west > east (as in GeoJSON), not a span of nearly 360 degrees."""
         if self.bounds:
             return self.bounds
         pts = [p for b in self.buildings for p in b.ring] + [p for r in self.roads for p in r.points]
         if not pts:
             raise ValueError("no buildings or roads, and the file has no <bounds>")
         lats, lons = zip(*pts)
-        return min(lats), min(lons), max(lats), max(lons)
+        west, east = lon_span(lons)
+        return min(lats), west, max(lats), east
+
+
+def lon_span(lons: "Iterable[float]") -> tuple[float, float]:
+    """(west, east) of the shortest longitude interval holding every value, in -180..180.
+    west > east when the interval crosses the antimeridian."""
+    s = sorted({(float(x) + 180.0) % 360.0 - 180.0 for x in lons})
+    if not s:
+        raise ValueError("no longitudes")
+    # the widest gap between neighbours (the wrap-around gap included) is outside the area
+    gap, i = max([(s[k + 1] - s[k], k) for k in range(len(s) - 1)] + [(s[0] + 360.0 - s[-1], len(s) - 1)])
+    if i == len(s) - 1:
+        return s[0], s[-1]
+    return s[i + 1], s[i]
+
+
+def bbox_center(bbox: tuple[float, float, float, float]) -> tuple[float, float]:
+    """(lat, lon) centre of a bbox from OsmData.bbox(), across the antimeridian too."""
+    min_lat, west, max_lat, east = bbox
+    width = (east - west) % 360.0
+    lon = (west + width / 2 + 180.0) % 360.0 - 180.0
+    return (min_lat + max_lat) / 2, lon
 
 
 _NUM = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*(m|ft|')?\s*$")

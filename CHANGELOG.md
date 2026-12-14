@@ -2,6 +2,32 @@
 
 ## 0.7.0a1: rendering, scale, the editor (0.6 and 0.7)
 
+### Fixed: stabilisation after an external review (2026-12-14)
+- **Editor actions are all or nothing.** A step that failed left the editor's
+  `EditorUndoRedoManager` inside an open action (`action_level > 0`), after which every history
+  call failed. A step that failed while Godot ran it left the earlier steps applied in a
+  half-done action. Steps are now checked before anything is sent (freed objects, missing
+  methods), and an action that still fails in Godot is closed and undone. Both raise the new
+  `ActionFailed`. Failure-injection tests cover both paths.
+- **Closing the editor refuses unsaved tabs.** Leaving `gd.open_editor()`'s `with` block (or
+  `editor.close()`) with unsaved tabs raises `UnsavedChanges` and leaves the editor open, so
+  the work can still be saved. `discard_unsaved=True` (on `open_editor` or `close`) drops it.
+  Before, the tabs were dropped silently.
+- **Exports are all or nothing.** A refused or failed export no longer leaves behind the
+  preset it added to `export_presets.cfg` (the file is restored byte for byte). Installing the
+  build files no longer replaces them one by one: the old files are kept aside and put back if
+  any install fails.
+- **`renderer.capture_all()` freezes the content** while its three passes draw (new
+  `renderer.frozen()`; `freeze=False` for the old behaviour). Before, a moving body could be in
+  different places in the colour, depth and id images.
+- **Paths in comments are not references.** A commented-out `preload("res://gone.tscn")` was
+  reported by `missing()`, which made `export_project` refuse the project.
+- **Geo: areas across the antimeridian.** `OsmData.bbox()` takes the shortest longitude span
+  (west > east when crossing; new `lon_span` and `bbox_center`), so such an area is no longer
+  refused as globe-wide.
+- BINDING_COVERAGE.md lists the 17 bound editor classes (it said editor classes were not
+  generated).
+
 ### Fixed: edge cases from a bug-testing pass (2026-12-14)
 - `Basis.looking_at` / `Transform3D.looking_at` raise `ValueError` for a zero target, a zero up
   vector, or an up vector parallel to the view. Before, they silently returned a zero basis,

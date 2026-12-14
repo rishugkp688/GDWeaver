@@ -7,13 +7,13 @@ from __future__ import annotations
 
 from .build import GeoReport, GeoScene, build_scene, building_mesh_data, ground_height, road_mesh_data, triangulate
 from .dem import Elevation, from_array, read_hgt, write_hgt
-from .osm import Building, OsmData, Road, load_osm
+from .osm import Building, OsmData, Road, bbox_center, load_osm, lon_span
 from .project import LocalFrame, haversine
 
 __version__ = "0.1.0a1"
 
 __all__ = [
-    "build_scene", "GeoScene", "GeoReport", "load_osm", "OsmData", "Building", "Road",
+    "build_scene", "GeoScene", "GeoReport", "load_osm", "OsmData", "lon_span", "bbox_center", "Building", "Road",
     "read_hgt", "write_hgt", "from_array", "Elevation", "LocalFrame", "haversine",
     "ground_height", "building_mesh_data", "road_mesh_data", "triangulate",
 ]

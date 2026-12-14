@@ -79,8 +79,9 @@ for placing things.
 - The terrain is a single mesh, without level of detail. Thousands of cells are fine, but a
   city-sized area at fine resolution is not: grids over 4097 x 4097 samples are refused
   (raise `cell_size` or crop the area).
-- Data that spans the antimeridian is refused by that size check, because the bounding box
-  uses plain min/max longitudes. Origins within 1 degree of a pole are refused.
+- Data that spans the antimeridian works: the bounding box takes the shortest longitude span
+  (`west > east` when it crosses), and the local frame wraps longitudes. One `.hgt` tile still
+  covers one side only. Origins within 1 degree of a pole are refused.
 - `building=no` ways are not buildings. A `building:levels` of 0 or less counts as unknown
   (`default_height`). Nodes without coordinates (deleted nodes in history files) are skipped
   and counted.

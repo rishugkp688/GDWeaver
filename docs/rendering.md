@@ -41,7 +41,8 @@ block; the session's end frees it too.
 | `r.capture()` | Colour: `(h, w, 3)` uint8 sRGB, `(h, w, 4)` with `transparent=True` |
 | `r.capture_depth()` | Linear depth in metres, `inf` where nothing was drawn |
 | `r.capture_instances()` | Per-pixel object ids, 0 for nothing, with `legend[id]` = node path |
-| `r.capture_all()` | `rgb`, `depth`, `ids` and `legend` from one camera position |
+| `r.capture_all()` | `rgb`, `depth`, `ids` and `legend` of the same moment, from one camera (content frozen while the passes draw) |
+| `with r.frozen():` | Holds the content still (process mode Disabled) between captures of your own |
 | `r.intrinsics()` | Pinhole `fx, fy, cx, cy` in pixels, matching Godot's `keep_aspect` |
 
 The depth and id passes use the camera's own transform and projection. They replace the
@@ -99,7 +100,11 @@ identical bytes, and store goldens per platform when you test on more than one.
 ## Datasets
 
 `capture_all()` gives aligned colour, depth and instance ids, with `intrinsics()` for the
-camera. Together they make labelled images for computer-vision work:
+camera. The three passes are drawn one after the other, so the content is frozen while they
+draw (`freeze=True`, the default): scripts, physics bodies, AnimationPlayers, Tweens and
+particles stand still, and a moving object is in the same place in all three. Nodes set to
+process Always, and shaders animated with `TIME`, still move: Godot has no clock per
+viewport. Together they make labelled images for computer-vision work:
 
 ```python
 for i, yaw in enumerate(range(0, 360, 30)):

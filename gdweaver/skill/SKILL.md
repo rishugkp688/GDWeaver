@@ -142,8 +142,11 @@ with gd.open_editor("game") as editor:               # headless; headless=False 
 ```
 
 `editor` is a `Project` (scripts, settings, `files.move`, export work). `play()` raises
-`NotInEditor`: run the game with `editor.run()`. `close_scene()` and `editor.files.move()` refuse
-tabs with unsaved changes (`UnsavedChanges`). Plain `node.prop = v` is not undoable; use
+`NotInEditor`: run the game with `editor.run()`. `close_scene()`, `editor.files.move()` and the
+end of the `with` block refuse tabs with unsaved changes (`UnsavedChanges`; the editor stays
+open: `editor.save_all()` then `editor.close()`, or `gd.open_editor(..., discard_unsaved=True)`).
+An action with a step that fails raises `ActionFailed` and leaves the scene as it was.
+Plain `node.prop = v` is not undoable; use
 `editor.set(node, "prop", v)` or an action. `editor.capture_viewport("3d")` needs
 `headless=False`. Editor singletons in a normal session raise `EditorOnly`.
 
@@ -155,7 +158,8 @@ print(result)          # files, size, and whether the build ran headless without
 ```
 
 `mode="debug"` or `mode="pack"` (a .pck, no templates needed). An existing build is never
-replaced unless `overwrite=True`. A failed export leaves nothing behind. Without a preset, one
+replaced unless `overwrite=True`. A failed export leaves nothing behind: the old build and
+`export_presets.cfg` stay as they were. Without a preset, one
 with Godot's defaults is added to the project's `export_presets.cfg`. A build script that
 regenerates the project folder recreates it on the next export. To keep custom options, create
 the preset in the build: `gd.export_presets(GAME).add("Linux", "linux", options={...})`.
@@ -182,6 +186,7 @@ files checked.
 | `SceneNotSafeToEdit` | Godot would not re-save this scene exactly; `open_scene(..., read_only=True)` to inspect |
 | `SharedResourceEdit` | `mesh_instance.make_material_unique()` before editing an imported material |
 | `UnsavedChanges` | Save scenes/resources first (`e.report` lists them), or `discard_unsaved=True` |
+| `ActionFailed` | An editor action step was invalid; nothing of the action stayed. Fix the step and run the action again |
 | `EngineError` | Godot's own error (game script errors include file and line) |
 | `MoveFailed` | The message names what broke; the project is as before |
 | `ExportTemplatesMissing` | `gdweaver templates --download` |

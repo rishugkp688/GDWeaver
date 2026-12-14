@@ -47,8 +47,12 @@ session.
 
 "Unsaved" means that saving now would change the file. gdweaver packs the open scene and
 compares it with the file, so a change that was undone no longer counts. `editor.restart()`
-with unsaved tabs is refused, as in a session. Leaving the `with` block closes the editor and
-drops unsaved tabs, as quitting without saving does.
+with unsaved tabs is refused, as in a session. So is closing the editor: leaving the `with`
+block (or `editor.close()`) with unsaved tabs raises `UnsavedChanges` and leaves the editor
+open, so the work can still be saved, from Python (`editor.save_all()`, then `editor.close()`)
+or in the window. `editor.close(discard_unsaved=True)`, or `gd.open_editor(...,
+discard_unsaved=True)`, closes anyway, as quitting without saving does. When the block ends
+with an exception, the editor closes without the check, so that exception is the one you see.
 
 ## Selection
 
@@ -77,7 +81,14 @@ editor.undo(); editor.redo()
 ```
 
 An action is applied when its `with` block ends, all at once. If the block raises, nothing is
-applied. Plain assignments (`node.position = ...`) change the node at once, as a script would,
+applied. If a step cannot be applied, the whole action fails with `ActionFailed` and none of
+it stays:
+
+- steps Godot would reject while recording (a freed node, a method the object does not have)
+  are refused before anything is sent, so the scene and the history are untouched;
+- a step that fails when Godot runs it (wrong argument types, say) has the action undone at
+  once. The scene is as it was, the failed action sits on the redo side of the history, and
+  the next action drops it. Plain assignments (`node.position = ...`) change the node at once, as a script would,
 and are not undoable. Use them for building, and `action()` when the change should be a step
 the developer can undo.
 

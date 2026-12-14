@@ -21,7 +21,7 @@ from typing import Any
 import numpy as np
 
 from .dem import Elevation
-from .osm import OsmData
+from .osm import OsmData, bbox_center
 from .project import LocalFrame
 
 
@@ -338,7 +338,7 @@ def build_scene(osm: OsmData, dem: Elevation | None = None, *, cell_size: float 
     from gdweaver import geometry as geo
 
     bbox = osm.bbox()
-    frame = LocalFrame((bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2)
+    frame = LocalFrame(*bbox_center(bbox))
     h = terrain_grid(frame, bbox, dem, cell_size)
     report = GeoReport(terrain=(h.shape[0], h.shape[1]),
                        extent_m=((h.shape[1] - 1) * cell_size, (h.shape[0] - 1) * cell_size),

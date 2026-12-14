@@ -256,3 +256,36 @@ def test_render_session_still_authors_and_the_game_runs_stock(rproject):
         rr = project.renderer((32, 32))
         rr.close()
         rr.capture()
+
+
+@visual_only
+def test_capture_all_freezes_moving_content(rproject):
+    """A body moving at 30 m/s: with freeze (the default) the colour, depth and id passes show
+    it in the same place; without, the passes disagree (which shows the test can tell)."""
+    import numpy as np
+    with rproject.renderer((128, 128)) as r:
+        r.clear()
+        body = gd.RigidBody3D(name="Faller", gravity_scale=0.0)
+        mesh = body.add(gd.MeshInstance3D(name="Mesh", mesh=gd.BoxMesh(size=(2, 2, 2))))
+        mesh.material_override = gd.StandardMaterial3D(shading_mode=0, albedo_color=(1, 1, 1, 1))
+        body.add(gd.CollisionShape3D(name="Shape", shape=gd.BoxShape3D(size=(2, 2, 2))))
+        body = r.show(body)                              # the copy that is rendered
+        r.look_at(eye=(0, 0, 12), target=(0, 0, 0), fov=60)
+
+        def masks(freeze):
+            body.position = gd.Vector3(0, 4, 0)
+            body.linear_velocity = gd.Vector3(0, -30, 0)
+            out = r.capture_all(freeze=freeze)
+            rgb = out["rgb"].astype(int)
+            lit = np.abs(rgb - rgb[0, 0]).sum(axis=2) > 60           # differs from the background
+            return lit, np.isfinite(out["depth"]), out["ids"] > 0
+
+        lit, deep, ids = masks(True)
+        area = int(ids.sum())
+        assert area > 100, area
+        assert int((lit ^ ids).sum()) <= area * 0.05 and int((deep ^ ids).sum()) <= area * 0.05
+        y = body.position.y
+        rproject.session._one("wait_frames", 3, True)
+        assert body.position.y < y                       # it moves again after the capture
+        lit, deep, ids = masks(False)
+        assert int((deep ^ ids).sum()) + int((lit ^ deep).sum()) > area * 0.2

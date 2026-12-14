@@ -2,6 +2,7 @@
 presets, the checks before Godot runs, the builds and running them."""
 from __future__ import annotations
 
+import os
 import shutil
 
 import pytest
@@ -177,3 +178,46 @@ def test_cli_export_and_files(fresh, tmp_path, capsys, monkeypatch):
     assert "updated res://main.tscn" in capsys.readouterr().out
     assert tree_snapshot(fresh) != before
     assert gd.run_project(fresh, frames=5, godot=GODOT).ok
+
+
+@needs_templates
+def test_refused_or_failed_exports_leave_presets_alone(fresh, tmp_path, monkeypatch):
+    # no preset yet: a refused export must not leave the one it would have created
+    assert not (fresh / "export_presets.cfg").exists()
+    (fresh / "loader.gd").write_text('extends Node\nfunc f():\n\treturn load("res://gone.tscn")\n')
+    with pytest.raises(ExportFailed, match="gone.tscn"):
+        gd.export_project(fresh, "linux", tmp_path / "a" / "game.x86_64", godot=GODOT)
+    assert not (fresh / "export_presets.cfg").exists()
+    (fresh / "loader.gd").unlink()
+    # an existing file is kept byte for byte when Godot's export fails
+    gd.export_presets(fresh).add("Mine", "linux")
+    before = (fresh / "export_presets.cfg").read_bytes()
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "no_templates"))
+    with pytest.raises(ExportTemplatesMissing):
+        gd.export_project(fresh, "windows", tmp_path / "w" / "game.exe", godot=GODOT)
+    assert (fresh / "export_presets.cfg").read_bytes() == before
+
+
+@needs_templates
+def test_a_failed_install_puts_the_old_build_back(fresh, tmp_path, monkeypatch):
+    out = tmp_path / "dist" / "game.x86_64"
+    gd.export_project(fresh, "linux", out, godot=GODOT)
+    old = {f.name: f.read_bytes() for f in out.parent.iterdir()}
+    assert sorted(old) == ["game.pck", "game.x86_64"]
+    main = fresh / "main.tscn"                 # a different game, so every new file differs
+    main.write_text(main.read_text().replace('text = "hello"', 'text = "changed"'))
+    real = os.replace
+    calls = []
+
+    def flaky(src, dst):               # the second build file cannot be installed
+        if "gdweaver-export-" in str(src) and ".gdweaver-export-old-" not in str(src) \
+                and ".gdweaver-export-old-" not in str(dst):
+            calls.append(dst)
+            if len(calls) == 2:
+                raise OSError("disk full (injected)")
+        return real(src, dst)
+    monkeypatch.setattr(ex.os, "replace", flaky)
+    with pytest.raises(OSError, match="injected"):
+        gd.export_project(fresh, "linux", out, mode="debug", overwrite=True, godot=GODOT)
+    assert len(calls) == 2
+    assert {f.name: f.read_bytes() for f in out.parent.iterdir()} == old   # old build, no leftovers

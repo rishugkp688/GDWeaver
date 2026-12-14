@@ -174,7 +174,7 @@ class Project:
                 raise UnsavedChanges("project.restart()", report)
         if user_args is not None:
             self.user_args = _user_args(user_args)
-        self.close()
+        Project.close(self)       # checked above (Editor.close would check again)
         self._s = None
         self._singletons.clear()
         return self.start()

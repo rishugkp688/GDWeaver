@@ -265,3 +265,82 @@ def test_editor_viewport_capture(tmp_path):
         assert same_area(a, c).changed < 0.001                # and goes again
         editor.show_screen("2D")
         assert editor.capture_viewport("2d").shape[2] == 3
+
+
+def _state(root):
+    return [(str(c.name), tuple(c.position), c.visible) for c in root.get_children()]
+
+
+@pytest.mark.parametrize("validate", [True, False], ids=["refused-before-sending", "failed-inside-godot"])
+def test_a_failing_action_changes_nothing(tmp_path, monkeypatch, validate):
+    """Failure injection: the first step of a compound action is valid, the second is not.
+    The scene and the history must be as before, and later actions must still work."""
+    from gdweaver.editor import Action
+    from gdweaver.errors import ActionFailed
+    if not validate:                       # skip the Python-side checks: Godot itself fails
+        monkeypatch.setattr(Action, "_validate", lambda self: None)
+    path = level(tmp_path / "game")
+    with gd.open_editor(path, godot=GODOT, discard_unsaved=True) as editor:
+        root = editor.edit_scene("res://level.tscn")
+        player, exit_ = root.find("Player"), root.find("Exit")
+        with editor.action("Good first") as act:
+            act.set(exit_, "visible", False)
+        before, hist0 = _state(root), editor.history().actions
+        bad_steps = [
+            lambda act: act.call(exit_, "no_such_method", 1),             # fails while recording
+            lambda act: act.call(exit_, "set_position", "x", "y"),        # fails when executed
+        ]
+        for bad in bad_steps:
+            with pytest.raises(ActionFailed):
+                with editor.action("Broken") as act:
+                    act.set(player, "position", gd.Vector3(5, 0, 0))
+                    bad(act)
+            assert _state(root) == before
+            h = editor.history()
+            assert h.actions[:len(hist0)] == hist0 and h.current == "Good first"
+        # the history still works: a valid action, its undo and redo, and the earlier one
+        with editor.action("Raise") as act:
+            act.set(player, "position", gd.Vector3(1, 2, 0))
+        assert editor.history().actions == hist0 + ["Raise"]       # the failed one is gone
+        assert editor.undo() and player.position == gd.Vector3(1, 0, 0)
+        assert editor.redo() and player.position == gd.Vector3(1, 2, 0)
+        assert editor.undo() and editor.undo() and exit_.visible is True
+
+
+def test_a_freed_node_in_an_action_is_refused(tmp_path):
+    from gdweaver.errors import ActionFailed
+    path = level(tmp_path / "game")
+    with gd.open_editor(path, godot=GODOT, discard_unsaved=True) as editor:
+        root = editor.edit_scene("res://level.tscn")
+        gone = gd.Node3D()
+        with pytest.raises(ActionFailed, match="freed"):
+            with editor.action("Uses freed") as act:
+                act.set(root.find("Player"), "visible", False)
+                gone.free()
+                act.call(gone, "set_name", "X")
+        assert root.find("Player").visible is True and editor.history().current == ""
+
+
+def test_closing_the_editor_protects_unsaved_tabs(tmp_path):
+    path = level(tmp_path / "game")
+    editor = gd.open_editor(path, godot=GODOT)
+    with pytest.raises(UnsavedChanges, match="still open"):
+        with editor:
+            root = editor.edit_scene("res://level.tscn")
+            editor.set(root.find("Player"), "position", gd.Vector3(0, 7, 0))
+    s = editor.session
+    assert not s.closed                               # refused: the work can still be saved
+    assert editor.save_all() == ["res://level.tscn"]
+    editor.close()
+    assert s.closed and "0, 7, 0" in (path / "level.tscn").read_text()
+    # discard_unsaved=True closes anyway; an exception in the block is not hidden by the check
+    with gd.open_editor(path, godot=GODOT, discard_unsaved=True) as editor:
+        editor.set(editor.edit_scene("res://level.tscn").find("Player"), "visible", False)
+        s = editor.session
+    assert s.closed
+    with pytest.raises(RuntimeError, match="mine"):
+        with gd.open_editor(path, godot=GODOT) as editor:
+            editor.set(editor.edit_scene("res://level.tscn").find("Player"), "visible", False)
+            s = editor.session
+            raise RuntimeError("mine")
+    assert s.closed and "visible = false" not in (path / "level.tscn").read_text()

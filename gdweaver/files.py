@@ -172,8 +172,12 @@ class ProjectFiles:
                     target = uids[uid]
                 out.append(Reference(src, target, "ext_resource", _line(text, m.start()), uid, written))
                 ext_spans.append((m.start(), m.end()))
+        kind_of = "cfg" if f.name == "project.godot" else "shader" if f.suffix in (".gdshader", ".gdshaderinc") \
+            else "gd" if f.suffix == ".gd" else None
+        comments = _comment_spans(text, kind_of) if kind_of else []
+        skip = ext_spans + comments
         for m in _STRING.finditer(text):
-            if any(a <= m.start() < b for a, b in ext_spans):
+            if any(a <= m.start() < b for a, b in skip):
                 continue
             star, p = m.group(1), m.group(2)
             if f.name == "project.godot":
@@ -183,6 +187,8 @@ class ProjectFiles:
             out.append(Reference(src, p, kind, _line(text, m.start())))
         if f.name == "project.godot" or f.suffix in TEXT_CODE:
             for m in re.finditer(r'"(uid://[a-z0-9]+)"', text):
+                if any(a <= m.start() < b for a, b in comments):
+                    continue
                 target = uids.get(m.group(1), m.group(1))
                 out.append(Reference(src, target, "setting" if f.name == "project.godot" else "string",
                                      _line(text, m.start()), m.group(1)))
@@ -540,6 +546,45 @@ def _read(f: Path) -> str:
 def _write_text(f: Path, text: str) -> None:
     with open(f, "w", encoding="utf-8", newline="") as fh:
         fh.write(text)
+
+
+def _comment_spans(text: str, kind: str) -> list[tuple[int, int]]:
+    """(start, end) of each comment in GDScript ("gd"), shader ("shader") or project.godot
+    ("cfg") text. String literals are skipped, so a '#' inside a string is not a comment.
+    A path in a comment is not a reference: Godot never loads it."""
+    spans: list[tuple[int, int]] = []
+    i, n = 0, len(text)
+
+    def eol(k: int) -> int:
+        j = text.find("\n", k)
+        return n if j < 0 else j
+    while i < n:
+        c = text[i]
+        if kind == "cfg":
+            j = eol(i)
+            if text[i:j].lstrip().startswith(";"):
+                spans.append((i, j))
+            i = j + 1
+        elif c == '"' or (c == "'" and kind == "gd"):
+            q = text[i:i + 3] if kind == "gd" and text[i:i + 3] in ('"""', "'''") else c
+            i += len(q)
+            while i < n and not text.startswith(q, i):
+                if len(q) == 1 and text[i] == "\n":       # an unterminated one-line string
+                    break
+                i += 2 if text[i] == "\\" else 1
+            i += len(q)
+        elif (kind == "gd" and c == "#") or (kind == "shader" and text.startswith("//", i)):
+            j = eol(i)
+            spans.append((i, j))
+            i = j
+        elif kind == "shader" and text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            spans.append((i, j))
+            i = j
+        else:
+            i += 1
+    return spans
 
 
 def _line(text: str, pos: int) -> int:

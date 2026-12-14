@@ -195,3 +195,21 @@ def test_move_in_session(game):
         assert main.find("Player").scene_file_path == "res://characters/player.tscn"
         main.free()
     stock_run(game)
+
+
+def test_paths_in_comments_are_not_references(tmp_path):
+    """A commented-out preload of a deleted file is not a missing reference (it would
+    otherwise block exports), in scripts, shaders and project.godot."""
+    (tmp_path / "project.godot").write_text('config_version=5\n\n[application]\n\n'
+                                           '; run/main_scene="res://old_main.tscn"\nrun/main_scene="res://a.gd"\n')
+    (tmp_path / "a.gd").write_text('extends Node\n# const OLD := preload("res://gone.tscn")\n'
+                                   'const B := preload("res://b.gd")  # was "res://old_b.gd"\n'
+                                   'var s := "# not a comment" + "res://missing_in_string.tscn"\n'
+                                   '## doc: see "res://gone_doc.tscn"\n')
+    (tmp_path / "b.gd").write_text("extends Node\n")
+    (tmp_path / "s.gdshader").write_text('shader_type spatial;\n// #include "res://gone.gdshaderinc"\n'
+                                         '/* "res://gone2.gdshaderinc" */\n')
+    files = gd.project_files(tmp_path)
+    missing = sorted(r.target for r in files.missing())
+    assert missing == ["res://missing_in_string.tscn"]
+    assert files.dependencies("res://a.gd") == ["res://b.gd", "res://missing_in_string.tscn"]

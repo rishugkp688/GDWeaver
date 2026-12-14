@@ -10,7 +10,8 @@ Status words: **generated** = a Python wrapper exists; **verified** = checked ag
 | --- | ---: |
 | Classes in extension_api.json | 1023 |
 | Runtime classes generated | 944 |
-| Editor classes (not generated for the runtime bridge) | 79 |
+| Editor classes (runtime sessions cannot use them) | 79 |
+| Editor classes with Python bindings and stubs, for gd.open_editor() sessions (`EDITOR_BINDINGS`; not checked by this run) | 17 / 79 |
 | Runtime classes whose name, parent, every method name and property name match ClassDB | 944 |
 | Instantiable runtime classes instantiated through the bridge, every generated property read (tree-only ones excepted), then freed | 792 / 807 |
 | Generated property reads verified by that run | 17889 |

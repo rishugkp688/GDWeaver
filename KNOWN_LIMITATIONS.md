@@ -226,7 +226,8 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
   moves: existing destination, changed extension, a binary holder, moving into itself.
 - **What a static scan cannot see:** paths built in code (`"res://levels/%d.tscn" % n`, skipped
   by `missing()` when they contain `%`, `{` or `}`), relative paths (`preload("icon.png")`) and
-  paths in JSON or other data files. A move does not rewrite them. The load check after the move
+  paths in JSON or other data files. Paths inside comments (`#` in GDScript, `//` and `/* */`
+  in shaders, `;` in project.godot) are not references; a move still rewrites them. A move does not rewrite them. The load check after the move
   catches a script that stops compiling, but not a path that only fails when the game runs it.
 - **The load check instantiates every scene** (outside the tree: `_init` runs, `_ready` does not)
   and loads every resource and script, twice per move. This takes a few seconds for the example
@@ -254,7 +255,10 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
   official templates. Linux release and debug builds and packs are run headless after the export.
   Windows builds are run under Wine (11.23 here) when Wine is installed. Web builds
   are checked for their files only; no browser is started. Presets are read and appended
-  without changing the others. A preset gdweaver writes always contains one option: Godot logs
+  without changing the others. Exports are all or nothing: a refused or failed export leaves
+  `export_presets.cfg` byte for byte as it was, including a preset it would have added, and
+  the new build files replace the old ones only when every one can, with the old files put
+  back if an install fails half way (failure injection in `test_export.py`). A preset gdweaver writes always contains one option: Godot logs
   an error for an empty `[preset.N.options]` section and drops it. AT-15 used to write one and
   did not check the export log for errors; it does now.
 - **Not supported: Android, iOS and macOS exports** (they need SDKs, signing or a Mac), and
@@ -279,6 +283,9 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
   object's own shader and alpha cut-outs (leaves, fences) are not reproduced, and their edges
   can differ from the colour capture. All instances of one MultiMesh share an id. Decals and fog
   volumes are hidden in the pass. 2D nodes get no ids.
+- **Frozen captures.** `capture_all()` freezes the content (process mode Disabled) while its
+  three passes draw; a test checks that a body moving at 30 m/s is in the same pixels in all
+  three. Nodes that process Always and shaders animated with `TIME` are not frozen.
 - **The renderer shows a copy.** `r.load()` instantiates the scene without scripts by default,
   so what scripts do in `_ready` is not shown unless `scripts=True`.
 
@@ -295,8 +302,13 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
 - **Saves skip the thumbnail.** gdweaver saves through `save_scene_as(path, with_preview=False)`,
   because the thumbnail logs engine errors when the editor is headless or its window has no
   focus. The file is the same, but the file dialog's preview image is not refreshed.
-- **Leaving the `with` block drops unsaved tabs**, as quitting without saving does.
-  `editor.unsaved()` lists them first, and `restart()` refuses while there are any.
+- **Closing the editor refuses unsaved tabs.** Leaving the `with` block normally raises
+  `UnsavedChanges` and leaves the editor open; `discard_unsaved=True` drops them. A block that
+  ends with an exception closes the editor without the check, which drops unsaved tabs.
+- **Failing actions are undone.** A step refused before sending changes nothing; a step that
+  fails inside Godot has its action undone, which leaves that action on the redo side until
+  the next action (Godot has no call that removes one history entry). Failure injection for
+  both paths is in `tests/test_editor.py`.
 - **Editor bindings cover 17 classes** (`gd.bindings.EDITOR_BINDINGS`). Other editor classes
   (import, export and gizmo plugins, inspector plugins) raise `AttributeError`. They are for
   addons that live in the editor.
@@ -326,7 +338,7 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
   physics. Real OpenStreetMap exports have not been tested here.
 - **Areas are capped.** A terrain grid of more than 4097 x 4097 samples is refused, with the
   area's size and the fix (a larger `cell_size` or a smaller area). This includes data that
-  spans the antimeridian: `OsmData.bbox()` takes plain min and max longitudes, so such data
-  looks as wide as the globe. `LocalFrame` itself wraps longitudes correctly, and refuses
-  origins within 1 degree of a pole.
+  spans the antimeridian is handled: `OsmData.bbox()` takes the shortest longitude span
+  (west > east when it crosses), and `LocalFrame` wraps longitudes. Origins within 1 degree of
+  a pole are refused. An elevation tile still covers one side only.
 

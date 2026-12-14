@@ -18,8 +18,9 @@ a small window: a display and a GPU) and numpy.
 """
 from __future__ import annotations
 
+import contextlib
 import math
-from typing import TYPE_CHECKING, Any, Iterable
+from typing import TYPE_CHECKING, Any, Iterable, Iterator
 
 from .errors import GDWeaverError, RequiresCapability
 from .objects import GodotObject, ProxyBatch, get_class
@@ -462,12 +463,35 @@ class Renderer:
         legend = {i: str(p.value) for i, p in enumerate(paths, 1)}
         return ids, legend
 
-    def capture_all(self, camera: "str | GodotObject | None" = None) -> dict[str, Any]:
-        """rgb, depth, ids and legend from one camera position (for dataset generation)."""
+    def capture_all(self, camera: "str | GodotObject | None" = None, *, freeze: bool = True) -> dict[str, Any]:
+        """rgb, depth, ids and legend of the same moment, from one camera (for datasets).
+
+        The three passes are drawn one after the other. With freeze=True (the default) the
+        content is held still while they are drawn (see frozen()), so moving bodies, scripts,
+        animations and particles cannot put the annotations out of step with the picture."""
+        if freeze:
+            with self.frozen():
+                return self.capture_all(camera, freeze=False)
         rgb = self.capture(camera)
         depth = self.capture_depth()
         ids, legend = self.capture_instances()
         return {"rgb": rgb, "depth": depth, "ids": ids, "legend": legend}
+
+    @contextlib.contextmanager
+    def frozen(self) -> Iterator[None]:
+        """`with r.frozen():` the content stops: its process mode is set to Disabled, so
+        scripts, physics bodies, AnimationPlayers, Tweens bound to its nodes and particles
+        stand still, and its old process mode comes back afterwards. Not frozen: nodes set to
+        process Always, and shaders animated with TIME (Godot has no per-viewport clock)."""
+        self._check()
+        content = self.content
+        old = int(self.s.get(content, "process_mode"))
+        self.s.set(content, "process_mode", 4)          # PROCESS_MODE_DISABLED
+        try:
+            yield
+        finally:
+            if not (self.s.closed or self.s.dead):
+                self.s.set(content, "process_mode", old)
 
     def intrinsics(self, camera: "str | GodotObject | None" = None) -> dict[str, float]:
         """Pinhole intrinsics of the capture camera in pixels (fx, fy, cx, cy) for this

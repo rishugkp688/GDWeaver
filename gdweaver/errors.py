@@ -243,6 +243,13 @@ class ScriptInUse(GDWeaverError):
     can no longer take it. Nothing was written."""
 
 
+class ActionFailed(GDWeaverError):
+    """An editor action could not be applied. Nothing of it stays: a step refused before
+    anything was sent left the scene and the undo history untouched; a step that failed
+    inside Godot was undone, so the scene is as it was (the failed action is then on the
+    redo side of the history, and the next action drops it)."""
+
+
 class MoveFailed(GDWeaverError):
     """A file move could not be completed or verified. Every change it made was undone:
     the files, the references and the moved assets are back where they were."""
