@@ -6,18 +6,30 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
 
 ## Engine and platform
 
-- **Godot 4.6 and 4.5 (verified on 4.6-stable and 4.5.1-stable).** The shipped bindings are
-  `v4_6` and `v4_5`; a session uses the ones that match its engine. Engine classes are built
+- **Godot 4.5 to 4.8 (verified on 4.5.1-stable, 4.6-stable, 4.7.2-stable and 4.8-stable).**
+  The shipped bindings are `v4_5`, `v4_6`, `v4_7` and `v4_8`; a session uses the ones that
+  match its engine. Engine classes are built
   from the bindings once per Python process, so one process works with one minor version
   (`$GODOT_BIN` picks it before the first session; a session on another version raises
   `UnsupportedEngine`). Other versions are refused; they need
   `python -m gdweaver.generate --godot <binary>` and a test run. The local math parity tests
-  and the labs ran on both versions; the binding verifier, ledger and coverage report are
-  for 4.6 only. On 2026-12-14 the current releases were 4.6.3 (last 4.6 patch), 4.7.2 and
-  4.8 (stable since 2026-12-10). The 4.6 patch releases state no incompatibilities, but
-  4.6.1 to 4.6.3 have not been run here. 4.7 and 4.8 are refused until they have bindings and
-  a test run. 4.8 is known to turn the editor's main screens into docks (GH-113051), which
-  `editor.show_screen()` depends on.
+  and the labs ran on all four versions. The binding verifier also ran on 4.7.2 (800/816
+  instantiable classes) and 4.8 (828/844); the only class that fails on those versions and not
+  on 4.6 is the new `AwaitTweener`, which, like the other tweeners, only `Tween` can create.
+  The usage ledger and BINDING_COVERAGE.md are for 4.6. The 4.6 and 4.7 patch releases before
+  the ones above (4.6.1 to 4.6.3, 4.7.0 and 4.7.1) have not been run here.
+- **Differences between versions that gdweaver hides:**
+  - Godot 4.8's extension_api.json lists every concrete subclass a resource property takes
+    (`MeshInstance3D.mesh` is `QuadMesh,BoxMesh,...,Mesh`). The generator keeps the base class
+    when it is in the list and the others inherit from it, so the bindings and stubs read as on 4.6.
+  - On 4.8, `EditorInterface.get_open_scenes()` lists the empty startup tab as `""` and keeps a
+    tab's old path after `save_scene_as`; `editor.open_scenes` reads the tab roots instead.
+  - 4.8 turned the editor's main screens into docks (`ScriptEditor` now extends `EditorDock`).
+    `editor.show_screen()` still works there (windowed editor test).
+  - Removed between 4.6 and 4.8: `ImageTexture.get_format`,
+    `PortableCompressedTexture2D.get_format`, `AudioEffectSpectrumAnalyzer.tap_back_pos` and
+    `AnimationNodeBlendSpace2D.triangles` (the property; its methods remain). Code that uses
+    them works only on the versions that have them.
 - **Linux only (verified).** Windows and macOS have not been run. The launcher and paths are
   written portably, but that is untested. The wheel was installed and tested on Python 3.10.22
   and 3.14.10. Exporting *for* Windows and the Web from Linux is verified (below).
@@ -264,13 +276,14 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
 - **Not supported: Android, iOS and macOS exports** (they need SDKs, signing or a Mac), and
   dedicated-server or encryption presets made by gdweaver (edit those in the editor;
   `preset="Name"` uses them). Exports for Godot 4.5 need its own templates: the 4.5.1 suite run
-  skipped the template-based export tests, because only 4.6's templates are installed here.
+  skipped the template-based export tests, because only the 4.6, 4.7.2 and 4.8 templates are
+  installed here (the export tests passed on those three).
 
 ## Rendering (0.6)
 
 - **Verified on one machine.** Render sessions, the renderer's colour, depth and id captures,
   `game.capture()` and editor viewport captures were tested on Linux with an NVIDIA GTX 1650
-  (Vulkan, Forward+) under Wayland, with Godot 4.6 and 4.5.1. Other GPUs, drivers, the Compatibility renderer and
+  (Vulkan, Forward+) under Wayland, with Godot 4.5.1, 4.6, 4.7.2 and 4.8. Other GPUs, drivers, the Compatibility renderer and
   machines without a display are untested. The render tests are skipped unless
   `GDWEAVER_VISUAL_TESTS=1` is set.
 - **Goldens are per machine.** Different GPUs and drivers filter and anti-alias slightly
@@ -291,7 +304,7 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
 
 ## Editor (0.7)
 
-- **Verified headless and windowed** on Godot 4.6 and 4.5.1 (`tests/test_editor.py`).
+- **Verified headless and windowed** on Godot 4.5.1, 4.6, 4.7.2 and 4.8 (`tests/test_editor.py`).
 - **gdweaver starts the editor itself.** It cannot attach to an editor already opened by a
   developer: that would need an addon in the project, and gdweaver installs nothing in projects.
 - **`play()` is refused in the editor** (`NotInEditor`). The game would run in the editor's own

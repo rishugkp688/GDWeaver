@@ -132,7 +132,9 @@ class Editor(Project):
     @property
     def open_scenes(self) -> list[str]:
         """Paths of the scenes open in tabs (a new, never saved scene has no path)."""
-        return [str(p) for p in self.session.call(self.interface, "get_open_scenes")]
+        # From the tab roots, not EditorInterface.get_open_scenes(): on Godot 4.8 that lists the
+        # empty startup tab as "" and keeps a tab's old path after save_scene_as().
+        return [str(r.scene_file_path) for r in self._roots()]
 
     def _roots(self) -> list[GodotObject]:
         return list(self.session.call(self.interface, "get_open_scene_roots"))

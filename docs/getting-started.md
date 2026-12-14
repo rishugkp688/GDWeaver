@@ -6,7 +6,7 @@ takes you from install to a playable game in about five minutes.
 
 ## 1. Install
 
-You need Python 3.10+ and the **standard** (not .NET) Godot 4.6 editor binary from
+You need Python 3.10+ and the **standard** (not .NET) Godot editor binary, version 4.5, 4.6, 4.7 or 4.8, from
 [godotengine.org](https://godotengine.org/download).
 
 ```bash

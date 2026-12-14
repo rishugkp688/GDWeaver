@@ -1,4 +1,4 @@
-"""Shared helpers for engine tests. Engine tests need GODOT_BIN pointing at Godot 4.6."""
+"""Shared helpers for engine tests. Engine tests need GODOT_BIN pointing at Godot 4.5 to 4.8."""
 from __future__ import annotations
 
 import os

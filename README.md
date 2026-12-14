@@ -8,7 +8,7 @@ play-tests of the result. What ends up on disk is an ordinary Godot project (`.t
 `.gd`, `project.godot`) that the stock editor opens and the stock binary runs, with no
 dependency on this package.
 
-> Status: **0.7.0a1 (alpha)**: Godot 4.6 and 4.5, Linux, Python 3.10 to 3.14. The test suite runs against the real engine; see TEST_RESULTS.md.
+> Status: **0.7.0a1 (alpha)**: Godot 4.5 to 4.8, Linux, Python 3.10 to 3.14. The test suite runs against the real engine; see TEST_RESULTS.md.
 > See [KNOWN_LIMITATIONS.md](https://github.com/rishugkp688/GDWeaver/blob/main/KNOWN_LIMITATIONS.md) before relying on it.
 
 ## Why this exists
@@ -87,7 +87,7 @@ Reference:
 ## Install
 
     python -m venv .venv && .venv/bin/pip install 'gdweaver[numpy]'  # from a checkout: pip install -e '.[dev]'
-    export GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64        # Godot 4.6 or 4.5 editor binary (others are refused)
+    export GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64        # Godot 4.5, 4.6, 4.7 or 4.8 editor binary (others are refused)
     gdweaver doctor                                                 # checks everything with a real session
     gdweaver new my_game                                            # a starter build script, built and play-tested
     gdweaver export my_game/game --platform linux                   # a build, checked by running it
@@ -321,7 +321,7 @@ These cases are covered by VB-01…VB-07 and the extra scenarios in `tests/test_
 - `gdweaver/export.py`: export presets, templates and builds.
 - `gdweaver/skill/SKILL.md`: the agent skill (`gdweaver skill`).
 - `gdweaver/objects.py`: object proxies, generated classes, bound value views, signals, batches.
-- `gdweaver/bindings/`: generated metadata (`v4_6.json.gz`, `v4_5.json.gz`), stubs (`v4_6.pyi`, `v4_5.pyi`), report and verification results.
+- `gdweaver/bindings/`: generated metadata (`v4_5.json.gz` to `v4_8.json.gz`), stubs (`v4_5.pyi` to `v4_8.pyi`), report and verification results.
 - `gdweaver/generate.py`: `python -m gdweaver.generate --godot $GODOT_BIN` regenerates the bindings.
 - `gdweaver/verify.py`: `python -m gdweaver.verify` checks the bindings against the engine and writes BINDING_COVERAGE.md.
 - `gdweaver/runtime.py`, `transport.py`, `variant.py`, `engine.py`: the low-level session, wire protocol, codec and launcher. These are still usable directly; see `examples/poc.py`.

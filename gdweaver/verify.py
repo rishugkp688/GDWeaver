@@ -679,7 +679,7 @@ def write_coverage(tag: str) -> None:
           "- Properties whose names are not identifiers (`theme_override_colors/font_color`, "
           "`surface_material_override/0`) are reached with `obj.get(\"...\")` / `obj.set(\"...\", v)`.",
           "- Script variables are reached through `node.vars`, not as attributes.",
-          "- Only Godot 4.6 bindings are generated; other versions are refused at launch.", ""]
+          "- Bindings are generated for Godot 4.5, 4.6, 4.7 and 4.8; other versions are refused at launch.", ""]
     (ROOT / "BINDING_COVERAGE.md").write_text("\n".join(L) + "\n")
 
 

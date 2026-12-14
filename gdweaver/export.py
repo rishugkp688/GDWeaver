@@ -60,7 +60,7 @@ def platform_key(platform: str) -> str:
 # --- export templates ---------------------------------------------------------------------------
 
 def template_version(binary: str) -> str:
-    """The export-template folder name for this binary: '4.6.stable', '4.5.1.stable'."""
+    """The export-template folder name for this binary: '4.8.stable', '4.7.2.stable', '4.5.1.stable'."""
     _, full = engine.engine_version(binary)
     parts = full.split(".")
     for i, part in enumerate(parts):

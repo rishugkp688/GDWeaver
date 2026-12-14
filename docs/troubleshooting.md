@@ -10,7 +10,7 @@ involved. The most common ones are below.
 | Error | Cause | Fix |
 | --- | --- | --- |
 | `UnsupportedEngine: no Godot binary found` | No `godot=`, no `GODOT_BIN`, no `godot` on PATH | `export GODOT_BIN=/path/to/Godot_v4.6-stable_...` |
-| `UnsupportedEngine: Godot 4.x is not supported` | A version other than 4.6 | Use Godot 4.6.x, or regenerate the bindings (`python -m gdweaver.generate --godot <binary>`; untested) |
+| `UnsupportedEngine: Godot 4.x is not supported` | A version other than 4.5 to 4.8 | Use Godot 4.5, 4.6, 4.7 or 4.8, or regenerate the bindings (`python -m gdweaver.generate --godot <binary>`; untested) |
 | `UnsupportedEngine: ... is the .NET build` | The Mono/.NET download | Use the standard build |
 | `ProjectLocked` | Another session (maybe in another terminal) has the project open | Close it. A crashed session releases its lock automatically |
 | `EngineStartError` | Godot exited before the bridge started | Read the log in the message. Often a broken `project.godot` or an autoload that fails |

@@ -80,6 +80,27 @@ def _same_kind(declared: str, accessor: str, classes: dict) -> bool:
     return objects(declared) and objects(accessor)
 
 
+def _collapse_subclasses(t: str, classes: dict) -> str:
+    """Godot 4.8 lists every concrete subclass a resource property accepts, base included
+    ("QuadMesh,BoxMesh,...,Mesh"); earlier versions name only the base ("Mesh"). When the list
+    holds one class that every other entry inherits from, keep that class alone, so the
+    bindings (and the stubs) read the same on every supported version. Lists with exclusions
+    ("Texture2D,-AtlasTexture") or of unrelated classes are kept as they are."""
+    parts = t.split(",")
+    if len(parts) < 2 or any(x.startswith("-") or x not in classes for x in parts):
+        return t
+    def inherits(c: str, base: str) -> bool:
+        while c:
+            if c == base:
+                return True
+            c = classes[c].get("inherits", "") if c in classes else ""
+        return False
+    for base in parts:
+        if all(inherits(x, base) for x in parts):
+            return base
+    return t
+
+
 def build(api: dict) -> tuple[dict, dict]:
     classes = {c["name"]: c for c in api["classes"]}
     singletons = {s["name"]: s["type"] for s in api["singletons"]}
@@ -114,6 +135,7 @@ def build(api: dict) -> tuple[dict, dict]:
             if at and not _same_kind(t, at, classes):
                 report["property_type_fixed"].append(f"{name}.{p['name']}: {t} -> {at}")
                 t = at
+            t = _collapse_subclasses(t, classes)
             flags = ("r" if p.get("getter") else "") + ("w" if p.get("setter") else "")
             if "/" in p["name"] or not p["name"].isidentifier():
                 flags += "x"   # not an identifier: only reachable through obj.get()/obj.set()

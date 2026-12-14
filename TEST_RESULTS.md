@@ -2,9 +2,10 @@
 
 ## Environment
 
-- Engine: Godot v4.6.stable.official.89cea1439 and v4.5.1.stable, the Linux x86_64 editor
-  binaries, run headless, with a window for render and editor-window tests. Godot 4.6's
-  official export templates are installed (SHA-512 checked against the release's
+- Engine: Godot v4.8.stable.official.6b1d9928d, v4.7.2.stable.official.ed1daf0bf,
+  v4.6.stable.official.89cea1439 and v4.5.1.stable, the Linux x86_64 editor binaries, run
+  headless, with a window for render and editor-window tests. The official export templates of
+  4.6, 4.7.2 and 4.8 are installed (SHA-512 checked against the release's
   SHA512-SUMS.txt). Wine 11.23 runs the Windows builds.
 - GPU: NVIDIA GTX 1650, Vulkan Forward+, Wayland.
 - OS: Linux (CachyOS, kernel 7.3), Python 3.14.7, pytest 9.2.0, mypy 2.4.1.
@@ -14,6 +15,18 @@
     GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64 GDWEAVER_VISUAL_TESTS=1 .venv/bin/python -m pytest -q -rs
 
 `testpaths` now includes `geo/tests`, the GDWeaver Geo prototype.
+
+Results on 2026-12-15, after adding Godot 4.7 and 4.8 (all with `GDWEAVER_VISUAL_TESTS=1`):
+- **Godot 4.8-stable: 427 passed, 0 skipped, 0 failed** (562 s).
+- **Godot 4.7.2-stable: 427 passed, 0 skipped, 0 failed** (574 s).
+- **Godot 4.6-stable: 427 passed, 0 skipped, 0 failed** (587 s).
+- **Godot 4.5.1-stable: 417 passed, 9 skipped, 1 failed** (554 s). The 9 skips are the export
+  tests (no 4.5 templates). The failure was `test_benchmark_ridgeline.py::test_driving`: the
+  car lost 9.1 m/s in one second of braking where the test asks for 10. It passed 3 runs out of
+  3 when rerun alone, and nothing in this change touches it: a timing flake, not a 4.5 bug.
+
+The first 4.8 run, before the fixes below, gave 4 failures: two bindings tests (the class-count
+table, and 4.8's subclass lists in property types) and two editor tests (`open_scenes` on 4.8).
 
 Results on 2026-12-14, after the stabilisation pass (9 new tests; see CHANGELOG):
 - **Godot 4.6-stable, with `GDWEAVER_VISUAL_TESTS=1`: 427 passed, 0 skipped, 0 failed** (582 s).

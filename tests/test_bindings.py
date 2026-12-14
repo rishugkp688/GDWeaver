@@ -25,7 +25,7 @@ def test_metadata_header_and_counts():
     m = bindings.metadata()
     assert f"v{m['version'][0]}_{m['version'][1]}" == bindings.active() and m["precision"] == "single"
     runtime = [n for n, c in m["classes"].items() if c["api"] != "editor"]
-    assert len(runtime) > {"v4_5": 890, "v4_6": 900}[bindings.active()]   # 4.5.1 has 893
+    assert len(runtime) > {"v4_5": 890, "v4_6": 940, "v4_7": 950, "v4_8": 980}[bindings.active()]   # 893/944/954/985
     assert "EditorInterface" in m["classes"] and m["classes"]["EditorInterface"]["api"] == "editor"
 
 

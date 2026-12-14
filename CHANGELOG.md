@@ -2,6 +2,19 @@
 
 ## 0.7.0a1: rendering, scale, the editor (0.6 and 0.7)
 
+### Added: Godot 4.7 and 4.8 (2026-12-15)
+- **Godot 4.7 and 4.8 are supported** (bindings `v4_7` and `v4_8`, generated from 4.7.2-stable
+  and 4.8-stable). The full suite, with export and windowed tests, passes on both (427 passed),
+  as it does on 4.6; 4.5.1 still passes apart from a known timing flake. `SUPPORTED_MINORS` is
+  now 4.5 to 4.8; `gdweaver doctor`, the skill and the docs say so.
+- **Property types on 4.8.** Godot 4.8's API dump lists every concrete subclass a resource
+  property takes (`MeshInstance3D.mesh`: `QuadMesh,BoxMesh,...,Mesh`). The generator keeps the
+  base class when the others all inherit from it, so the bindings and stubs match 4.6. The
+  4.5 and 4.6 bindings come out unchanged.
+- **`editor.open_scenes` on 4.8.** It now reads the tab roots. On 4.8,
+  `EditorInterface.get_open_scenes()` lists the empty startup tab as `""` and keeps the old
+  path after `save_scene_as()`.
+
 ### Fixed: stabilisation after an external review (2026-12-14)
 - **Editor actions are all or nothing.** A step that failed left the editor's
   `EditorUndoRedoManager` inside an open action (`action_level > 0`), after which every history

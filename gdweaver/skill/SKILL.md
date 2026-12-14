@@ -1,6 +1,6 @@
 ---
 name: gdweaver
-description: Build, edit, play-test, render, refactor and export Godot 4.5/4.6 projects from Python with the gdweaver package (import gdweaver as gd). Use when asked to make or change a Godot game or scene from code, generate levels or meshes procedurally, write automated play-tests or visual regression tests for a Godot project, drive the Godot editor (selection, undoable edits), move or rename Godot assets safely, find broken references, or export a Godot build for Linux, Windows or the Web.
+description: Build, edit, play-test, render, refactor and export Godot 4.5 to 4.8 projects from Python with the gdweaver package (import gdweaver as gd). Use when asked to make or change a Godot game or scene from code, generate levels or meshes procedurally, write automated play-tests or visual regression tests for a Godot project, drive the Godot editor (selection, undoable edits), move or rename Godot assets safely, find broken references, or export a Godot build for Linux, Windows or the Web.
 ---
 
 # GDWeaver: Godot from Python
@@ -15,8 +15,8 @@ no Python or gdweaver dependency. Gameplay code is GDScript. Python builds, test
 gdweaver doctor            # Python, Godot, numpy, export templates, and a real test session
 ```
 
-Godot is found from `godot=`, then `$GODOT_BIN`, then `godot`/`godot4` on PATH. Versions 4.6
-and 4.5 work (standard build, not .NET). If `doctor` fails, fix what it prints first.
+Godot is found from `godot=`, then `$GODOT_BIN`, then `godot`/`godot4` on PATH. Versions 4.5,
+4.6, 4.7 and 4.8 work (standard build, not .NET). If `doctor` fails, fix what it prints first.
 
 ## Working rules
 
@@ -176,7 +176,7 @@ files checked.
 
 | Error | Fix |
 | --- | --- |
-| `UnsupportedEngine` | Set `GODOT_BIN` to a Godot 4.6/4.5 standard binary |
+| `UnsupportedEngine` | Set `GODOT_BIN` to a Godot 4.5 to 4.8 standard binary |
 | `ProjectLocked` | Another session or move holds the project; close it |
 | `ScriptError ... line N` | Fix the GDScript; nothing was written. Autoload/`class_name` names need `project.restart()` first |
 | `ScriptError: Preload file ... does not exist` | Save that file first, or use `project.scripts.deferred()` |

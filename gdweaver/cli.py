@@ -121,14 +121,14 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         source = "--godot" if args.godot else ("GODOT_BIN" if os.environ.get("GODOT_BIN") else "PATH")
         _ok(f"Godot binary ({source}): {binary}")
     except GDWeaverError as e:
-        _bad(str(e), "download Godot 4.6 (standard, not .NET) from godotengine.org and set "
-                     "GODOT_BIN=/path/to/Godot_v4.6-stable_...")
+        _bad(str(e), "download Godot 4.5 to 4.8 (standard, not .NET) from godotengine.org and set "
+                     "GODOT_BIN=/path/to/Godot_v4.8-stable_...")
         return 1
     try:
         v, full = engine.check_engine(binary)
         _ok(f"Godot {full} is supported")
     except GDWeaverError as e:
-        _bad(str(e), "use a Godot 4.6.x standard build")
+        _bad(str(e), "use a Godot 4.5, 4.6, 4.7 or 4.8 standard build")
         return 1
     try:
         import numpy
