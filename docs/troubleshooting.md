@@ -61,6 +61,8 @@ involved. The most common ones are below.
 | `ExportFailed: references to files that do not exist` | `files.missing()` found broken references | Fix them, or pass `allow_missing=True` (`--allow-missing`) |
 | `ExportFailed: ... Godot logged errors` | Godot's exporter refused the preset or a file | Godot's message follows, for example the missing template path for another architecture |
 | `ExportFailed: the exported build did not run cleanly` | The build starts but a script or resource fails at run time | `result.run_output` and the message show Godot's errors. Run `gdweaver run` on the project to reproduce |
+| `GodotWarning: ... left from an export install that was interrupted` | An earlier export was killed while it replaced the build | `gdweaver recover <folder>` lists it; `--restore <id>` puts the previous build back, `--discard <id>` keeps the folder as it is |
+| `ExportFailed: waited ... for another export to finish` | Another process is exporting the same project or into the same folder | Wait for it, or pass a larger `timeout=` |
 
 ## Play-tests
 

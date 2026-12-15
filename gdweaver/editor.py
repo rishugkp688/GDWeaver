@@ -56,8 +56,9 @@ def open_editor(path: str | os.PathLike, *, create: bool = False, name: str | No
     as quitting without saving does. When the `with` block ends with an exception, that
     exception propagates; if tabs have unsaved changes the editor is left open (save them with
     editor.save_all() in an except clause, or in the window) and a copy of each such scene is
-    written to ~/.cache/gdweaver/recovery/, which a GodotWarning (and, on Python 3.11+, a note on
-    the exception) names. With nothing unsaved, or discard_unsaved=True, it simply closes."""
+    written to a new folder in ~/.cache/gdweaver/recovery/, which a GodotWarning (and, on Python
+    3.11+, a note on the exception) names. The block's own exception is never replaced, even
+    with warnings configured as errors. With nothing unsaved, or discard_unsaved=True, it simply closes."""
     p = Path(path).expanduser().resolve()
     if not (p / "project.godot").exists():
         if not create:
@@ -88,6 +89,13 @@ class Editor(Project):
         # The block failed. Its exception is what the caller sees, but the unsaved tabs are not
         # thrown away with it: a copy of each goes to a recovery folder, and the editor stays
         # open so they can still be saved (editor.save_all() in an except clause, or in the window).
+        # Nothing done here may replace the block's exception: a failure is reported as a note.
+        try:
+            self._exit_failed(exc)
+        except Exception as e:
+            self._note(exc, f"gdweaver: closing the editor after the failure also failed ({e!r})", stacklevel=3)
+
+    def _exit_failed(self, exc: Any) -> None:
         s = self._s
         if s is None or s.closed or s.dead or self.discard_unsaved:
             Project.close(self)
@@ -110,12 +118,29 @@ class Editor(Project):
                         "Save with editor.save_all(), then editor.close(); or editor.close(discard_unsaved=True)")
 
     @staticmethod
-    def _note(exc: Any, text: str) -> None:
+    def _note(exc: Any, text: str, stacklevel: int = 4) -> None:
+        """Tell the caller about the kept editor without replacing the block's exception: a
+        GodotWarning, and on Python 3.11+ a note on the exception. Under
+        warnings.simplefilter("error") the warning itself raises; that is swallowed here (the
+        note is on the exception), so the caller still sees the original exception."""
+        import sys
         import warnings
         from .runtime import GodotWarning
+        noted = False
         if exc is not None and hasattr(exc, "add_note"):         # Python 3.11+
-            exc.add_note(text)
-        warnings.warn(text, GodotWarning, stacklevel=3)
+            try:
+                exc.add_note(text)
+                noted = True
+            except Exception:
+                pass
+        try:
+            warnings.warn(text, GodotWarning, stacklevel=stacklevel)
+        except Exception:                                        # warnings configured as errors
+            if not noted:
+                try:
+                    print(f"GodotWarning: {text}", file=sys.stderr)
+                except Exception:
+                    pass
 
     def _unsaved_tabs(self) -> list[tuple[GodotObject, str]]:
         """(root, description) for each open tab whose scene differs from its file."""
@@ -127,10 +152,16 @@ class Editor(Project):
         return out
 
     def _save_recovery(self, roots: list[GodotObject]) -> Path:
-        """Save the open scenes as they are now to a folder outside the project
-        (~/.cache/gdweaver/recovery/<project>-<time>/<path in the project>), and return it."""
+        """Save the open scenes as they are now to a new folder outside the project
+        (~/.cache/gdweaver/recovery/<project>-<time>-<random>/<path in the project>), and
+        return it. The folder is made with mkdtemp, so it is always new: two projects with one
+        folder name, or two recoveries in the same second, never write into the same folder."""
+        import tempfile
         from .engine import cache_dir
-        folder = cache_dir() / "recovery" / f"{self.path.name}-{time.strftime('%Y%m%d-%H%M%S')}"
+        base = cache_dir() / "recovery"
+        base.mkdir(parents=True, exist_ok=True)
+        folder = Path(tempfile.mkdtemp(prefix=f"{self.path.name}-{time.strftime('%Y%m%d-%H%M%S')}-",
+                                       dir=base))
         s = self.session
         for i, root in enumerate(roots):
             p = str(root.scene_file_path)

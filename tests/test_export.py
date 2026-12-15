@@ -269,3 +269,139 @@ def test_install_rollback_survives_a_failing_cleanup_and_leaves_a_manifest(tmp_p
         f.write_bytes(b"new " + f.name.encode())
     ex._install(produced[:2], final[:2])
     assert ex._interrupted_installs(out) == [] and (out / "b.pck").read_bytes() == b"new b.pck"
+
+
+def _killed_install(tmp_path, monkeypatch, *, die_at=4):
+    """An install of a.x86_64, b.pck, c.so over an old build (b.pck, c.so) that stops dead at
+    the die_at-th file move, as a killed process would: from then on nothing moves or is
+    deleted, so the rollback cannot run. The default leaves a and b new, c old, old b aside."""
+    from pathlib import Path
+    stage, out = tmp_path / "stage", tmp_path / "out"
+    stage.mkdir(parents=True), out.mkdir()
+    (out / "b.pck").write_bytes(b"old b")
+    (out / "c.so").write_bytes(b"old c")
+    produced = []
+    for n in ("a.x86_64", "b.pck", "c.so"):
+        (stage / n).write_bytes(b"new " + n.encode())
+        produced.append(stage / n)
+    real = os.replace
+    calls = []
+
+    def replace(src, dst):
+        calls.append(dst)
+        if len(calls) >= die_at:
+            raise OSError("killed (simulated)")
+        return real(src, dst)
+
+    def dead(*a, **k):
+        raise OSError("killed (simulated)")
+    monkeypatch.setattr(ex.os, "replace", replace)
+    monkeypatch.setattr(Path, "unlink", dead)
+    monkeypatch.setattr(Path, "rmdir", dead)
+    monkeypatch.setattr(shutil, "rmtree", lambda *a, **k: None)
+    with pytest.raises(BaseException):
+        ex._install(produced, [out / f.name for f in produced])
+    monkeypatch.undo()
+    return out
+
+
+def test_recover_restores_the_previous_build(tmp_path, monkeypatch, capsys):
+    """After a kill mid-install, `gdweaver recover` lists it and --restore puts the old build
+    back exactly (files the new build added are removed); the next listing is empty."""
+    from gdweaver import cli
+    out = _killed_install(tmp_path, monkeypatch)
+    assert (out / "a.x86_64").exists() and (out / "b.pck").read_bytes() == b"new b.pck"   # mixed
+    (x,) = gd.interrupted_exports(tmp_path)
+    assert x.output == out.resolve() and [p.name for p in x.kept_old] == ["b.pck"]
+    assert cli.main(["recover", str(tmp_path), "--list"]) == 1
+    assert x.id in capsys.readouterr().out
+    assert cli.main(["recover", str(tmp_path), "--restore", x.id]) == 0
+    assert sorted(f.name for f in out.iterdir()) == ["b.pck", "c.so"]
+    assert (out / "b.pck").read_bytes() == b"old b" and (out / "c.so").read_bytes() == b"old c"
+    assert gd.interrupted_exports(tmp_path) == [] and cli.main(["recover", str(tmp_path)]) == 0
+
+
+def test_recover_refuses_to_overwrite_a_later_build_and_can_discard(tmp_path, monkeypatch):
+    out = _killed_install(tmp_path, monkeypatch)
+    (out / "b.pck").write_bytes(b"a later export")      # neither the old nor the killed build
+    (x,) = gd.interrupted_exports(out)
+    with pytest.raises(ExportFailed, match="not from the interrupted export"):
+        gd.restore_interrupted_export(out, x.id)
+    assert (out / "b.pck").read_bytes() == b"a later export" and gd.interrupted_exports(out)
+    assert [p.name for p in gd.discard_interrupted_export(out, x.id)] == ["b.pck"]
+    assert gd.interrupted_exports(out) == [] and (out / "b.pck").read_bytes() == b"a later export"
+    with pytest.raises(ExportFailed, match="no interrupted export"):
+        gd.restore_interrupted_export(out, x.id)
+    out2 = _killed_install(tmp_path / "again", monkeypatch)
+    (out2 / "b.pck").write_bytes(b"a later export")
+    (y,) = gd.interrupted_exports(out2)
+    gd.restore_interrupted_export(out2, y.id, force=True)
+    assert (out2 / "b.pck").read_bytes() == b"old b" and not (out2 / "a.x86_64").exists()
+
+
+def test_an_install_in_progress_is_not_reported_as_interrupted(tmp_path):
+    """While another process holds the output folder's lock (an install running), its aside
+    folder is not listed as interrupted, and a second install waits for the lock."""
+    import subprocess
+    import sys
+    import textwrap
+    import time
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / (ex.ASIDE_PREFIX + "busy")).mkdir()
+    (out / (ex.ASIDE_PREFIX + "busy") / "manifest.json").write_text('{"files": []}')
+    holder = subprocess.Popen([sys.executable, "-c", textwrap.dedent(f"""
+        import time, gdweaver.export as ex
+        from pathlib import Path
+        with ex._wait_lock(Path({str(out.resolve())!r}), "output folder", 10):
+            print("held", flush=True)
+            time.sleep(1.5)
+        """)], stdout=subprocess.PIPE, text=True)
+    try:
+        assert holder.stdout.readline().strip() == "held"
+        assert gd.interrupted_exports(out) == []
+        t0 = time.monotonic()
+        with ex._wait_lock(out.resolve(), "output folder", 10):
+            assert time.monotonic() - t0 > 0.5          # waited for the holder
+        assert [x.id for x in gd.interrupted_exports(out)] == ["busy"]
+        with pytest.raises(ExportFailed, match="waited"):
+            holder2 = subprocess.Popen([sys.executable, "-c", textwrap.dedent(f"""
+                import time, gdweaver.export as ex
+                from pathlib import Path
+                with ex._wait_lock(Path({str(out.resolve())!r}), "output folder", 10):
+                    print("held", flush=True)
+                    time.sleep(3)
+                """)], stdout=subprocess.PIPE, text=True)
+            assert holder2.stdout.readline().strip() == "held"
+            with ex._wait_lock(out.resolve(), "output folder", 0.3):
+                pass
+    finally:
+        holder.wait(10)
+
+
+@needs_templates
+def test_concurrent_exports_into_one_folder(fresh, tmp_path):
+    """Four processes export the same project into one output folder at once, with each
+    install slowed down so they would overlap: every export succeeds, one after another, and
+    the folder holds one complete build with nothing left aside."""
+    import subprocess
+    import sys
+    import textwrap
+    out = tmp_path / "dist" / "game.x86_64"
+    code = textwrap.dedent(f"""
+        import os, time, gdweaver as gd, gdweaver.export as ex
+        real = os.replace
+        class Slow:
+            def __getattr__(self, n): return getattr(os, n)
+            def replace(self, a, b): time.sleep(0.3); return real(a, b)
+        ex.os = Slow()
+        gd.export_project({str(fresh)!r}, "linux", {str(out)!r}, overwrite=True, run=False, godot={GODOT!r})
+        print("EXPORT_OK")
+        """)
+    procs = [subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              text=True) for _ in range(4)]
+    logs = [p.communicate(timeout=600)[0] for p in procs]
+    assert all("EXPORT_OK" in log for log in logs), "\n".join(logs)
+    assert sorted(f.name for f in out.parent.iterdir()) == ["game.pck", "game.x86_64"]
+    r = subprocess.run([str(out), "--headless", "--quit-after", "5"], capture_output=True, text=True, timeout=60)
+    assert "BUILD_READY hello" in r.stdout + r.stderr

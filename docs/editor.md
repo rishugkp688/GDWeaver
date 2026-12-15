@@ -55,9 +55,14 @@ discard_unsaved=True)`, closes anyway, as quitting without saving does.
 
 When the block ends with an exception, that exception is the one you see, but unsaved work is
 not thrown away with it. If a tab has unsaved changes, the editor is left open and a copy of
-each such scene is written to `~/.cache/gdweaver/recovery/<project>-<time>/` (outside the
-project, at the same relative path). A `GodotWarning` names the folder (on Python 3.11+ the
-exception carries the same note). Save from an `except` clause, or in the window:
+each such scene is written to a new folder, `~/.cache/gdweaver/recovery/<project>-<time>-<random>/`
+(outside the project, at the same relative path). Every recovery gets its own folder, so two
+projects with the same folder name, or two failures in the same second, never overwrite each
+other's copies. A `GodotWarning` names the folder (on Python 3.11+ the exception carries the
+same note). Nothing in this path replaces your exception: with warnings turned into errors
+(`warnings.simplefilter("error")`), the warning is dropped and the note on the exception is
+what remains (on Python 3.10, which has no notes, the message goes to stderr). Save from an
+`except` clause, or in the window:
 
 ```python
 editor = gd.open_editor("my_game")

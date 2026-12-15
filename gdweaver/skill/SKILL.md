@@ -125,7 +125,8 @@ includes `preload`/`load`; `setting` or `autoload` in project.godot; `binary`), 
 reference. Then Godot loads every scene, resource and script again. If anything that loaded
 before no longer loads, everything is put back and `MoveFailed` says why. Paths built at run time
 (`"res://levels/%d.tscn" % n`) and relative preloads are not rewritten: the check catches what they
-break. CLI: `gdweaver deps game res://x.tscn [--references|--recursive]`, `gdweaver deps game --missing`,
+break. Rewritten literals keep their quote style and are escaped as needed, so paths with quotes,
+backslashes or non-ASCII letters stay valid. CLI: `gdweaver deps game res://x.tscn [--references|--recursive]`, `gdweaver deps game --missing`,
 `gdweaver mv game res://a.tscn res://b/a.tscn`.
 
 ## The Godot editor
@@ -146,7 +147,8 @@ with gd.open_editor("game") as editor:               # headless; headless=False 
 end of the `with` block refuse tabs with unsaved changes (`UnsavedChanges`; the editor stays
 open: `editor.save_all()` then `editor.close()`, or `gd.open_editor(..., discard_unsaved=True)`).
 If the block raises with unsaved tabs, the exception propagates, the editor stays open and a
-copy of each such scene goes to `~/.cache/gdweaver/recovery/` (a `GodotWarning` names it).
+copy of each such scene goes to a new folder in `~/.cache/gdweaver/recovery/` (a `GodotWarning`
+and, on Python 3.11+, a note on the exception name it; warnings-as-errors never replace the exception).
 An action with a step that fails raises `ActionFailed`, is undone and cannot be redone
 (the message says so if its undo failed too).
 Plain `node.prop = v` is not undoable; use

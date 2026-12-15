@@ -288,6 +288,12 @@ refused up front when the destination exists, when the extension would change, o
 `project.files.move()` refuses while `project.unsaved()` lists work, then restarts the engine,
 because its caches hold the old paths.
 
+A rewritten literal keeps its quote style (`"..."`, `'...'`, triple quotes, GDScript raw
+strings) and is escaped as the new path needs, so a destination with quotes, backslashes or
+non-ASCII letters still gives valid GDScript, `.tscn` and `project.godot` text. A literal that
+is written with escapes (`"res://caf\u00e9.tscn"`) is read as the file it names. A raw string
+(`r"..."`) that cannot hold the new path becomes an ordinary escaped one.
+
 Two kinds of reference cannot be rewritten: paths built in code (`"res://levels/%d.tscn" % n`)
 and relative preloads (`preload("icon.png")`). The load check after the move catches a script
 that stops compiling because of one. A path built at run time only fails when the game runs.
@@ -325,8 +331,18 @@ Around it GDWeaver:
   The replacement is transactional, with recovery on any exception (Ctrl+C included): the old
   files are moved aside and put back if a file fails to install. It is not crash-atomic. If the
   process is killed or the machine stops mid-install, the output folder can hold a mix of
-  old and new files. The old ones are then in a `.gdweaver-export-old-*` folder next to it, whose
-  `manifest.json` says where each belongs, and the next export warns about that folder.
+  old and new files. The old ones are then in a `.gdweaver-export-old-<id>` folder next to it,
+  whose `manifest.json` says where each belongs, and the next export warns about that folder.
+  `gdweaver recover dist` lists such installs; `gdweaver recover dist --restore <id>` puts the
+  previous build back (old files return, files the killed export added are removed) and
+  `--discard <id>` deletes the old files and keeps the folder as it is. Restoring refuses to
+  overwrite a file that belongs to neither build (a later export wrote it) unless `--force`
+  is given. In Python: `gd.interrupted_exports(folder)`, `gd.restore_interrupted_export(folder,
+  id)`, `gd.discard_interrupted_export(folder, id)`.
+- **runs one export at a time** per project (they share `export_presets.cfg` and Godot's
+  `.godot` folder) and one install at a time per output folder, across processes. A second
+  export waits (up to `timeout`) instead of moving the first one's files. An install that is
+  still running is never reported as interrupted.
 - **checks the build**: nothing from GDWeaver is in the pack, and with `run=True` (the default)
   the Linux build or pack runs headless for `run_frames` frames without an engine error. A
   Windows build runs the same way under Wine when Wine is installed. A Web build is checked for

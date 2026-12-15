@@ -236,10 +236,13 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
   rewritten), a script with its `.uid` file, a preloaded scene, an autoload and the main scene,
   each followed by a stock run. A move broken by a relative preload is undone. So are refused
   moves: existing destination, changed extension, a binary holder, moving into itself.
+  Rewritten literals are escaped for their quote style: a move into a folder named
+  `it's "ok" é` loads in Godot with single- and double-quoted preloads, and rewriting round
+  trips for quotes, backslashes and non-ASCII letters in every quote style and file format.
 - **What a static scan cannot see:** paths built in code (`"res://levels/%d.tscn" % n`, skipped
   by `missing()` when they contain `%`, `{` or `}`), relative paths (`preload("icon.png")`) and
   paths in JSON or other data files. Paths inside comments (`#` in GDScript, `//` and `/* */`
-  in shaders, `;` in project.godot) are not references; a move still rewrites them. A move does not rewrite them. The load check after the move
+  in shaders, `;` in project.godot) are not references, and a move does not rewrite them. The load check after the move
   catches a script that stops compiling, but not a path that only fails when the game runs it.
 - **The load check instantiates every scene** (outside the tree: `_init` runs, `_ready` does not)
   and loads every resource and script, twice per move. This takes a few seconds for the example
@@ -272,9 +275,12 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
   old ones transactionally: if an install fails half way (any exception), the old files are
   put back, and each rollback step is tried even when another fails (failure injection in
   `test_export.py`). **Not crash-atomic:** a killed process or a power loss mid-install can
-  leave a mix of old and new files. The old ones stay in `.gdweaver-export-old-*/` next to
-  the output, with a `manifest.json` of where each belongs, and the next export warns. No
-  automatic journal replay is done. A preset gdweaver writes always contains one option: Godot logs
+  leave a mix of old and new files. The old ones stay in `.gdweaver-export-old-<id>/` next to
+  the output, with a `manifest.json` of where each belongs, and the next export warns.
+  Recovery is a command, not automatic: `gdweaver recover <folder> --restore <id>` (or
+  `gd.restore_interrupted_export`) puts the previous build back, `--discard <id>` drops it.
+  Exports of one project, and installs into one output folder, are serialised across
+  processes by OS file locks (four parallel exports into one folder are tested). A preset gdweaver writes always contains one option: Godot logs
   an error for an empty `[preset.N.options]` section and drops it. AT-15 used to write one and
   did not check the export log for errors; it does now.
 - **Not supported: Android, iOS and macOS exports** (they need SDKs, signing or a Mac), and

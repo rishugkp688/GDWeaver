@@ -238,3 +238,51 @@ def test_single_quoted_paths_and_moves_keep_other_text(game):
     assert after == before.replace("preload('res://fx/spark.tscn')\nfunc", "preload('res://vfx/spark.tscn')\nfunc")
     assert [r.target for r in files.missing()] == ["res://fx/spark.tscn.bak", "res://fx/sparks.tscn"]
     stock_run(game)
+
+
+@pytest.mark.parametrize("kind,quote", [("gd", '"'), ("gd", "'"), ("gd", '"""'), ("gd", "'''"),
+                                        (None, '"'), ("cfg", '"'), ("shader", '"')])
+@pytest.mark.parametrize("target", ['res://a "b".tscn', "res://it's.tscn", "res://back\\slash.tscn",
+                                    "res://ünï/çødé ✓.tscn", "res://mixed \"'\\ é.tscn"])
+def test_rewritten_literals_escape_and_round_trip(kind, quote, target):
+    """A rewrite writes the new path so that it reads back as that path, in every quote style
+    and format, whatever quotes, backslashes or non-ASCII characters it holds; and a second
+    move from that escaped literal finds it again."""
+    from gdweaver.files import _rewrite, _string_paths
+    if kind in (None, "cfg", "shader") and quote != '"':
+        pytest.skip("only GDScript has other quote styles")
+    text = f"x = preload({quote}res://old.tscn{quote})  # res://old.tscn\ny = {quote}res://old.tscn.bak{quote}\n"
+    out, n = _rewrite(text, lambda p: target if p == "res://old.tscn" else None, kind)
+    assert n == 1 and out.endswith(f"  # res://old.tscn\ny = {quote}res://old.tscn.bak{quote}\n")
+    assert [p for *_, p in _string_paths(out, kind, [])] == [target, "res://old.tscn.bak"]
+    back, n = _rewrite(out, lambda p: "res://old.tscn" if p == target else None, kind)
+    assert n == 1 and back == text
+
+
+def test_raw_and_escaped_gdscript_literals():
+    """r"..." is read as written; one that cannot hold the new path becomes an ordinary
+    literal. An escaped literal (\\u00e9, \\") names the decoded file."""
+    from gdweaver.files import _rewrite, _string_paths
+    assert [p for *_, p in _string_paths('a = r"res://x\\y.tscn"\nb = "res://\\u00e9\\"q.tscn"', "gd", [])] \
+        == ["res://x\\y.tscn", 'res://é"q.tscn']
+    move = {"res://a.tscn": "res://b.tscn", "res://c.tscn": 'res://d"e.tscn'}.get
+    out, n = _rewrite('p = r"res://a.tscn"\nq = r"res://c.tscn"\nvar r = "rr"\n', move, "gd")
+    assert n == 2 and out == 'p = r"res://b.tscn"\nq = "res://d\\"e.tscn"\nvar r = "rr"\n'
+
+
+def test_moves_to_paths_with_quotes_load_in_godot(game):
+    """A move to a folder whose name holds both quote kinds and non-ASCII letters: Godot loads
+    every rewritten file (verify=True rolls back otherwise), single- and double-quoted
+    preloads included, and the game still runs."""
+    gd.engine.run_import(GODOT, game, force=True)
+    script = game / "player.gd"
+    script.write_text(PLAYER + "const SPARK2 := preload('res://fx/spark.tscn')\n")
+    files = gd.project_files(game, godot=GODOT)
+    dst = 'res://fx/it\'s "ok" é/spark.tscn'
+    rep = files.move("res://fx/spark.tscn", dst)
+    assert rep.verified and "res://player.gd" in rep.rewritten
+    text = script.read_text()
+    assert 'preload("res://fx/it\'s \\"ok\\" é/spark.tscn")' in text
+    assert "preload('res://fx/it\\'s \"ok\" é/spark.tscn')" in text
+    assert files.missing() == [] and dst in files.dependencies("res://player.gd")
+    stock_run(game)

@@ -14,6 +14,7 @@ the pack, and (on a Linux host, for Linux builds) the exported binary starts and
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -24,7 +25,7 @@ import sys
 import tempfile
 import time
 import zipfile
-from typing import Any
+from typing import Any, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -369,7 +370,11 @@ def export_project(project: str | os.PathLike, platform: str = "linux", output: 
 
     All or nothing: a refused or failed export leaves export_presets.cfg and any earlier build
     at `output` exactly as they were (the new files are installed only after every check, and
-    an install that fails half way puts the old files back)."""
+    an install that fails half way puts the old files back). A killed install is recovered with
+    restore_interrupted_export (`gdweaver recover`).
+
+    Exports of one project run one at a time, and so do installs into one output folder, also
+    across processes: a second export waits up to `timeout` seconds for the first."""
     root = Path(project).expanduser().resolve()
     if not (root / "project.godot").exists():
         raise FileNotFoundError(f"no project.godot in {root}")
@@ -381,19 +386,22 @@ def export_project(project: str | os.PathLike, platform: str = "linux", output: 
 
     # A refused or failed export leaves export_presets.cfg as it was: a preset added for this
     # export stays only if the export succeeds.
-    presets = ExportPresets(root)
-    presets_before = presets.path.read_bytes() if presets.path.exists() else None
-    try:
-        return _export(root, key, binary, presets, output, mode, preset, options, overwrite, run,
-                       run_frames, allow_missing, timeout)
-    except BaseException:
-        now = presets.path.read_bytes() if presets.path.exists() else None
-        if now != presets_before:
-            if presets_before is None:
-                presets.path.unlink(missing_ok=True)
-            else:
-                presets.path.write_bytes(presets_before)
-        raise
+    # Exports of one project run one at a time: they share export_presets.cfg and Godot's
+    # .godot import folder. (Installs into one output folder are serialised too, in _export.)
+    with _wait_lock(root, "project", timeout):
+        presets = ExportPresets(root)
+        presets_before = presets.path.read_bytes() if presets.path.exists() else None
+        try:
+            return _export(root, key, binary, presets, output, mode, preset, options, overwrite, run,
+                           run_frames, allow_missing, timeout)
+        except BaseException:
+            now = presets.path.read_bytes() if presets.path.exists() else None
+            if now != presets_before:
+                if presets_before is None:
+                    presets.path.unlink(missing_ok=True)
+                else:
+                    presets.path.write_bytes(presets_before)
+            raise
 
 
 def _export(root: Path, key: str, binary: str, presets: "ExportPresets", output: Any, mode: str,
@@ -460,12 +468,6 @@ def _export(root: Path, key: str, binary: str, presets: "ExportPresets", output:
     out.parent.mkdir(parents=True, exist_ok=True)
     # Godot writes into a staging folder; the files move next to `output` only after every
     # check passed, so a failed export never leaves a partial build or touches an old one.
-    for d in _interrupted_installs(out.parent):
-        import warnings
-        from .runtime import GodotWarning
-        warnings.warn(f"{d} is left from an export install that was interrupted (killed or crashed): "
-                      f"it holds the previous build's files, and {d / 'manifest.json'} says where "
-                      "each belongs. Move them back or delete the folder.", GodotWarning, stacklevel=2)
     stage = Path(tempfile.mkdtemp(prefix=".gdweaver-export-", dir=out.parent))
     flag = {"release": "--export-release", "debug": "--export-debug", "pack": "--export-pack"}[mode]
     t0 = time.monotonic()
@@ -490,11 +492,19 @@ def _export(root: Path, key: str, binary: str, presets: "ExportPresets", output:
             if res.ran is False:
                 raise ExportFailed(f"the exported build did not run cleanly:\n{res.run_output[-3000:]}", log)
         final = [out.parent / f.relative_to(stage) for f in produced]
-        clash = [f for f in final if f.exists()]
-        if clash and not overwrite:
-            raise FileConflict(f"{', '.join(map(str, clash))} already exist(s); pass overwrite=True "
-                               "to replace the build")
-        _install(produced, final)
+        with _wait_lock(out.parent, "output folder", timeout):
+            for d in _interrupted_installs(out.parent):     # none is in progress: we hold the lock
+                import warnings
+                from .runtime import GodotWarning
+                warnings.warn(f"{d} is left from an export install that was interrupted (killed or "
+                              f"crashed): it holds the previous build's files. `gdweaver recover "
+                              f"{out.parent} --restore {d.name[len(ASIDE_PREFIX):]}` puts them back "
+                              "(--discard deletes them).", GodotWarning, stacklevel=3)
+            clash = [f for f in final if f.exists()]
+            if clash and not overwrite:
+                raise FileConflict(f"{', '.join(map(str, clash))} already exist(s); pass overwrite=True "
+                                   "to replace the build")
+            _install(produced, final)
         res.output, res.files = out, final
         res.seconds = time.monotonic() - t0
         return res
@@ -505,25 +515,75 @@ def _export(root: Path, key: str, binary: str, presets: "ExportPresets", output:
 ASIDE_PREFIX = ".gdweaver-export-old-"
 
 
+@contextlib.contextmanager
+def _wait_lock(key: Path, what: str, timeout: float) -> Iterator[None]:
+    """Hold an OS file lock (in the cache's lock folder) named after the resolved path `key`,
+    waiting up to `timeout` seconds for another process to release it. The OS releases it
+    when a holder dies, so a killed export never leaves a stale lock."""
+    digest = hashlib.sha256(str(key).encode()).hexdigest()[:20]
+    d = engine.cache_dir() / "locks"
+    d.mkdir(parents=True, exist_ok=True)
+    fh = open(d / f"{what.split()[0]}-{digest}.lock", "a+")
+    deadline = time.monotonic() + timeout
+    try:
+        while True:
+            try:
+                if sys.platform == "win32":
+                    import msvcrt
+                    fh.seek(0)
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise ExportFailed(f"waited {timeout:.0f} s for another export to finish with "
+                                       f"{what} {key}") from None
+                time.sleep(0.1)
+        try:
+            yield
+        finally:
+            if sys.platform == "win32":
+                import msvcrt
+                fh.seek(0)
+                msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+    finally:
+        fh.close()
+
+
+def _stat_key(f: Path) -> list[int]:
+    st = f.stat()
+    return [st.st_size, st.st_mtime_ns]
+
+
 def _install(produced: list[Path], final: list[Path]) -> None:
     """Move the staged build files to their final paths, all or nothing as far as Python can
     see: files they replace are kept aside until every move succeeded, and put back if one
     fails (any exception, KeyboardInterrupt included). This is not crash-atomic: if the process
     is killed or the machine stops mid-install, the output folder can hold a mix of old and new
     files. The old files are then still in the .gdweaver-export-old-* folder next to the
-    output, whose manifest.json says where each one belongs; the next export warns about it."""
+    output, whose manifest.json says where each one belongs; the next export warns about it,
+    and restore_interrupted_export (`gdweaver recover --restore`) puts the old build back.
+    Callers hold the output folder's lock (see _export), so two installs never interleave."""
     aside = Path(tempfile.mkdtemp(prefix=ASIDE_PREFIX, dir=final[0].parent)) if final else None
     kept: list[tuple[Path, Path]] = []        # (old file aside, its path)
     placed: list[Path] = []
     made: list[Path] = []
     if aside is not None:
-        plan = [{"old": str(aside / f"{i}_{dst.name}"), "path": str(dst), "replaced": dst.exists()}
-                for i, dst in enumerate(final)]
+        plan = [{"old": str(aside / f"{i}_{dst.name}"), "path": str(dst), "replaced": dst.exists(),
+                 "new": _stat_key(src)}       # size and mtime of the new file, kept by os.replace
+                for i, (src, dst) in enumerate(zip(produced, final))]
         with open(aside / "manifest.json", "w") as fh:
             json.dump({"about": "gdweaver export install in progress: each 'old' file is the "
                                 "previous build's file at 'path'. If this folder is still here, the "
-                                "install was interrupted; move the old files back to restore the "
-                                "previous build.", "files": plan}, fh, indent=1)
+                                "install was interrupted: `gdweaver recover <folder> --restore "
+                                f"{aside.name[len(ASIDE_PREFIX):]}` puts the previous build back.",
+                       "id": aside.name[len(ASIDE_PREFIX):], "pid": os.getpid(),
+                       "time": time.strftime("%Y-%m-%d %H:%M:%S"), "files": plan}, fh, indent=1)
             fh.flush()
             os.fsync(fh.fileno())
     try:
@@ -577,6 +637,117 @@ def _interrupted_installs(folder: Path) -> list[Path]:
     if not folder.is_dir():
         return []
     return sorted(d for d in folder.glob(ASIDE_PREFIX + "*") if (d / "manifest.json").exists())
+
+
+@dataclass
+class InterruptedExport:
+    """An export install that was killed half way (see _install): `folder` holds the previous
+    build's files that were moved aside, `output` is the build folder they belong in."""
+    id: str
+    folder: Path
+    output: Path
+    time: str
+    files: list[dict[str, Any]]
+
+    @property
+    def kept_old(self) -> list[Path]:
+        """Files of the previous build still in the aside folder."""
+        return [Path(f["path"]) for f in self.files if Path(f["old"]).exists()]
+
+    def __str__(self) -> str:
+        return (f"{self.id}  {self.time or '?'}  {self.output}  ({len(self.kept_old)} old file(s) "
+                f"aside of {len(self.files)})")
+
+
+def interrupted_exports(folder: str | os.PathLike = "dist") -> list[InterruptedExport]:
+    """Interrupted export installs in `folder` and the folders under it (an export in progress
+    in another process is not listed)."""
+    root = Path(folder).expanduser().resolve()
+    if not root.is_dir():
+        return []
+    out = []
+    for d in sorted(root.rglob(ASIDE_PREFIX + "*")):
+        m = d / "manifest.json"
+        if not d.is_dir() or not m.exists():
+            continue
+        try:
+            with _wait_lock(d.parent, "output folder", 0):
+                pass                          # an install still running holds this lock
+        except ExportFailed:
+            continue
+        try:
+            data = json.loads(m.read_text("utf-8"))
+        except (OSError, ValueError):
+            data = {"files": []}
+        out.append(InterruptedExport(d.name[len(ASIDE_PREFIX):], d, d.parent, data.get("time", ""),
+                                     list(data.get("files", []))))
+    return out
+
+
+def _find_interrupted(folder: str | os.PathLike, id: str) -> InterruptedExport:
+    found = [x for x in interrupted_exports(folder) if x.id == id or x.folder.name == id]
+    if not found:
+        have = ", ".join(x.id for x in interrupted_exports(folder)) or "none"
+        raise ExportFailed(f"no interrupted export {id!r} under {Path(folder).resolve()} (have: {have})")
+    if len(found) > 1:
+        raise ExportFailed(f"{id!r} names several interrupted exports: "
+                           + ", ".join(str(x.folder) for x in found))
+    return found[0]
+
+
+def restore_interrupted_export(folder: str | os.PathLike, id: str, *, force: bool = False) -> list[str]:
+    """Put the previous build back after an interrupted install (`gdweaver recover
+    --restore`): every old file goes back to its path, files the interrupted build added are
+    removed, and the aside folder is deleted. Returns what was done, one line per file.
+
+    Refused (ExportFailed, nothing changed) when a path now holds a file that is neither the
+    old build's nor the interrupted build's, as after a later export: force=True replaces it."""
+    x = _find_interrupted(folder, id)
+    with _wait_lock(x.output, "output folder", 60.0):
+        steps: list[tuple[str, Path | None, Path]] = []
+        conflicts: list[str] = []
+        for f in x.files:
+            old, path = Path(f["old"]), Path(f["path"])
+            if x.output not in path.parents:
+                raise ExportFailed(f"{x.folder / 'manifest.json'} names {path}, outside {x.output}; "
+                                   "not touching it")
+            new = f.get("new")
+            is_new = path.is_file() and new is not None and _stat_key(path) == list(new)
+            if old.exists():
+                if path.exists() and not is_new:
+                    conflicts.append(str(path))
+                steps.append(("restore", old, path))
+            elif not f.get("replaced") and path.exists():
+                if is_new:
+                    steps.append(("remove", None, path))
+                else:
+                    conflicts.append(str(path))
+        if conflicts and not force:
+            raise ExportFailed("restoring would replace file(s) that are not from the interrupted "
+                               "export (a later export?): " + ", ".join(conflicts)
+                               + ". Pass force=True (--force) to restore anyway, or discard the "
+                               "old build instead")
+        done = []
+        for kind, src, path in steps:
+            if kind == "restore":
+                assert src is not None
+                os.replace(src, path)
+                done.append(f"restored {path}")
+            else:
+                path.unlink()
+                done.append(f"removed {path} (added by the interrupted export)")
+        shutil.rmtree(x.folder)
+        return done
+
+
+def discard_interrupted_export(folder: str | os.PathLike, id: str) -> list[Path]:
+    """Delete an interrupted install's aside folder, keeping the output folder as it is now
+    (`gdweaver recover --discard`). Returns the old files that were deleted."""
+    x = _find_interrupted(folder, id)
+    with _wait_lock(x.output, "output folder", 60.0):
+        gone = x.kept_old
+        shutil.rmtree(x.folder)
+        return gone
 
 
 def _safe_name(root: Path) -> str:

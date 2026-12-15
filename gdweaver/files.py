@@ -46,7 +46,7 @@ _ATTR = re.compile(r'(\w+)="((?:[^"\\]|\\.)*)"')
 _STRING = re.compile(r'"(\*?)(res://(?:[^"\\]|\\.)*)"')
 _UID_STRING = re.compile(r'"(uid://[a-z0-9]+)"|\'(uid://[a-z0-9]+)\'')
 _UID_LINE = re.compile(r'^uid="(uid://[a-z0-9]+)"', re.M)
-_SOURCE_LINE = re.compile(r'^source_file="(res://[^"]*)"', re.M)
+_SOURCE_LINE = re.compile(r'^source_file="(res://(?:[^"\\]|\\.)*)"', re.M)
 
 
 @dataclass(frozen=True)
@@ -168,7 +168,7 @@ class ProjectFiles:
         if f.suffix in TEXT_RESOURCES:
             for m in _EXT.finditer(text):
                 attrs = dict(_ATTR.findall(m.group(1)))
-                written, uid = attrs.get("path", ""), attrs.get("uid", "")
+                written, uid = _unescape(attrs.get("path", "")), attrs.get("uid", "")
                 target = written
                 if uid and uid in uids and not self._exists(written):
                     target = uids[uid]
@@ -342,7 +342,7 @@ class ProjectFiles:
         for a, b in pairs:   # .import files name their source
             if a.suffix == ".import":
                 old = a.read_bytes()
-                text = _SOURCE_LINE.sub(lambda m: f'source_file="{new_path(m.group(1)) or m.group(1)}"',
+                text = _SOURCE_LINE.sub(lambda m: f'source_file="{_source_line(m.group(1), new_path)}"',
                                         old.decode("utf-8"))
                 if text.encode() != old:
                     prev = rewrites.get(b)
@@ -612,15 +612,57 @@ def _text_kind(f: Path) -> str | None:
 
 
 _LITERAL_PATH = re.compile(r"(\*?)(res://(?:[^\\]|\\.)*)\Z", re.S)
+_SIMPLE_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f", "a": "\a", "v": "\v"}
+
+
+def _unescape(body: str, gd: bool = False) -> str:
+    r"""The value of a string literal's body, as Godot reads it: GDScript's tokenizer
+    (gd=True) or the VariantParser of .tscn/.tres/project.godot/.import files. Both take
+    \n \t \r \b \f \uXXXX \UXXXXXX and turn any other \c into c (\" -> ", \\ -> \)."""
+    if "\\" not in body:
+        return body
+    out, i, n = [], 0, len(body)
+    while i < n:
+        c = body[i]
+        if c != "\\" or i + 1 == n:
+            out.append(c)
+            i += 1
+            continue
+        e = body[i + 1]
+        width = {"u": 4, "U": 6}.get(e, 0)
+        if width and re.fullmatch(r"[0-9a-fA-F]{%d}" % width, body[i + 2:i + 2 + width]):
+            out.append(chr(int(body[i + 2:i + 2 + width], 16)))
+            i += 2 + width
+            continue
+        if gd and e == "\n":                # line continuation
+            i += 2
+            continue
+        out.append(_SIMPLE_ESCAPES.get(e, e) if (gd or e not in "av") else e)
+        i += 2
+    return "".join(out)
+
+
+def _escape(value: str, quote: str) -> str:
+    """`value` as the body of a literal delimited by `quote` (a single or a triple quote of
+    either kind) that _unescape, and Godot, read back as `value`."""
+    out = value.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+    return out.replace(quote[0], "\\" + quote[0])
+
+
+def _raw_prefix(text: str, a: int) -> bool:
+    """True when the GDScript literal starting at `a` is a raw string (r"...")."""
+    return a > 0 and text[a - 1] == "r" and (a < 2 or not (text[a - 2].isalnum() or text[a - 2] == "_"))
 
 
 def _string_paths(text: str, kind: str | None,
                   skip: list[tuple[int, int]]) -> list[tuple[int, int, str, str]]:
     """(start, end, star, path) for each quoted res:// path outside the skipped spans: a
     string literal whose whole content is the path. GDScript takes both quote styles
-    (preload('res://a.tscn')); the other formats only double quotes."""
+    (preload('res://a.tscn')) and raw strings; the other formats only double quotes. `path`
+    is the literal's value with its escapes decoded: the file Godot would load."""
     if kind is None:                        # .tscn / .tres: one double-quoted string per value
-        found = [(m.start(), m.end(), m.group(1), m.group(2)) for m in _STRING.finditer(text)]
+        found = [(m.start(), m.end(), m.group(1), _unescape(m.group(2)))
+                 for m in _STRING.finditer(text)]
     else:
         found = []
         for a, b in _lex(text, kind)[1]:
@@ -628,15 +670,22 @@ def _string_paths(text: str, kind: str | None,
             if b - a < 2 * q or text[b - q:b] != text[a:a + q]:
                 continue                    # unterminated
             m = _LITERAL_PATH.match(text, a + q, b - q)
-            if m and "\n" not in m.group(2):
-                found.append((a, b, m.group(1), m.group(2)))
+            if not m:
+                continue
+            raw = kind == "gd" and _raw_prefix(text, a)
+            value = m.group(2) if raw else _unescape(m.group(2), gd=kind == "gd")
+            if "\n" not in value:
+                found.append((a, b, m.group(1), value))
     return [x for x in found if not any(c <= x[0] < d for c, d in skip)]
 
 
 def _rewrite(text: str, new_path: Any, kind: str | None = None) -> tuple[str, int]:
     """Replace each quoted res:// path that new_path() maps (the moved file, or one under a
-    moved folder) and keep its quote style. Every other string, and every comment, is kept
-    byte for byte: a path in a comment is not a reference, so it is not rewritten either."""
+    moved folder) and keep its quote style, escaping what the new path needs (a quote of
+    the literal's kind, a backslash), so the literal reads back as the new path. A GDScript
+    raw string whose new path cannot be written raw becomes an ordinary literal. Every other
+    string, and every comment, is kept byte for byte: a path in a comment is not a
+    reference, so it is not rewritten either."""
     comments = _comment_spans(text, kind) if kind else []
     out, last, n = [], 0, 0
     for a, b, star, p in _string_paths(text, kind, comments):
@@ -644,10 +693,22 @@ def _rewrite(text: str, new_path: Any, kind: str | None = None) -> tuple[str, in
         if q is None:
             continue
         quote = text[a:a + 3] if text[a:a + 3] in ('"""', "'''") else text[a]
-        out += [text[last:a], f"{quote}{star}{q}{quote}"]
+        start, body = a, _escape(star + q, quote)
+        if kind == "gd" and _raw_prefix(text, a):
+            if "\\" in q or quote[0] in q or "\n" in q:
+                start = a - 1               # drop the r: an escaped ordinary literal
+            else:
+                body = star + q
+        out += [text[last:start], f"{quote}{body}{quote}"]
         last, n = b, n + 1
     out.append(text[last:])
     return "".join(out), n
+
+
+def _source_line(body: str, new_path: Any) -> str:
+    """The escaped body of an .import file's source_file="..." line after a move."""
+    q = new_path(_unescape(body))
+    return body if q is None else _escape(q, '"')
 
 
 def project_files(path: str | os.PathLike, *, godot: str | None = None) -> ProjectFiles:

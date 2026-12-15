@@ -15,7 +15,8 @@ from typing import TYPE_CHECKING, Any
 
 from . import errors, variant
 from .engine import RunResult, run_project, screenshot
-from .export import ExportPresets, ExportResult, export_presets, export_project, install_templates
+from .export import (ExportPresets, ExportResult, InterruptedExport, discard_interrupted_export, export_presets,
+                     export_project, install_templates, interrupted_exports, restore_interrupted_export)
 from .files import MoveReport, ProjectFiles, Reference, project_files
 from .errors import *  # noqa: F401,F403
 from .objects import BoundSignal, GodotObject, Vars, get_class

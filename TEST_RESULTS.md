@@ -16,6 +16,20 @@
 
 `testpaths` now includes `geo/tests`, the GDWeaver Geo prototype.
 
+Results on 2026-12-15, after the third external review (49 new test cases; see CHANGELOG):
+- **Godot 4.6-stable, full suite with `GDWEAVER_VISUAL_TESTS=1`: 472 passed, 0 skipped,
+  0 failed** (631 s).
+- The changed areas (`test_editor.py`, `test_files.py`, `test_export.py`, `test_skill.py`) on
+  **4.8: 81 passed**. 4.7.2 and 4.5.1 were not rerun.
+- New tests: `test_editor.py::test_recovery_never_replaces_the_exception_and_never_reuses_a_folder`;
+  `test_files.py::test_rewritten_literals_escape_and_round_trip` (35 cases),
+  `test_raw_and_escaped_gdscript_literals`, `test_moves_to_paths_with_quotes_load_in_godot`;
+  `test_export.py::test_recover_restores_the_previous_build`,
+  `test_recover_refuses_to_overwrite_a_later_build_and_can_discard`,
+  `test_an_install_in_progress_is_not_reported_as_interrupted`,
+  `test_concurrent_exports_into_one_folder` (four processes; before the fix three of four
+  failed with `FileNotFoundError`, and a fresh project's preset creation raced).
+
 Results on 2026-12-15, after the second external review (3 new tests; see CHANGELOG):
 - **Godot 4.6-stable, full suite with `GDWEAVER_VISUAL_TESTS=1`: 430 passed, 0 skipped,
   0 failed** (622 s).

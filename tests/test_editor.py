@@ -363,6 +363,36 @@ def test_closing_the_editor_protects_unsaved_tabs(tmp_path):
     assert s.closed
 
 
+def test_recovery_never_replaces_the_exception_and_never_reuses_a_folder(tmp_path, monkeypatch):
+    """With GodotWarning configured as an error, the block's own exception still reaches the
+    caller (the recovery message rides on it as a note). Two recoveries in the same second,
+    of two projects with the same folder name, write to two different folders."""
+    import sys
+    import time
+    import warnings
+    monkeypatch.setattr(time, "strftime", lambda fmt, *a: "20260101-000000")   # same second
+    folders = []
+    for parent in ("one", "two"):
+        path = level(tmp_path / parent / "game")
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", gd.GodotWarning)
+            with pytest.raises(RuntimeError, match="mine") as info:
+                with gd.open_editor(path, godot=GODOT) as editor:
+                    editor.set(editor.edit_scene("res://level.tscn").find("Player"), "visible", False)
+                    raise RuntimeError("mine")
+        assert not editor.session.closed
+        if sys.version_info >= (3, 11):
+            (note,) = info.value.__notes__
+            folders.append(note.split("Recovery copies: ")[1].split(". Save")[0])
+        else:
+            folders.append(str(sorted((gd.engine.cache_dir() / "recovery").glob("game-20260101-000000-*"),
+                                      key=lambda f: f.stat().st_mtime)[-1]))
+        editor.close(discard_unsaved=True)
+    assert folders[0] != folders[1]
+    for f in folders:
+        assert "visible = false" in (gd_path(f) / "level.tscn").read_text()
+
+
 def test_failed_actions_cannot_be_redone_and_every_kind_is_undone(tmp_path, monkeypatch):
     """Failure injection past the Python-side checks: a failed action is undone and dropped
     from the redo list, for scene actions, resource-only actions (global history), actions

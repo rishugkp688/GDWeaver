@@ -258,6 +258,27 @@ def cmd_export(args: argparse.Namespace) -> int:
     return 1 if failed else 0
 
 
+def cmd_recover(args: argparse.Namespace) -> int:
+    from . import export as ex
+    if args.restore and args.discard:
+        raise SystemExit("give --restore or --discard, not both")
+    if args.restore:
+        for line in ex.restore_interrupted_export(args.folder, args.restore, force=args.force):
+            print(line)
+        print("the previous build is back")
+        return 0
+    if args.discard:
+        gone = ex.discard_interrupted_export(args.folder, args.discard)
+        print(f"deleted {len(gone)} old file(s); the output folder is kept as it is")
+        return 0
+    found = ex.interrupted_exports(args.folder)
+    for x in found:
+        print(x)
+    print(f"{len(found)} interrupted export install(s) under {Path(args.folder).resolve()}"
+          + ("; restore one with --restore ID, or delete its old files with --discard ID" if found else ""))
+    return 1 if found else 0
+
+
 def cmd_templates(args: argparse.Namespace) -> int:
     from . import export as ex
     binary = engine.find_godot(args.godot)
@@ -407,6 +428,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--overwrite", action="store_true", help="replace an existing build")
     p.add_argument("--no-run", action="store_true", help="do not start the build to check it")
     p.add_argument("--allow-missing", action="store_true", help="export despite broken references")
+    p = add("recover", cmd_recover, "list export installs that were interrupted, and put the "
+                                    "previous build back (--restore) or drop it (--discard)")
+    p.add_argument("folder", nargs="?", default="dist", help="the output folder, searched with its "
+                                                              "subfolders (default: dist)")
+    p.add_argument("--list", action="store_true", help="list them (the default)")
+    p.add_argument("--restore", metavar="ID", help="put the previous build back")
+    p.add_argument("--discard", metavar="ID", help="delete the previous build's files, keep the folder as it is")
+    p.add_argument("--force", action="store_true", help="with --restore: replace files a later export wrote")
     p = add("templates", cmd_templates, "show or install Godot's export templates")
     p.add_argument("--install", metavar="TPZ", help="install from a downloaded .tpz file")
     p.add_argument("--download", action="store_true",

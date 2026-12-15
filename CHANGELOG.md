@@ -2,6 +2,32 @@
 
 ## 0.7.0a1: rendering, scale, the editor (0.6 and 0.7)
 
+### Fixed: third external review (2026-12-15)
+Each claim was checked on the old code first (bugs 1 to 3 by a script, bug 5 by four parallel
+exports, three of which crashed); each fix has a test.
+- **Recovery messages can no longer replace the block's exception.** With
+  `warnings.simplefilter("error", GodotWarning)`, the warning `gd.open_editor()` gives when it
+  keeps unsaved work was raised from `__exit__` and replaced the original exception. The
+  warning is now dropped in that case (the note on the exception stays; Python 3.10 gets the
+  text on stderr), and any other failure while closing after an exception becomes a note too.
+- **Recovery folders are always new.** They were named `<project>-<time to the second>`, so two
+  projects with the same folder name, or two recoveries in one second, wrote into one folder.
+  They are now made with `mkdtemp` (`<project>-<time>-<random>`).
+- **Moves escape the paths they write.** A destination with a quote of the literal's kind or a
+  backslash produced invalid GDScript, `.tscn` or `project.godot` text, and a literal written
+  with escapes (`"res://a\"b.tscn"`) was not recognised as the file it names. Literals are now
+  decoded on read and escaped on write (all quote styles, raw strings, `.import` source paths,
+  `ext_resource` paths), and a move into `it's "ok" é/` loads in Godot.
+- **Concurrent exports wait for each other.** Two exports into one folder moved each other's
+  files aside (`FileNotFoundError`), and two exports of a fresh project both added a preset. Exports of
+  one project, and installs into one output folder, are now serialised by OS file locks, and an
+  install in progress is no longer reported as interrupted.
+- **New: `gdweaver recover`.** Lists installs that were killed half way; `--restore <id>` puts
+  the previous build back, `--discard <id>` drops it. Restoring refuses to overwrite files from
+  a later export unless `--force`. Python: `gd.interrupted_exports`,
+  `gd.restore_interrupted_export`, `gd.discard_interrupted_export`. The manifest now records
+  each new file's size and mtime, so the files the killed export added can be told apart.
+
 ### Fixed: second external review (2026-12-15)
 Each claim was reproduced on the old code first; each fix has a test that fails without it.
 - **A failed editor action can no longer be redone.** It was undone but stayed on the redo
