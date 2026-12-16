@@ -318,8 +318,19 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
   cannot read the distance field back and the data cannot be saved (verified on 4.8). With the
   dummy renderer, `VoxelGIData.get_octree_cells()` is empty even for good data, so check cell
   counts in a render session.
-- LightmapGI cannot be baked from scripts: Godot binds no bake method (the editor plugin does
-  it). Not supported; use VoxelGI. Occluder (occlusion culling) bakes are editor-only too.
+- **LightmapGI and occluder bakes are editor-only (verified on 4.5.1 to 4.8,
+  `tests/test_editor_bakes.py`).** Godot binds no bake method for them; `editor.bake_lightmaps()`
+  and `editor.bake_occluders()` run the editor plugins, so they need a `gd.open_editor()` session
+  with the node in the current tab, and lightmaps need the window (GPU). A plain project session
+  cannot bake them. The plugins are reached through Godot's internal button and dialog wiring,
+  which a Godot release can change: the call then fails with "bake tool was not found".
+  Overwrite protection checks the `.lmbake`/`.occ` file and the `.exr` next to a lightmap, not
+  other files a bake writes. Tested: box meshes with UV2, LOW quality, one light; imported
+  models, directional/shadowmask modes and large scenes are not.
+- **Godot bug: the editor's progress window under `--script` (verified on 4.8).** The editor's
+  progress dialogs log `current_window is null` because `SceneTree::singleton` points at a
+  SceneTree `main.cpp` discarded. The bakes report this as one GodotWarning after checking the
+  result; other editor operations with a progress window may log it too.
 - `models.place` measures geometry with `GeometryInstance3D.get_aabb()`: skinned meshes are
   measured in their rest pose, and particles are ignored.
 - Re-saving some scenes built with ShaderMaterials whose parameters were set to `null` does not

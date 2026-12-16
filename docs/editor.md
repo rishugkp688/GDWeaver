@@ -171,6 +171,12 @@ A selected set of editor classes has Python bindings and type stubs: `EditorInte
 - Editor singletons and classes used in a normal session raise `EditorOnly`, with the fix
   (`gd.open_editor(path)`).
 
+## Bakes only the editor can do
+
+`editor.bake_lightmaps(node)` and `editor.bake_occluders(node)` run the LightmapGI and
+OccluderInstance3D editor plugins, as their toolbar buttons do. See
+[rendering.md](rendering.md#lightmaps-and-occlusion-culling-editor-bakes).
+
 ## Limits
 
 - gdweaver starts the editor itself. It cannot attach to an editor the developer has already

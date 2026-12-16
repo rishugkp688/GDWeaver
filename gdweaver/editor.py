@@ -434,6 +434,46 @@ class Editor(Project):
         vp = self.viewport_3d(index) if kind == "3d" else self.viewport_2d()
         return capture_viewport(vp, frames)[..., :3]
 
+    # --- editor-only bakes ---------------------------------------------------------------
+    def bake_lightmaps(self, lightmap: GodotObject, path: str | None = None, *, overwrite: bool = False,
+                       timeout: float = 1800.0) -> dict:
+        """Bake a LightmapGI, as its Bake Lightmaps button in the 3D toolbar does. Godot binds no
+        bake method for LightmapGI: only its editor plugin can bake, and that is what runs here.
+
+        Needs the editor window (gd.open_editor(path, headless=False)): the lightmapper runs on
+        the GPU. The node must be in the scene of the current tab (editor.edit_scene()). Meshes
+        need UV2 (PrimitiveMesh add_uv2=True, or Light Baking: Static Lightmaps on import) and
+        gi_mode Static; lights need light_bake_mode Static or Dynamic.
+
+        path: where the LightmapGIData goes (.lmbake; the texture is written next to it as .exr).
+        By default the node's current data file, else the scene's path with .lmbake, as the editor
+        does. A file that is not the node's own data is replaced only with overwrite=True.
+        The bake blocks for its whole duration (timeout seconds). The scene tab is marked unsaved:
+        save it (editor.save_scene()) so the scene refers to the new data.
+        Returns {"path", "ms", "light_data", "users" (meshes baked), "textures"}."""
+        return self._bake("lightmap", lightmap, path, overwrite, timeout)
+
+    def bake_occluders(self, occluder: GodotObject, path: str | None = None, *, overwrite: bool = False,
+                       timeout: float = 600.0) -> dict:
+        """Bake an OccluderInstance3D (occlusion culling), as its Bake Occluders button does.
+        Godot binds no bake method for it outside the editor. Works in the headless editor too.
+
+        It bakes the meshes under the node's parent (the whole scene when it is the root) whose
+        layers are in its bake_mask. path (.occ) defaults to the node's current occluder file,
+        else the scene's path with .occ; overwrite as in bake_lightmaps. The scene tab is marked
+        unsaved. Returns {"path", "ms", "occluder", "vertices", "triangles"}. Occlusion culling
+        also needs the project setting rendering/occlusion_culling/use_occlusion_culling."""
+        return self._bake("occluder", occluder, path, overwrite, timeout)
+
+    def _bake(self, kind: str, node: GodotObject, path: str | None, overwrite: bool, timeout: float) -> dict:
+        if not isinstance(node, GodotObject):
+            raise TypeError(f"bake_{kind}s() takes the node, not {type(node).__name__}")
+        b = self.session.batch()
+        ref = b._add({"op": "editor_bake", "target": b._enc(node), "kind": kind,
+                      "path": "" if path is None else str(path), "overwrite": bool(overwrite)})
+        b.commit(timeout=timeout)
+        return dict(ref.value)
+
     # --- files --------------------------------------------------------------------------
     @property
     def files(self) -> "EditorFiles":   # type: ignore[override]

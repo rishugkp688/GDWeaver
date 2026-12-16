@@ -83,12 +83,13 @@ Reference:
 - [CHANGELOG.md](https://github.com/rishugkp688/GDWeaver/blob/main/CHANGELOG.md): what changed.
 - [HANDOFF.md](https://github.com/rishugkp688/GDWeaver/blob/main/HANDOFF.md): the M0 handoff, kept for its setup and check commands.
 
-> One name everywhere: the project is GDWeaver, the package is `gdweaver` on PyPI, you
-> `import gdweaver as gd`, and the command is `gdweaver`.
+> One name everywhere: the project is GDWeaver, the package is `gdweaver`, you
+> `import gdweaver as gd`, and the command is `gdweaver`. It is not on PyPI yet: install it
+> from a checkout or from a wheel built with `pip wheel . --no-deps -w dist`.
 
 ## Install
 
-    python -m venv .venv && .venv/bin/pip install 'gdweaver[numpy]'  # from a checkout: pip install -e '.[dev]'
+    python -m venv .venv && .venv/bin/pip install -e '.[dev]'         # from a checkout (not on PyPI yet)
     export GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64        # Godot 4.5, 4.6, 4.7 or 4.8 editor binary (others are refused)
     gdweaver doctor                                                 # checks everything with a real session
     gdweaver new my_game                                            # a starter build script, built and play-tested
@@ -278,13 +279,15 @@ Frost, an ice raft to stand on, falling into the lake, the Wind Dash, gems and t
 | Rendering | `gd.open_project(path, render=True)`, `project.renderer(size)`: `load`, `look_at`, `use_camera`, `frame`, `capture()` (colour), `capture_depth()` (metres), `capture_instances()` (object ids), `capture_all()` (all three, content frozen), `intrinsics()`; `game.capture()` during `play()` |
 | Visual tests | `gdweaver.visual`: `assert_matches(image, golden)`, `compare`, `write_png`/`read_png` (numpy only), `colorize_ids`, `depth_to_png` |
 | Editor | `gd.open_editor(path, headless=True)`: `edit_scene`, `save_scene`, `close_scene`, `selection`, `action()` (undoable steps: `set`, `call`, `add_child`, `remove`; all or nothing), `undo`/`redo`/`history` (a failed action is undone and cannot be redone), closing refuses unsaved tabs (an exception in the block keeps the editor open and writes recovery copies), `capture_viewport`, `files.move` with open tabs; bindings for the main editor classes (`EditorInterface`, `EditorSelection`, `EditorUndoRedoManager`, `EditorFileSystem`, ...) |
+| Baked lighting | `VoxelGI.bake()` while authoring (render sessions), `editor.bake_lightmaps(node)` (windowed editor) and `editor.bake_occluders(node)`: Godot's own bakes, checked and saved |
+| Imported models | `gdweaver.models`: `place(parent, scene, size=/height=/scale=, anchor=, model_yaw=, collision="box" \| "convex", overlay=)` fits a model to a known size and adds a collider; `bounds(node)` measures it |
 | Scale | `python -m gdweaver.bench`: nodes, properties, a 200k-vertex mesh, 10k MultiMesh instances, memory, orphans, startup. `geometry.mesh_arrays` / `fetch_numpy` read large data as numpy |
 | Materials | `mesh_instance.make_material_unique(surface)` |
 | Input | `project.settings.input_actions({"jump": ["Space", "joy:0"], "fire": ["mouse:left"]})` |
 | Assets | `project.import_files()` imports files added mid-session; `project.save_image(array_or_image, "res://t.png")` writes, imports and returns a Texture2D |
 | numpy | `gd.PackedVector3Array(np_array)`, `.to_numpy()`; `gdweaver.geometry`: `array_mesh`, `terrain`, `heightmap_mesh`/`_shape`, `transforms`, `multimesh`, `image`, `texture`, `curve3d`, `mesh_arrays`, `fetch_numpy` |
 | MultiMesh | `set_instance_transform/_2d/_color/_custom_data` work while authoring (written into `buffer`) |
-| Command line | `gdweaver doctor / new / play / edit / run / import / screenshot / export / recover / templates / deps / mv / skill` (also `python -m gdweaver`) |
+| Command line | `gdweaver doctor / new / play / edit / run / import / screenshot / export / recover / templates / deps / mv / docs / skill` (also `python -m gdweaver`) |
 | Existing projects | `gd.project_files(path)` (or `project.files`): `dependencies(path, recursive=)`, `references_to(path)`, `missing()`, `unreferenced()`, `move(src, dst)`. The graph matches Godot's `ResourceLoader.get_dependencies`; a move keeps UIDs and import settings, rewrites every reference, and is undone unless Godot loads everything it loaded before |
 | Export | `gd.export_project(path, "linux" \| "windows" \| "web", output, mode="release" \| "debug" \| "pack")` or `project.export(...)`: Godot's exporter, with presets, template, reference and output checks before it runs, and the build run headless after (Windows under Wine when present). `gd.export_presets(path)` reads and adds presets; `gd.install_templates()` installs the official templates; parallel exports wait for each other; `gdweaver recover` restores the previous build after a killed install |
 | Coding agents | `gdweaver skill`: a SKILL.md for coding agents, tested against the package (its build script runs, every name it uses exists) |
@@ -315,7 +318,8 @@ These cases are covered by VB-01…VB-07 and the extra scenarios in `tests/test_
 - `gdweaver/project.py`: authoring API (Project, Scene, Scripts, Settings, Game, node helpers).
 - `gdweaver/geometry.py`: numpy to meshes, terrain, MultiMesh, images and curves.
 - `gdweaver/render.py`, `gdweaver/visual.py`: captures in render sessions, PNG and golden-image comparison.
-- `gdweaver/editor.py`: the Godot editor driven from Python.
+- `gdweaver/editor.py`: the Godot editor driven from Python, including the lightmap and occluder bakes.
+- `gdweaver/models.py`: placing imported models at a known size, with colliders.
 - `gdweaver/bench.py`: the scale and performance benchmark (`python -m gdweaver.bench`).
 - `geo/`: **GDWeaver Geo**, a separate prototype package (`gdweaver-geo`): OpenStreetMap buildings and roads on SRTM terrain, as Godot scenes.
 - `gdweaver/cli.py`: the `gdweaver` command.
@@ -326,6 +330,9 @@ These cases are covered by VB-01…VB-07 and the extra scenarios in `tests/test_
 - `gdweaver/bindings/`: generated metadata (`v4_5.json.gz` to `v4_8.json.gz`), stubs (`v4_5.pyi` to `v4_8.pyi`), report and verification results.
 - `gdweaver/generate.py`: `python -m gdweaver.generate --godot $GODOT_BIN` regenerates the bindings.
 - `gdweaver/verify.py`: `python -m gdweaver.verify` checks the bindings against the engine and writes BINDING_COVERAGE.md.
+- `gdweaver/ledger.py`: the usage ledger behind BINDING_COVERAGE.md (`GDWEAVER_LEDGER=<dir>`).
+- `gdweaver/roundtrip.py`: values for the verifier's property write round trip.
+- `gdweaver/errors.py`: every exception the SDK raises (`GDWeaverError` and its subclasses).
 - `gdweaver/runtime.py`, `transport.py`, `variant.py`, `engine.py`: the low-level session, wire protocol, codec and launcher. These are still usable directly; see `examples/poc.py`.
 - `gdweaver/bridge/gdweaver_bridge.gd`: the bridge GDScript, run with `--script` from gdweaver's cache folder, never from the project. The same script serves headless, render and editor sessions.
 

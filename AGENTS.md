@@ -21,6 +21,10 @@
 7. **Shared imported resources are never edited silently.** Do not claim an instance override
    persists unless a test reopens it and runs it in stock Godot.
 8. **No MCP dependency.** The transport is our own loopback JSON-RPC.
+9. **Check the official documentation first.** Read the official docs for the Godot version
+   you run (or the Python, numpy or Blender docs) before using or describing an API. Do not
+   work from memory. Follow OFFICIAL_DOCS.md, which lists the sources and what to do when the
+   docs and the engine disagree.
 
 ## Workflow
 
@@ -73,5 +77,12 @@
 | Reference graph and moves | `gdweaver/files.py` |
 | Export presets, templates, builds | `gdweaver/export.py` |
 | Agent skill | `gdweaver/skill/SKILL.md` (checked by `tests/test_skill.py`) |
+| Render sessions and captures; golden images | `gdweaver/render.py`, `gdweaver/visual.py` |
+| Editor sessions (tabs, selection, undo, editor-only bakes) | `gdweaver/editor.py` |
+| Placing imported models | `gdweaver/models.py` |
+| Scale benchmark | `gdweaver/bench.py` |
+| Usage ledger | `gdweaver/ledger.py` |
+| Exceptions | `gdweaver/errors.py` |
 | Feature labs (animation, tiles) | `tests/test_lab_animation.py`, `tests/test_lab_tiles.py` |
+| Rendering, editor, bakes, models tests | `tests/test_render.py`, `test_visual.py`, `test_editor.py`, `test_gi_bake.py`, `test_editor_bakes.py`, `test_models.py` |
 | User documentation | `docs/` (update it with any user-visible change) |

@@ -175,5 +175,7 @@ changes during `play()`.
 
 - Not Python at game runtime (GDScript runs the game).
 - Not an editor plugin or engine fork (the stock binary, unmodified).
-- Not a live remote for an open editor window (sessions are headless). Run `gdweaver edit` on
-  the output whenever you like.
+- Not attached to an editor you opened yourself. Sessions are headless by default;
+  `render=True` gives a session a window for captures, and `gd.open_editor()` starts its own
+  editor (headless or windowed, see [Editor](editor.md)). Run `gdweaver edit` on the output
+  whenever you like.

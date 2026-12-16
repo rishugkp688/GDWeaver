@@ -13,6 +13,19 @@
   baked into the hull points, shadows, visibility range, `overlay` material). Everything is
   undone on failure. `tests/test_models.py`, ending with a stock run where a body lands on the
   box collider.
+- **Editor bakes: `editor.bake_lightmaps(node)` and `editor.bake_occluders(node)`** (2026-12-17).
+  Godot binds no bake method for LightmapGI or OccluderInstance3D; the editor sessions now run
+  their editor plugins (found through the Bake button's `pressed -> _bake` connection, not its
+  translated label) by emitting the plugin's file dialog `file_selected` with the save path.
+  The result is checked (the node's resource is saved at the path); the editor's warning
+  dialogs become errors with its text. Lightmaps need the windowed editor; occluders also bake
+  headless. `tests/test_editor_bakes.py` (6 tests; passed on 4.5.1, 4.6, 4.7.2 and 4.8): the
+  lightmap measurably lights a wall the spot misses after a reload in a new session.
+- **Engine facts found:** in editor mode with `--script`, Godot's `main.cpp` makes a SceneTree
+  before the script's, and `SceneTree::singleton` stays on the discarded one, so the editor's
+  progress window logs `current_window is null` (reported as one GodotWarning by the bakes).
+  `OccluderInstance3D::bake_scene` clears the node's occluder before saving and leaves it
+  cleared when the save fails; gdweaver puts it back. A re-bake updates the ArrayOccluder3D in place.
 - **Fixed: "invalid UID" warnings after `project.import_files()`.** The import step runs in
   another process, so the open session did not know the UIDs it wrote; every load of a scene
   referring to the new files warned (three warnings per Poly Haven model). The session now
@@ -253,7 +266,7 @@ Each claim was reproduced on the old code first; each fix has a test that fails 
 - `ClassDB.class_has_property` does not exist in GDScript 4.6. Use
   `ClassDB.class_get_property_list`.
 
-## 0.5.0a1: one name, existing projects, export, agents (first PyPI alpha)
+## 0.5.0a1: one name, existing projects, export, agents (built for PyPI; not uploaded yet)
 
 ### Changed (breaking)
 - **Everything is named gdweaver.** The package `godot_sdk` is now `gdweaver` (`import gdweaver

@@ -141,7 +141,36 @@ with gd.open_project("game", render=True) as project:
   `get_octree_cells()` is empty even for good data.
 - Cost on a GTX 1650 (Ashgrove, 1600x900, half-resolution GI): `SUBDIV_64` was close to free,
   `SUBDIV_128` cost about a third of the frame rate. SDFGI added little indoors.
-- LightmapGI cannot be baked from scripts (Godot binds no bake method); use VoxelGI.
+- For LightmapGI, see below.
+
+## Lightmaps and occlusion culling (editor bakes)
+
+Godot binds no bake method for `LightmapGI` or `OccluderInstance3D`: only their editor plugins
+can bake them. `gd.open_editor()` runs those plugins, exactly as the Bake Lightmaps and Bake
+Occluders buttons do:
+
+```python
+with gd.open_editor("game", headless=False) as editor:   # lightmaps need the GPU: a window
+    root = editor.edit_scene("res://level.tscn")           # the node must be in the current tab
+    info = editor.bake_lightmaps(root.find("LightmapGI"))  # {"path", "ms", "light_data", "users", "textures"}
+    occ = editor.bake_occluders(root.find("Occluder"))     # {"path", "ms", "occluder", "vertices", "triangles"}
+    editor.save_scene()                                    # the scene now refers to the baked files
+```
+
+- Lightmapped meshes need UV2 (`BoxMesh(add_uv2=True)`, or Meshes > Light Baking: Static
+  Lightmaps when importing) and `gi_mode` Static. `users` is how many meshes were baked.
+- The data goes to `path` (`.lmbake` with an `.exr` next to it, or `.occ`). By default that is
+  the node's current data file, else the scene's path with the new extension, as in the editor.
+  A file that is not the node's own data is replaced only with `overwrite=True`.
+- The editor's own errors (no UV2, a folder that does not exist, data from another scene) are
+  raised with the editor's text, and the node keeps its previous data.
+- Occluder bakes also run in the headless editor; lightmap bakes are refused there with the
+  reason the editor gives (its Bake button is disabled without a GPU).
+- The bake blocks for its whole duration (`timeout=`, 30 minutes for lightmaps by default).
+- Godot 4.5 to 4.8 log `current_window is null` from the editor's progress window when the
+  editor runs with a `--script` main loop, as gdweaver's does: `main.cpp` keeps
+  `SceneTree::singleton` on a discarded tree. Only the progress window is affected; the bake is
+  checked, and those errors become one `GodotWarning` that says so.
 
 ## The editor's viewports
 

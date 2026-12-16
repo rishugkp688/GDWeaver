@@ -6,6 +6,15 @@ Full suite on Godot 4.8 with `GDWEAVER_VISUAL_TESTS=1`: **478 passed**, 0 failed
 (599 s). New: `tests/test_gi_bake.py` (3) and `tests/test_models.py` (3), which also pass on 4.6.
 4.7.2 and 4.5.1 were not rerun for this change.
 
+Editor bakes (2026-12-17): full suite on Godot 4.8 with `GDWEAVER_VISUAL_TESTS=1`: **484 passed**,
+0 failed, 0 skipped (618 s). New: `tests/test_editor_bakes.py` (6: occluder bakes in the headless
+editor, refusals, the editor's own errors, a windowed lightmap bake that lights a room after a
+reload), which also passes 6/6 on 4.7.2, 4.6 and 4.5.1 (those full suites were not rerun). An
+earlier full run had 2 failures caused by the new lightmap test (it recorded an unrelated
+ResourceWarning; the editor it kept open then broke `test_objects::test_constructor_outside_session`);
+the test was fixed before the run above. The baseline run before the change had one failure,
+the known `test_benchmark_ridgeline::test_driving` braking flake (while other GPU work ran).
+
 ## Environment
 
 - Engine: Godot v4.8.stable.official.6b1d9928d, v4.7.2.stable.official.ed1daf0bf,

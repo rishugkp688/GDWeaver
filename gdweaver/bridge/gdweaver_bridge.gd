@@ -32,7 +32,7 @@ const OP_CAPABILITY := {
 	"save": "resource.save", "save_scene": "scene.save", "validate_script": "script.validate",
 	"wait_frames": "play", "flush": "play", "await_signal": "play", "node_info": "object",
 	"orphans": "object", "bake_navigation": "navigation.bake", "bake_gi": "render", "bounds": "object", "register_uids": "object", "script_users": "object",
-	"check_load": "load.check",
+	"check_load": "load.check", "editor_bake": "editor",
 }
 
 
@@ -63,6 +63,12 @@ class SdkLogger extends Logger:
 		entries = []
 		mutex.unlock()
 		return out
+
+	func put_back(old: Array) -> void:
+		## Return entries taken by take() that an op did not handle, ahead of newer ones.
+		mutex.lock()
+		entries = old + entries
+		mutex.unlock()
 
 
 var _server := TCPServer.new()
@@ -819,6 +825,12 @@ func _run_op(op: Dictionary, results: Array) -> Array:
 			if not t[0]:
 				return t
 			return await _bake_gi(t[1], bool(op.get("debug", false)))
+		"editor_bake":
+			var t := _target(op, results)
+			if not t[0]:
+				return t
+			return await _editor_bake(t[1], str(op.get("kind", "")), str(op.get("path", "")),
+				bool(op.get("overwrite", false)))
 		"check_load":
 			return _ok(_check_load(op.get("paths", []), op.get("deps", [])))
 		"node_info":
@@ -1289,6 +1301,127 @@ func _release_copy(copy: Node) -> void:
 		copy.get_parent().remove_child(copy)
 	copy.free()
 
+
+
+# --- editor bakes: LightmapGI and OccluderInstance3D (editor role only) ---------------------
+# Godot binds no bake method for these: LightmapGI::bake and OccluderInstance3D::bake_scene are
+# called only by their editor plugins. Each plugin owns a Bake button in the 3D toolbar whose
+# child file dialog calls the plugin's _bake_select_file(path) through file_selected. The
+# plugin is found through the button's `pressed -> _bake` connection (not its translated
+# label), made to edit the node with EditorInterface.edit_node, and the bake runs by emitting
+# file_selected with the save path: the same code path as the Bake button plus the dialog.
+const _BAKE := {
+	"lightmap": {"node": "LightmapGI", "plugin": "LightmapGIEditorPlugin", "ext": "lmbake", "prop": "light_data"},
+	"occluder": {"node": "OccluderInstance3D", "plugin": "OccluderInstance3DEditorPlugin", "ext": "occ", "prop": "occluder"},
+}
+
+func _editor_bake(node: Object, kind: String, path: String, overwrite: bool) -> Array:
+	if not _BAKE.has(kind):
+		return _fail("unknown bake kind %s" % kind)
+	var k: Dictionary = _BAKE[kind]
+	if not node.is_class(k["node"]):
+		return _fail("%s is a %s, not a %s" % [node, node.get_class(), k["node"]])
+	var ei = Engine.get_singleton("EditorInterface")
+	var scene_root: Node = ei.get_edited_scene_root()
+	if scene_root == null or not (node == scene_root or scene_root.is_ancestor_of(node)):
+		return _fail("%s is not in the scene of the current tab: open its scene with editor.edit_scene() first" % node.name)
+	var old: Resource = node.get(k["prop"])
+	var old_path := ""
+	if old != null and old.resource_path.begins_with("res://") and not old.resource_path.contains("::"):
+		old_path = old.resource_path
+	if path.is_empty():
+		path = old_path
+	if path.is_empty():
+		if scene_root.scene_file_path.is_empty():
+			return _fail("the scene has no file yet, so there is no default save path: save the scene first or pass path=")
+		path = scene_root.scene_file_path.get_basename() + "." + k["ext"]
+	if not path.begins_with("res://") or path.get_extension() != k["ext"]:
+		return _fail("the %s bake path must be a res:// path ending in .%s, not %s" % [kind, k["ext"], path])
+	var guarded := [path]
+	if kind == "lightmap":
+		guarded.append(path.get_basename() + ".exr")     # the lightmap texture LightmapGI writes next to it
+	if path != old_path and not overwrite:
+		for g in guarded:
+			if FileAccess.file_exists(g):
+				return _fail("%s exists and is not this node's baked data: pass overwrite=True to replace it" % g)
+	var button: BaseButton = null
+	var dialog: Window = null
+	for d in ei.get_base_control().find_children("*", "EditorFileDialog", true, false):
+		var b = d.get_parent()
+		if b is BaseButton:
+			for c in b.get_signal_connection_list("pressed"):
+				var o = c["callable"].get_object()
+				if o != null and o.get_class() == k["plugin"]:
+					button = b
+					dialog = d
+	if dialog == null:
+		return _fail("the editor's %s bake tool was not found (%s has no Bake button with a file dialog in this Godot version)" % [kind, k["plugin"]])
+	ei.edit_node(node)
+	await process_frame
+	await process_frame
+	if button.disabled:
+		var why: String = button.tooltip_text if not button.tooltip_text.is_empty() else "its Bake button is disabled"
+		var hint := " (open the editor with its window: gd.open_editor(path, headless=False))" if DisplayServer.get_name() == "headless" else ""
+		return _fail("the editor cannot bake %s here: %s%s" % [kind, why, hint])
+	var mtime_before := FileAccess.get_modified_time(path) if FileAccess.file_exists(path) else 0
+	var shown_before := {}
+	for w in get_root().find_children("*", "AcceptDialog", true, false):
+		if w.visible:
+			shown_before[w] = true
+	var t0 := Time.get_ticks_msec()
+	dialog.file_selected.emit(path)
+	var ms := Time.get_ticks_msec() - t0
+	# Godot bug (4.5 to 4.8, main.cpp): with a --script main loop, the editor constructs a
+	# SceneTree first, which keeps SceneTree::singleton after the script's tree replaces it.
+	# ProgressDialog::_reparent_and_show reads that tree's root, which is in no tree, and logs
+	# "current_window is null" at each progress step. Only the progress window is affected.
+	var keep: Array = []
+	var bug := 0
+	for e in _logger.take():
+		if e["thread"] == _main_thread and str(e["file"]).ends_with("progress_dialog.cpp") \
+				and str(e["function"]) == "_reparent_and_show":
+			bug += 1
+		else:
+			keep.append(e)
+	_logger.put_back(keep)
+	var messages: Array = []
+	for w in get_root().find_children("*", "AcceptDialog", true, false):
+		if w.visible and not shown_before.has(w) and w != dialog:
+			messages.append(w.dialog_text)
+			w.hide()
+	if dialog.visible:
+		dialog.hide()
+		messages.append("the editor asked for a save path")
+	var res: Resource = node.get(k["prop"])
+	if not messages.is_empty():
+		# OccluderInstance3D::bake_scene clears the node's occluder before saving and does not
+		# put it back when the save fails: restore what the node had.
+		if res != old:
+			node.set(k["prop"], old)
+		return _fail("the editor's %s bake failed: %s" % [kind, " / ".join(messages).replace("\n", " ")])
+	# A re-bake may update the node's resource in place (OccluderInstance3D reuses its
+	# ArrayOccluder3D), so what proves the bake is the resource's path and a newly written file.
+	var written := FileAccess.file_exists(path) and (mtime_before == 0 or FileAccess.get_modified_time(path) >= mtime_before)
+	if res == null or res.resource_path != path or not written:
+		if res != old:
+			node.set(k["prop"], old)
+		return _fail("the %s bake reported no error, but %s.%s is %s (path %s), not a resource saved at %s" % [
+			kind, node.name, k["prop"], res, res.resource_path if res != null else "-", path])
+	ei.mark_scene_as_unsaved()
+	var info := {"path": path, "ms": ms, k["prop"]: res}
+	if kind == "lightmap":
+		info["users"] = res.get_user_count()
+		info["textures"] = res.lightmap_textures.size()
+	else:
+		info["vertices"] = res.vertices.size()
+		info["triangles"] = res.indices.size() / 3
+	var warns: Array = []
+	if bug > 0:
+		warns.append({"kind": "engine_bug", "message": ("the %s bake succeeded (checked), but Godot logged %d " +
+			"'current_window is null' errors from its progress window: a Godot bug when the editor runs with a " +
+			"--script main loop (main.cpp leaves SceneTree::singleton on a discarded tree). Only the progress " +
+			"window is affected.") % [kind, bug]})
+	return _ok(info, warns)
 
 # Control.layout_mode reads back from the parent, not from what was set (Control::_get_layout_mode):
 # 3 (uncontrolled) with no parent Control, 2 (container) under a Container, otherwise the stored

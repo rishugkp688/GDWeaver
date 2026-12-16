@@ -11,11 +11,12 @@ You need Python 3.10+ and the **standard** (not .NET) Godot editor binary, versi
 
 ```bash
 python -m venv .venv
-.venv/bin/pip install 'gdweaver[numpy]'      # numpy is optional; gdweaver.geometry needs it
-export GODOT_BIN=/path/to/Godot_v4.6-stable_linux.x86_64
+.venv/bin/pip install -e '.[numpy]'          # from a checkout; numpy is optional, gdweaver.geometry needs it
+export GODOT_BIN=/path/to/Godot_v4.8-stable_linux.x86_64
 ```
 
-From a checkout of the repository, install with `pip install -e '.[dev]'` instead.
+GDWeaver is not on PyPI yet. Install it from a checkout as above (`'.[dev]'` adds the test
+tools), or from a wheel built with `pip wheel . --no-deps -w dist`.
 
 The Godot binary is found from, in order: the `godot=` argument, the `GODOT_BIN` environment
 variable, then `godot` or `godot4` on `PATH`.
@@ -67,7 +68,7 @@ with gd.open_project("game", create=True) as project:      # starts a headless G
 ```
 
 Everything you create is a real Godot object living in that engine process. `gd.Node3D`,
-`gd.BoxMesh` and the other 942 classes are generated from Godot's own API, with the same
+`gd.BoxMesh` and the other runtime classes (944 on 4.6, 985 on 4.8) are generated from Godot's own API, with the same
 property and method names as in GDScript and the docs. Your IDE autocompletes them from the
 bundled `.pyi` stubs.
 
@@ -95,6 +96,13 @@ bundled `.pyi` stubs.
 | `gdweaver run <project> [--frames N]` | Run headless; exit code 1 on any engine error |
 | `gdweaver import <project> [--force]` | Run Godot's import step for new or changed assets |
 | `gdweaver screenshot <project> --at 1 3 [--out dir]` | PNGs at game times (needs a display) |
+| `gdweaver export <project> [--platform linux\|windows\|web ...] [--mode release\|debug\|pack]` | Export a build and check that it runs (`--output`, `--preset`, `--overwrite`, `--no-run`, `--allow-missing`) |
+| `gdweaver recover [folder] [--restore ID \| --discard ID] [--force]` | List exports killed mid-install and restore or drop the previous build |
+| `gdweaver templates [--download \| --install file.tpz]` | Show or install Godot's export templates |
+| `gdweaver deps <project> [res://path] [--references] [--recursive] [--missing] [--unused]` | What a file uses, what uses it, broken references, unused files |
+| `gdweaver mv <project> <res://src> <res://dst> [--no-verify]` | Move a file or folder and rewrite every reference to it |
+| `gdweaver docs [topic]` | Print a documentation page (no topic lists them) |
+| `gdweaver skill [--install DIR] [--overwrite]` | Print the coding-agent skill, or install it as DIR/gdweaver/SKILL.md |
 
 `python -m gdweaver ...` is the same command. Every command takes `--godot <binary>`.
 
