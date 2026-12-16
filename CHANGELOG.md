@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased (0.8): features found while making Ashgrove look AAA (2026-12-16)
+
+- **`VoxelGI.bake()` while authoring** (render sessions). A script-less copy of the scene is
+  baked, the new data keeps the old data's settings, and `{"ms", "cells", "octree_bytes",
+  "bounds", "empty", "data"}` comes back; an empty bake warns. A headless session raises
+  `RequiresCapability` naming `render=True`. `tests/test_gi_bake.py` (the baked GI measurably
+  lights a wall the spotlight misses, after a reload in a new session).
+- **`gdweaver.models`**: `bounds(node)` (AABB of the geometry under an authored node, its own
+  transform excluded, particles and hidden nodes skipped) and `place(parent, scene, ...)`
+  (size/height/scale/stretch, anchors, `model_yaw`, box or convex colliders with the transform
+  baked into the hull points, shadows, visibility range, `overlay` material). Everything is
+  undone on failure. `tests/test_models.py`, ending with a stock run where a body lands on the
+  box collider.
+- **Fixed: "invalid UID" warnings after `project.import_files()`.** The import step runs in
+  another process, so the open session did not know the UIDs it wrote; every load of a scene
+  referring to the new files warned (three warnings per Poly Haven model). The session now
+  registers the UIDs from `.import` and `.uid` files after each import.
+
 ## 0.7.0a1: rendering, scale, the editor (0.6 and 0.7)
 
 ### Fixed: third external review (2026-12-15)

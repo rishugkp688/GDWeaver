@@ -255,6 +255,35 @@ level.add(ship, name="Ship")
 ship.find("Hull").make_material_unique(0)      # then edit that copy freely
 ```
 
+`project.import_files()` also tells the open session about the UIDs the import step wrote, so
+scenes that refer to the new files load without "invalid UID" warnings.
+
+### Placing models at a known size
+
+Downloaded models come in their author's units, pivot and facing. `gdweaver.models` measures
+the geometry and fits it:
+
+```python
+import math
+from gdweaver import models
+
+bed = project.load("res://models/bed.glb", gd.PackedScene)
+models.place(room, bed, name="Bed", position=(3, 0, -2), yaw=math.pi / 2,
+             size=(1.6, None, 2.1),        # fit inside 1.6 m wide and 2.1 m long, uniformly
+             model_yaw=math.pi,            # glTF faces +Z; Godot's forward is -Z
+             collision="box")              # or "convex" (one hull per mesh), or None
+models.place(ceiling, "res://models/lamp.glb", name="Lamp", anchor="top", height=0.8)
+top = models.bounds(room.find("Bed"))      # AABB in the node's own space
+```
+
+`place` returns a `Node3D` wrapper (move that one) holding the instance as `Model`, scaled and
+shifted so the anchor (`"bottom"` by default: the centre of its base) sits at the wrapper's
+origin, plus `Body` when a collider is asked for. The scene keeps referring to the model file.
+`stretch=True` fits each given axis exactly; `shadows=False`, `visibility_range=` and
+`overlay=material` (a `material_overlay` on every mesh, e.g. a grime shader that weathers
+downloaded furniture) change nodes inside the instance, so the scene saves them as Editable
+Children overrides. A failed call leaves nothing behind.
+
 ## What refers to what, and moving files
 
 ```python

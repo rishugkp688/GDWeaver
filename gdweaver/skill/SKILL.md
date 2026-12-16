@@ -93,6 +93,8 @@ assert result.ok, result.output
 | Autoload, `class_name` | create the script, set `autoload/Name`, then `project.restart()` |
 | Preloads of later files | `with project.scripts.deferred(): ...` |
 | Assets | copy files in, then `project.import_files()`; `project.save_image(array, "res://t.png")` |
+| Place an imported model | `from gdweaver import models`; `models.place(room, project.load("res://bed.glb"), name="Bed", position=(3, 0, -2), size=(1.6, None, 2.1), model_yaw=math.pi, collision="box")`: sized, standing on the floor, collider; `models.bounds(node)` measures |
+| Baked GI (display + GPU) | in a `render=True` session: `gi = level.add(gd.VoxelGI(size=(30, 4, 30)))`, `gi.bake()`, `project.save(gi.data, "res://gi/level.res")`, then save the scene |
 | numpy geometry | `gdweaver.geometry`: `array_mesh`, `terrain`, `multimesh`, `image`, `curve3d`, `mesh_arrays`, `fetch_numpy` |
 | Large data back as numpy | `geo.mesh_arrays(mesh)` (named arrays), `geo.fetch_numpy(obj, "map_data")`: no Python object per element |
 | Play-test | `with project.play(scene) as game:` then `advance(n, physics=True)`, `seconds(t)`, `press`/`release`, `wait_for(obj, "signal")`, `wait_for_navigation()`. `game.find(path)` returns a live proxy of the running node (reads are current). It raises `NodeNotFound` once the node is gone, and a proxy you hold reports `node.is_valid() == False` after the node is freed |
@@ -211,6 +213,9 @@ files checked.
 - A script typed as a native class (`var car: VehicleBody3D`) cannot reach script members; leave
   such variables untyped or use `preload` types.
 - Godot's Movie Maker cannot run headless (it crashes; verified on 4.6): screenshots need a display.
+- glTF models face +Z; Godot's forward is -Z. Pass `model_yaw=math.pi` to `models.place` for them.
+- VoxelGI bakes only in a render session (the headless renderer cannot read the distance field
+  back); LightmapGI cannot be baked from scripts at all.
 
 More, offline: `gdweaver docs` lists the pages shipped with the package (concepts, cookbook,
 python-data, testing, rendering, editor, performance, troubleshooting, known-limitations), and

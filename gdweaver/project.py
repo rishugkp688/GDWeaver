@@ -475,7 +475,33 @@ class Project:
         (PNG, EXR, glTF, WAV, fonts, ...), without restarting. Afterwards project.load() returns
         the imported resource. Raises ImportFailed with Godot's messages if an asset fails."""
         self.session  # the project must be open
-        return engine.run_import(engine.find_godot(self._godot), self.path, strict=True, force=force)
+        rep = engine.run_import(engine.find_godot(self._godot), self.path, strict=True, force=force)
+        if rep.ran:
+            self._register_uids()
+        return rep
+
+    def _register_uids(self) -> int:
+        """Tell the session about UIDs written by another process (the import step): .import
+        files' [remap] uid and .uid files. Returns how many it did not know."""
+        pairs = []
+        for f in self.path.rglob("*.import"):
+            if ".godot" in f.relative_to(self.path).parts:
+                continue
+            m = re.search(r'^uid="(uid://[a-z0-9]+)"', f.read_text(errors="replace"), re.M)
+            if m:
+                pairs.append([m.group(1), "res://" + f.relative_to(self.path).with_suffix("").as_posix()])
+        for f in self.path.rglob("*.uid"):
+            if ".godot" in f.relative_to(self.path).parts:
+                continue
+            text = f.read_text(errors="replace").strip()
+            if text.startswith("uid://"):
+                pairs.append([text, "res://" + f.relative_to(self.path).with_suffix("").as_posix()])
+        if not pairs:
+            return 0
+        b = self.session.batch()
+        ref = b._add({"op": "register_uids", "uids": pairs})
+        b.commit()
+        return int(ref.value)
 
     def save_image(self, image: Any, path: str, *, overwrite: bool = False) -> GodotObject:
         """Write an image file into the project, import it and return the imported Texture2D.
@@ -1360,6 +1386,37 @@ class _NavRegion2DHelpers:
         """Bake the region's NavigationPolygon, also while authoring (see
         NavigationRegion3D.bake_navigation_mesh)."""
         return _bake_region(self, "navigation_polygon", on_thread)
+
+
+@helper("VoxelGI")
+class _VoxelGIHelpers:
+    def bake(self, from_node: Any = None, create_visual_debug: bool = False) -> Any:
+        """Bake the VoxelGI, also while authoring, so the game ships with its GI already baked.
+
+        Needs a render session (open_project(..., render=True)): Godot reads the distance field
+        back from the GPU, and a headless bake gives data that cannot be saved. An authored node
+        is baked through a script-less copy of its whole scene, as bake_navigation_mesh is; the
+        new VoxelGIData keeps the settings (energy, bias, propagation, interior, ...) of the data
+        it replaces. The data is a few MB: save it to a binary file before saving the scene,
+        project.save(gi.data, "res://gi/house.res"), so the .tscn refers to it instead of
+        embedding it as text.
+        Lights only need to exist when the game runs (VoxelGI stores geometry, not lighting).
+        Returns {"data", "ms", "octree_bytes", "cells", "bounds", "empty"} (empty: it found no
+        geometry, which also warns)."""
+        s = self._s
+        if s.call(self, "is_inside_tree"):
+            s.call(self, "bake", from_node, bool(create_visual_debug))
+            data = s.get(self, "data")
+            info: Any = {"data": data, "in_tree": True}
+        else:
+            s.require("render", "VoxelGI.bake() while authoring")
+            info = s._one("bake_gi", self, debug=bool(create_visual_debug))
+        if info.get("empty"):
+            import warnings
+            from .runtime import GodotWarning
+            warnings.warn(GodotWarning(f"baking {self!r} found no geometry: meshes need gi_mode Static and must "
+                                       "lie inside the VoxelGI's size"), stacklevel=2)
+        return info
 
 
 @helper("MeshInstance3D")

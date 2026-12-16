@@ -31,7 +31,7 @@ const OP_CAPABILITY := {
 	"tree": "object", "load": "object", "release": "object", "free": "object",
 	"save": "resource.save", "save_scene": "scene.save", "validate_script": "script.validate",
 	"wait_frames": "play", "flush": "play", "await_signal": "play", "node_info": "object",
-	"orphans": "object", "bake_navigation": "navigation.bake", "script_users": "object",
+	"orphans": "object", "bake_navigation": "navigation.bake", "bake_gi": "render", "bounds": "object", "register_uids": "object", "script_users": "object",
 	"check_load": "load.check",
 }
 
@@ -788,6 +788,37 @@ func _run_op(op: Dictionary, results: Array) -> Array:
 			if not t[0]:
 				return t
 			return await _bake_navigation(t[1])
+		"register_uids":
+			# Files imported by another process (project.import_files) got UIDs this engine has
+			# never seen; without them every load of a scene that names one warns "invalid UID".
+			var added := 0
+			for pair in op.get("uids", []):
+				var id := ResourceUID.text_to_id(pair[0])
+				if id == ResourceUID.INVALID_ID:
+					continue
+				if not ResourceUID.has_id(id):
+					ResourceUID.add_id(id, pair[1])
+					added += 1
+				elif ResourceUID.get_id_path(id) != pair[1]:
+					ResourceUID.set_id(id, pair[1])
+					added += 1
+			return _ok(added)
+		"bounds":
+			var t := _target(op, results)
+			if not t[0]:
+				return t
+			if not (t[1] is Node3D):
+				return _fail("bounds needs a Node3D, not %s" % t[1].get_class())
+			var acc := [false, AABB()]
+			if t[1] is GeometryInstance3D and not (t[1] is GPUParticles3D or t[1] is CPUParticles3D):
+				acc = [true, t[1].get_aabb()]
+			_bounds(t[1], Transform3D.IDENTITY, bool(op.get("hidden", false)), acc)
+			return _ok({"found": acc[0], "aabb": acc[1]})
+		"bake_gi":
+			var t := _target(op, results)
+			if not t[0]:
+				return t
+			return await _bake_gi(t[1], bool(op.get("debug", false)))
 		"check_load":
 			return _ok(_check_load(op.get("paths", []), op.get("deps", [])))
 		"node_info":
@@ -1189,6 +1220,68 @@ func _bake_navigation(region: Object) -> Array:
 	if via_copy:
 		_release_copy(copy)   # a freed Object compares equal to null: use via_copy from here
 	return _ok({"polygons": res.get_polygon_count(), "vertices": res.get_vertices().size(), "in_tree": not via_copy})
+
+
+# The box around every mesh-like GeometryInstance3D below `node`, in `node`'s own space (its
+# transform is not applied; children's are). Particles are skipped: their AABB is a visibility
+# box, not geometry. Works on authored nodes outside the tree (no global transforms needed).
+func _bounds(node: Node, xf: Transform3D, hidden: bool, acc: Array) -> void:
+	for child in node.get_children():
+		if not (child is Node3D):
+			continue
+		if not hidden and not child.visible:
+			continue
+		var cxf: Transform3D = xf * child.transform
+		if child is GeometryInstance3D and not (child is GPUParticles3D or child is CPUParticles3D):
+			var box: AABB = cxf * child.get_aabb()
+			if box.size != Vector3.ZERO or child.get_aabb().size != Vector3.ZERO:
+				acc[1] = acc[1].merge(box) if acc[0] else box
+				acc[0] = true
+		_bounds(child, cxf, hidden, acc)
+
+
+# VoxelGI bakes need the real renderer: the distance field is read back from the GPU, so a
+# headless bake produces data that cannot be saved. As with navigation, an authored (not in a
+# tree) VoxelGI is baked through a script-less copy of its whole tree, added under the root for
+# two frames. VoxelGI.bake() makes a new VoxelGIData, so the settings of the data already on
+# the node (energy, bias, propagation, ...) are copied onto it before it is assigned.
+const _GI_DATA_PROPS := ["dynamic_range", "energy", "bias", "normal_bias", "propagation",
+	"interior", "use_two_bounces"]
+
+func _bake_gi(gi: Object, debug: bool) -> Array:
+	if not (gi is VoxelGI):
+		return _fail("%s is not a VoxelGI" % gi.get_class())
+	if DisplayServer.get_name() == "headless":
+		return _fail("baking VoxelGI needs the real renderer (render=True)")
+	var old: VoxelGIData = gi.data
+	var target: Node = gi
+	var copy: Node = null
+	if not gi.is_inside_tree():
+		var top: Node = gi
+		while top.get_parent() != null:
+			top = top.get_parent()
+		var rel := top.get_path_to(gi)
+		copy = top.duplicate(Node.DUPLICATE_GROUPS)
+		get_root().add_child(copy)
+		target = copy.get_node(rel)
+		await process_frame
+		await process_frame
+	var t0 := Time.get_ticks_msec()
+	target.bake(null, debug)
+	var ms := Time.get_ticks_msec() - t0
+	var data: VoxelGIData = target.data
+	if copy != null:
+		_release_copy(copy)
+	if data == null:
+		return _fail("VoxelGI.bake() produced no data")
+	if old != null:
+		for p in _GI_DATA_PROPS:
+			data.set(p, old.get(p))
+	gi.data = data
+	# 16 bytes of data per cell; a bake that found nothing still has its root cell.
+	var cells := data.get_data_cells().size() / 16
+	return _ok({"data": data, "ms": ms, "octree_bytes": data.get_octree_cells().size(), "cells": cells,
+		"bounds": data.get_bounds(), "empty": cells <= 1})
 
 
 func _release_copy(copy: Node) -> void:

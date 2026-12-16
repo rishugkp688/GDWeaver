@@ -115,6 +115,34 @@ for i, yaw in enumerate(range(0, 360, 30)):
     visual.write_png(f"out/{i}_ids.png", visual.colorize_ids(shot["ids"]))
 ```
 
+## Baked global illumination
+
+`VoxelGI.bake()` works while authoring, so a game ships with its bounced light already baked,
+the way `bake_navigation_mesh()` ships a navmesh. It needs a render session: Godot reads the
+distance field back from the GPU, and a headless bake gives data that cannot be saved.
+
+```python
+with gd.open_project("game", render=True) as project:
+    gi = level.add(gd.VoxelGI(name="GI", size=(30, 4.5, 32), subdiv=gd.VoxelGI.SUBDIV_64,
+                              data=gd.VoxelGIData(energy=0.9, interior=True)))
+    info = gi.bake()                              # {"ms", "cells", "octree_bytes", "bounds", "empty", "data"}
+    project.save(gi.data, "res://gi/level.res")   # binary, a few MB: keep it out of the .tscn
+    project.new_scene("res://level.tscn", level).save()
+```
+
+- The node is baked through a script-less copy of its whole scene, so game code never runs.
+- `bake()` makes new data; the settings of the data it replaces (energy, bias, propagation,
+  interior, two bounces, dynamic range) are kept.
+- Only geometry is baked (meshes with `gi_mode` Static inside `size`). Lights are added at run
+  time, so flickering lamps and a moving flashlight still bounce.
+- A bake that finds no geometry returns `empty: True` and warns.
+- Several qualities can be shipped: bake once per `subdiv`, save each, and assign the one the
+  player picks to `gi.data` at run time. With the dummy renderer (`--headless`)
+  `get_octree_cells()` is empty even for good data.
+- Cost on a GTX 1650 (Ashgrove, 1600x900, half-resolution GI): `SUBDIV_64` was close to free,
+  `SUBDIV_128` cost about a third of the frame rate. SDFGI added little indoors.
+- LightmapGI cannot be baked from scripts (Godot binds no bake method); use VoxelGI.
+
 ## The editor's viewports
 
 A windowed editor (`gd.open_editor(path, headless=False)`) can capture its 3D and 2D views,

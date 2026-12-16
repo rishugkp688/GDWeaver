@@ -190,6 +190,14 @@ class Batch:
         """Bake a NavigationRegion3D/2D; an authored region is baked through a script-free copy."""
         return self._add({"op": "bake_navigation", "target": self._enc(region)})
 
+    def bounds(self, node: Any, hidden: bool = False) -> Ref:
+        """{"found", "aabb"}: the box around the geometry under a Node3D, in its own space."""
+        return self._add({"op": "bounds", "target": self._enc(node), "hidden": bool(hidden)})
+
+    def bake_gi(self, gi: Any, debug: bool = False) -> Ref:
+        """Bake a VoxelGI (render sessions only); an authored node is baked through a script-free copy."""
+        return self._add({"op": "bake_gi", "target": self._enc(gi), "debug": bool(debug)})
+
     def wait_frames(self, n: int, physics: bool = False, fail_on_error: bool = False) -> Ref:
         return self._add({"op": "wait_frames", "n": int(n), "physics": physics,
                           "fail_on_error": fail_on_error})

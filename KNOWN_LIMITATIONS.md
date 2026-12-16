@@ -312,6 +312,21 @@ for the tested cases, with known gaps; **unsupported** = refused with an error;
 - **The renderer shows a copy.** `r.load()` instantiates the scene without scripts by default,
   so what scripts do in `_ready` is not shown unless `scripts=True`.
 
+## Baked lighting and imported models (0.8, in progress)
+
+- `VoxelGI.bake()` while authoring needs a render session: with the headless renderer Godot
+  cannot read the distance field back and the data cannot be saved (verified on 4.8). With the
+  dummy renderer, `VoxelGIData.get_octree_cells()` is empty even for good data, so check cell
+  counts in a render session.
+- LightmapGI cannot be baked from scripts: Godot binds no bake method (the editor plugin does
+  it). Not supported; use VoxelGI. Occluder (occlusion culling) bakes are editor-only too.
+- `models.place` measures geometry with `GeometryInstance3D.get_aabb()`: skinned meshes are
+  measured in their rest pose, and particles are ignored.
+- Re-saving some scenes built with ShaderMaterials whose parameters were set to `null` does not
+  reproduce the file (`shader_parameter/x = null` is dropped), so `project.open_scene()` refuses
+  them as not safe to edit (seen on Ashgrove's level scene, 4.8). Unfixed; open read-only or
+  rebuild.
+
 ## Editor (0.7)
 
 - **Verified headless and windowed** on Godot 4.5.1, 4.6, 4.7.2 and 4.8 (`tests/test_editor.py`).

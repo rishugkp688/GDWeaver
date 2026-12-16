@@ -1,5 +1,11 @@
 # Test results (0.7.0a1)
 
+## Unreleased 0.8 work (2026-12-16)
+
+Full suite on Godot 4.8 with `GDWEAVER_VISUAL_TESTS=1`: **478 passed**, 0 failed, 0 skipped
+(599 s). New: `tests/test_gi_bake.py` (3) and `tests/test_models.py` (3), which also pass on 4.6.
+4.7.2 and 4.5.1 were not rerun for this change.
+
 ## Environment
 
 - Engine: Godot v4.8.stable.official.6b1d9928d, v4.7.2.stable.official.ed1daf0bf,
